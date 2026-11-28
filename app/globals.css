@@ -1,6 +1,6 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@import "@heroui/styles";
+@custom-variant dark (&:where(.dark, .dark *, .dark-theme, .dark-theme *));
 
 :root {
   --foreground-rgb: 0, 0, 0;
