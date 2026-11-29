@@ -1,6 +1,8 @@
 "use client";
 
-import { Avatar } from "@heroui/react";
+import { Avatar, ToggleButton } from "@heroui/react";
+import { getTeamLogoUrl } from "../../lib/teams";
+import { useIsDarkTheme } from "../../lib/useThemeState";
 
 export default function TeamScoreRow({
   team,
@@ -9,61 +11,63 @@ export default function TeamScoreRow({
   isFavorite = false,
   onToggleFavorite,
 }) {
-  const handleFavoriteClick = (e) => {
-    e.stopPropagation();
-    onToggleFavorite?.(team.abbrev);
-  };
+  const isDark = useIsDarkTheme();
+  const logoSrc =
+    getTeamLogoUrl(team?.abbrev, isDark ? "dark" : "light") || team?.logo;
 
   return (
-    <div className="grid grid-cols-[auto_auto_1fr_auto_auto] items-center gap-2">
-      <button
-        type="button"
-        onClick={handleFavoriteClick}
-        aria-label={
-          isFavorite
-            ? `Remove ${team.abbrev} as favorite team`
-            : `Set ${team.abbrev} as favorite team`
-        }
-        title={isFavorite ? "Favorite team" : "Set as favorite team"}
-        className={
-          isFavorite
-            ? "text-amber-500 hover:text-amber-400 text-sm leading-none transition cursor-pointer"
-            : "text-neutral-300 dark:text-neutral-600 hover:text-amber-400 text-sm leading-none transition cursor-pointer"
-        }
+    <div className="grid grid-cols-[auto_auto_1fr_auto_auto] items-center gap-1.5 sm:gap-2">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
       >
-        {isFavorite ? "★" : "☆"}
-      </button>
+        <ToggleButton
+          isIconOnly
+          size="sm"
+          variant="ghost"
+          isSelected={isFavorite}
+          onChange={() => onToggleFavorite?.(team.abbrev)}
+          aria-label={
+            isFavorite
+              ? `Remove ${team.abbrev} as favorite team`
+              : `Set ${team.abbrev} as favorite team`
+          }
+          className="size-7 min-w-7 rounded-full text-sm text-muted data-[selected=true]:bg-accent-soft data-[selected=true]:text-accent-soft-foreground"
+        >
+          <span aria-hidden="true">{isFavorite ? "★" : "☆"}</span>
+        </ToggleButton>
+      </div>
 
-      <Avatar className="size-7 sm:size-8 shrink-0 bg-neutral-100 dark:bg-neutral-800 ring-1 ring-neutral-200/70 dark:ring-neutral-700/70">
-        <Avatar.Image src={team.logo} alt={team.abbrev} />
-        <Avatar.Fallback className="text-[10px] font-semibold text-neutral-800 dark:text-neutral-100">
+      <Avatar size="sm" className="shrink-0 bg-surface-secondary">
+        <Avatar.Image src={logoSrc} alt={team.abbrev} />
+        <Avatar.Fallback className="text-[10px] font-semibold">
           {team.abbrev}
         </Avatar.Fallback>
       </Avatar>
 
       <div className="min-w-0 flex items-baseline gap-1.5">
-        <span className="text-xs sm:text-sm font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+        <span className="text-xs sm:text-sm font-semibold tracking-tight text-foreground">
           {team.abbrev}
         </span>
-        <span className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-300 truncate">
+        <span className="truncate text-xs sm:text-sm text-muted">
           {team.name?.default}
         </span>
       </div>
 
       {isUpcoming ? (
-        <span className="col-span-2 text-xs font-medium tabular-nums text-neutral-600 dark:text-neutral-300 text-right">
+        <span className="col-span-2 text-right text-xs font-medium tabular-nums text-muted">
           {team.record ?? ""}
         </span>
       ) : (
         <>
-          <span className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums w-6 text-right">
+          <span className="w-7 text-right text-xs tabular-nums text-muted">
             {team.sog ?? ""}
           </span>
           <span
             className={
               isLeading
-                ? "text-base sm:text-lg font-extrabold tabular-nums text-neutral-950 dark:text-white min-w-5 text-right"
-                : "text-base sm:text-lg font-medium tabular-nums text-neutral-700 dark:text-neutral-300 min-w-5 text-right"
+                ? "min-w-6 text-right text-base sm:text-lg font-bold tabular-nums text-foreground"
+                : "min-w-6 text-right text-base sm:text-lg font-medium tabular-nums text-muted"
             }
           >
             {team.score ?? 0}

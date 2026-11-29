@@ -1,125 +1,144 @@
 "use client";
 
-import { Avatar } from "@heroui/react";
+import { Avatar, Card, Separator } from "@heroui/react";
+import { getTeamBarColor } from "../../../lib/teams";
+import { useIsDarkTheme } from "../../../lib/useThemeState";
 
 export default function PlayersToWatchCard({
   skaterComparison,
   awayTeam,
   homeTeam,
 }) {
+  const isDark = useIsDarkTheme();
   const leaders = skaterComparison?.leaders ?? [];
   if (leaders.length === 0) return null;
 
+  const awayColor = getTeamBarColor(awayTeam?.abbrev, isDark);
+  const homeColor = getTeamBarColor(homeTeam?.abbrev, isDark);
+
   const contextLabel =
-    skaterComparison?.contextLabel?.replaceAll("_", " ") ?? "Last 5 Games";
+    skaterComparison?.contextLabel?.replaceAll("_", " ") ?? "Last 5 games";
 
   return (
-    <section className="rounded-2xl border border-neutral-200/90 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 sm:p-5 space-y-4">
-      <div className="flex items-baseline justify-between gap-2 border-b border-neutral-200/80 dark:border-neutral-800 pb-2.5">
+    <Card className="gap-4">
+      <Card.Header className="flex-row items-baseline justify-between gap-2">
         <div>
-          <h2 className="text-base font-extrabold tracking-tight">
-            Players to Watch
-          </h2>
-          <p className="text-xs capitalize text-neutral-500 dark:text-neutral-400">
+          <Card.Title className="text-base font-semibold tracking-tight">
+            Players to watch
+          </Card.Title>
+          <Card.Description className="text-xs capitalize">
             {contextLabel}
-          </p>
+          </Card.Description>
         </div>
-        <div className="flex items-center gap-3 text-xs font-bold text-neutral-500 dark:text-neutral-400">
+        <div className="flex items-center gap-3 text-xs font-semibold text-muted">
           <span>{awayTeam?.abbrev}</span>
           <span>{homeTeam?.abbrev}</span>
         </div>
-      </div>
+      </Card.Header>
 
-      <div className="space-y-4">
+      <Separator />
+
+      <Card.Content className="gap-4">
         {leaders.map((row) => {
           const awayL = row.awayLeader;
           const homeL = row.homeLeader;
           const awayVal = Number(awayL?.value ?? 0);
           const homeVal = Number(homeL?.value ?? 0);
-          const total = Math.max(awayVal + homeVal, 1);
-          const awayPct = Math.round((awayVal / total) * 100);
-          const homePct = 100 - awayPct;
+          const total = awayVal + homeVal;
+          const awayPct =
+            total > 0 ? Number(((awayVal / total) * 100).toFixed(2)) : 0;
+          const homePct = total > 0 ? Number((100 - awayPct).toFixed(2)) : 0;
 
           return (
-            <div key={row.category} className="space-y-1.5">
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
+            <div key={row.category} className="space-y-2">
+              <div className="text-center text-xs font-medium capitalize text-muted sm:hidden">
+                {row.category}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
                 {/* Away Leader */}
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Avatar className="size-10 sm:size-11 shrink-0 bg-neutral-100 dark:bg-neutral-800 ring-1 ring-neutral-200 dark:ring-neutral-700">
+                <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+                  <Avatar size="sm" className="shrink-0 bg-surface-secondary sm:size-10">
                     <Avatar.Image
                       src={awayL?.headshot}
                       alt={awayL?.name?.default}
+                      loading="lazy"
                     />
                     <Avatar.Fallback>{awayTeam?.abbrev}</Avatar.Fallback>
                   </Avatar>
-                  <div className="min-w-0">
-                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-tight">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[11px] sm:text-xs leading-tight text-muted">
                       {awayL?.firstName?.default}
                     </div>
-                    <div className="text-xs sm:text-sm font-bold truncate leading-tight">
+                    <div className="truncate text-xs sm:text-sm font-semibold leading-tight text-foreground">
                       {awayL?.lastName?.default ?? awayL?.name?.default}
                     </div>
-                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-tight">
+                    <div className="truncate text-[10px] sm:text-[11px] leading-tight text-muted">
                       #{awayL?.sweaterNumber} • {awayL?.positionCode}
                     </div>
                   </div>
-                  <span className="ml-auto text-lg sm:text-xl font-black tabular-nums">
+                  <span className="ml-auto shrink-0 text-base sm:text-xl font-bold tabular-nums text-foreground">
                     {awayVal}
                   </span>
                 </div>
 
-                {/* Category Label */}
-                <div className="px-2 text-center">
-                  <span className="text-xs font-semibold capitalize text-neutral-500 dark:text-neutral-400">
+                {/* Category Label (sm+) */}
+                <div className="hidden sm:block px-2 text-center">
+                  <span className="text-xs font-medium capitalize text-muted">
                     {row.category}
                   </span>
                 </div>
 
                 {/* Home Leader */}
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="mr-auto text-lg sm:text-xl font-black tabular-nums">
+                <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+                  <span className="mr-auto shrink-0 text-base sm:text-xl font-bold tabular-nums text-foreground">
                     {homeVal}
                   </span>
-                  <div className="min-w-0 text-right">
-                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-tight">
+                  <div className="min-w-0 flex-1 text-right">
+                    <div className="truncate text-[11px] sm:text-xs leading-tight text-muted">
                       {homeL?.firstName?.default}
                     </div>
-                    <div className="text-xs sm:text-sm font-bold truncate leading-tight">
+                    <div className="truncate text-xs sm:text-sm font-semibold leading-tight text-foreground">
                       {homeL?.lastName?.default ?? homeL?.name?.default}
                     </div>
-                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-tight">
+                    <div className="truncate text-[10px] sm:text-[11px] leading-tight text-muted">
                       #{homeL?.sweaterNumber} • {homeL?.positionCode}
                     </div>
                   </div>
-                  <Avatar className="size-10 sm:size-11 shrink-0 bg-neutral-100 dark:bg-neutral-800 ring-1 ring-neutral-200 dark:ring-neutral-700">
+                  <Avatar size="sm" className="shrink-0 bg-surface-secondary sm:size-10">
                     <Avatar.Image
                       src={homeL?.headshot}
                       alt={homeL?.name?.default}
+                      loading="lazy"
                     />
                     <Avatar.Fallback>{homeTeam?.abbrev}</Avatar.Fallback>
                   </Avatar>
                 </div>
               </div>
 
-              {/* Split Bar */}
-              <div className="grid grid-cols-2 gap-1 h-1.5 rounded-full overflow-hidden bg-neutral-100 dark:bg-neutral-800">
-                <div className="flex justify-end bg-neutral-200/70 dark:bg-neutral-800">
+              {/* Tug-of-war Split Bar */}
+              <div
+                aria-hidden="true"
+                className="relative flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-surface-secondary"
+              >
+                {awayPct > 0 && (
                   <div
-                    className="h-full bg-neutral-900 dark:bg-neutral-200 transition-all"
-                    style={{ width: `${awayPct}%` }}
+                    className="h-full transition-all motion-reduce:transition-none"
+                    style={{ width: `${awayPct}%`, backgroundColor: awayColor }}
                   />
-                </div>
-                <div className="flex justify-start bg-neutral-200/70 dark:bg-neutral-800">
+                )}
+                {homePct > 0 && (
                   <div
-                    className="h-full bg-neutral-900 dark:bg-neutral-200 transition-all"
-                    style={{ width: `${homePct}%` }}
+                    className="h-full transition-all motion-reduce:transition-none"
+                    style={{ width: `${homePct}%`, backgroundColor: homeColor }}
                   />
-                </div>
+                )}
+                <span className="pointer-events-none absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-surface/80" />
               </div>
             </div>
           );
         })}
-      </div>
-    </section>
+      </Card.Content>
+    </Card>
   );
 }

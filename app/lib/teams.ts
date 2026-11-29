@@ -1,4 +1,16 @@
-export const NHL_TEAMS = [
+export interface NhlTeam {
+  id: number;
+  abbrev: string;
+  placeName: string;
+  commonName: string;
+  fullName: string;
+  conference: "Eastern" | "Western";
+  division: "Atlantic" | "Metropolitan" | "Central" | "Pacific";
+  primaryColor: string;
+  secondaryColor: string;
+}
+
+export const NHL_TEAMS: NhlTeam[] = [
   // Atlantic Division
   { id: 6, abbrev: "BOS", placeName: "Boston", commonName: "Bruins", fullName: "Boston Bruins", conference: "Eastern", division: "Atlantic", primaryColor: "#FFB81C", secondaryColor: "#111111" },
   { id: 7, abbrev: "BUF", placeName: "Buffalo", commonName: "Sabres", fullName: "Buffalo Sabres", conference: "Eastern", division: "Atlantic", primaryColor: "#003087", secondaryColor: "#FFB81C" },
@@ -40,40 +52,77 @@ export const NHL_TEAMS = [
   { id: 54, abbrev: "VGK", placeName: "Vegas", commonName: "Golden Knights", fullName: "Vegas Golden Knights", conference: "Western", division: "Pacific", primaryColor: "#B4975A", secondaryColor: "#333F42" },
 ];
 
-const BY_ABBREV = new Map(NHL_TEAMS.map((t) => [t.abbrev.toUpperCase(), t]));
-const BY_ID = new Map(NHL_TEAMS.map((t) => [Number(t.id), t]));
+const BY_ABBREV = new Map<string, NhlTeam>(
+  NHL_TEAMS.map((t) => [t.abbrev.toUpperCase(), t])
+);
+const BY_ID = new Map<number, NhlTeam>(
+  NHL_TEAMS.map((t) => [Number(t.id), t])
+);
 
-export function getAllTeams() {
+export function getAllTeams(): NhlTeam[] {
   return NHL_TEAMS;
 }
 
-export function getTeamByAbbrev(abbrev) {
+export function getTeamByAbbrev(abbrev?: string | null): NhlTeam | null {
   if (!abbrev) return null;
   return BY_ABBREV.get(String(abbrev).trim().toUpperCase()) ?? null;
 }
 
-export function getTeamById(id) {
+export function getTeamById(id?: number | string | null): NhlTeam | null {
   if (id == null) return null;
   return BY_ID.get(Number(id)) ?? null;
 }
 
-export function getTeamPrimaryColor(abbrev, fallback = "#334155") {
+export function getTeamPrimaryColor(
+  abbrev?: string | null,
+  fallback = "#334155"
+): string {
   return getTeamByAbbrev(abbrev)?.primaryColor ?? fallback;
 }
 
-export function getTeamSecondaryColor(abbrev, fallback = "#94a3b8") {
+export function getTeamSecondaryColor(
+  abbrev?: string | null,
+  fallback = "#94a3b8"
+): string {
   return getTeamByAbbrev(abbrev)?.secondaryColor ?? fallback;
 }
 
-export function getTeamLogoUrl(abbrev, variant = "light") {
+function getHexLuminance(hex: string): number {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return 0.5;
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function getTeamBarColor(
+  abbrev?: string | null,
+  isDark = false,
+  fallback = "#3b82f6"
+): string {
+  const team = getTeamByAbbrev(abbrev);
+  if (!team) return fallback;
+  if (isDark && getHexLuminance(team.primaryColor) < 0.12) {
+    return getHexLuminance(team.secondaryColor) > 0.12
+      ? team.secondaryColor
+      : fallback;
+  }
+  return team.primaryColor;
+}
+
+export function getTeamLogoUrl(
+  abbrev?: string | null,
+  variant: "light" | "dark" = "light"
+): string {
   const code = String(abbrev ?? "").trim().toUpperCase();
   if (!code) return "";
   const suffix = variant === "dark" ? "dark" : "light";
   return `https://assets.nhle.com/logos/nhl/svg/${code}_${suffix}.svg`;
 }
 
-export function getTeamsByDivision() {
-  return NHL_TEAMS.reduce((acc, team) => {
+export function getTeamsByDivision(): Record<string, NhlTeam[]> {
+  return NHL_TEAMS.reduce<Record<string, NhlTeam[]>>((acc, team) => {
     if (!acc[team.division]) acc[team.division] = [];
     acc[team.division].push(team);
     return acc;

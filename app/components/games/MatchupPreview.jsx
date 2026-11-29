@@ -1,6 +1,6 @@
 "use client";
 
-import { Avatar, Chip } from "@heroui/react";
+import { Avatar, Card, Chip, ScrollShadow, Surface } from "@heroui/react";
 
 function formatSvPct(pct) {
   if (pct == null || Number.isNaN(Number(pct))) return "—";
@@ -38,180 +38,198 @@ export default function MatchupPreview({ landing, awayTeam, homeTeam }) {
   return (
     <div className="space-y-4">
       {skaterLeaders.length > 0 && (
-        <section className="rounded-xl border border-neutral-200/80 dark:border-neutral-800 p-3 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-              Skater Leaders ({contextLabel})
-            </h3>
+        <Card className="gap-3 border border-border">
+          <Card.Header className="flex-row items-center justify-between gap-2">
+            <Card.Title className="text-sm font-semibold capitalize">
+              Skater leaders ({contextLabel})
+            </Card.Title>
             <Chip size="sm" variant="soft">
               {awayTeam?.abbrev} vs {homeTeam?.abbrev}
             </Chip>
-          </div>
+          </Card.Header>
 
-          <div className="space-y-2">
+          <Card.Content className="gap-2">
             {skaterLeaders.map((item) => {
               const awayL = item.awayLeader;
               const homeL = item.homeLeader;
               return (
-                <div
+                <Surface
                   key={item.category}
-                  className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg bg-neutral-50/80 dark:bg-neutral-950/50 p-2 text-xs"
+                  variant="secondary"
+                  className="space-y-1.5 rounded-xl p-2.5 text-xs sm:space-y-0"
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Avatar className="size-8 shrink-0 bg-neutral-200 dark:bg-neutral-800">
-                      <Avatar.Image
-                        src={awayL?.headshot}
-                        alt={awayL?.name?.default}
-                      />
-                      <Avatar.Fallback>{awayTeam?.abbrev}</Avatar.Fallback>
-                    </Avatar>
-                    <div className="min-w-0">
-                      <div className="font-semibold truncate">
-                        {awayL?.name?.default}
-                      </div>
-                      <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                        {awayTeam?.abbrev} • #{awayL?.sweaterNumber}
-                      </div>
-                    </div>
-                    <span className="ml-auto font-extrabold tabular-nums text-sm">
-                      {awayL?.value ?? 0}
-                    </span>
-                  </div>
-
-                  <span className="px-2 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                  <div className="text-center text-[11px] font-medium capitalize text-muted sm:hidden">
                     {item.category}
-                  </span>
-
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="mr-auto font-extrabold tabular-nums text-sm">
-                      {homeL?.value ?? 0}
-                    </span>
-                    <div className="min-w-0 text-right">
-                      <div className="font-semibold truncate">
-                        {homeL?.name?.default}
-                      </div>
-                      <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                        #{homeL?.sweaterNumber} • {homeTeam?.abbrev}
-                      </div>
-                    </div>
-                    <Avatar className="size-8 shrink-0 bg-neutral-200 dark:bg-neutral-800">
-                      <Avatar.Image
-                        src={homeL?.headshot}
-                        alt={homeL?.name?.default}
-                      />
-                      <Avatar.Fallback>{homeTeam?.abbrev}</Avatar.Fallback>
-                    </Avatar>
                   </div>
-                </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-[1fr_auto_1fr] items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+                      <Avatar size="sm" className="shrink-0 bg-surface">
+                        <Avatar.Image
+                          src={awayL?.headshot}
+                          alt={awayL?.name?.default}
+                          loading="lazy"
+                        />
+                        <Avatar.Fallback>{awayTeam?.abbrev}</Avatar.Fallback>
+                      </Avatar>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-semibold text-foreground">
+                          {awayL?.name?.default}
+                        </div>
+                        <div className="truncate text-[11px] text-muted">
+                          {awayTeam?.abbrev} • #{awayL?.sweaterNumber}
+                        </div>
+                      </div>
+                      <span className="ml-auto shrink-0 text-sm font-bold tabular-nums text-foreground">
+                        {awayL?.value ?? 0}
+                      </span>
+                    </div>
+
+                    <span className="hidden sm:inline px-2 text-xs font-medium capitalize text-muted">
+                      {item.category}
+                    </span>
+
+                    <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+                      <span className="mr-auto shrink-0 text-sm font-bold tabular-nums text-foreground">
+                        {homeL?.value ?? 0}
+                      </span>
+                      <div className="min-w-0 flex-1 text-right">
+                        <div className="truncate font-semibold text-foreground">
+                          {homeL?.name?.default}
+                        </div>
+                        <div className="truncate text-[11px] text-muted">
+                          #{homeL?.sweaterNumber} • {homeTeam?.abbrev}
+                        </div>
+                      </div>
+                      <Avatar size="sm" className="shrink-0 bg-surface">
+                        <Avatar.Image
+                          src={homeL?.headshot}
+                          alt={homeL?.name?.default}
+                          loading="lazy"
+                        />
+                        <Avatar.Fallback>{homeTeam?.abbrev}</Avatar.Fallback>
+                      </Avatar>
+                    </div>
+                  </div>
+                </Surface>
               );
             })}
-          </div>
-        </section>
+          </Card.Content>
+        </Card>
       )}
 
       {goalieComp && (
-        <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {[
             { team: awayTeam, data: goalieComp.awayTeam },
             { team: homeTeam, data: goalieComp.homeTeam },
           ].map(({ team, data }) => (
-            <div
-              key={team?.abbrev}
-              className="rounded-xl border border-neutral-200/80 dark:border-neutral-800 p-3 space-y-2"
-            >
-              <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                  {team?.abbrev} Goalies
-                </h4>
+            <Card key={team?.abbrev} className="gap-2.5 border border-border">
+              <Card.Header className="flex-row items-center justify-between gap-2">
+                <Card.Title className="text-xs font-semibold">
+                  {team?.abbrev} goalies
+                </Card.Title>
                 {data?.teamTotals && (
-                  <span className="text-[11px] tabular-nums text-neutral-500 dark:text-neutral-400">
+                  <span className="text-xs tabular-nums text-muted">
                     GAA {formatGaa(data.teamTotals.gaa)} • SV%{" "}
                     {formatSvPct(data.teamTotals.savePctg)}
                   </span>
                 )}
-              </div>
+              </Card.Header>
 
-              <div className="space-y-1.5 text-xs">
+              <Card.Content className="gap-2 text-xs">
                 {(data?.leaders ?? []).map((g) => (
                   <div
                     key={g.playerId}
-                    className="flex items-center justify-between gap-2"
+                    className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2"
                   >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Avatar className="size-6 shrink-0 bg-neutral-100 dark:bg-neutral-800">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Avatar size="sm" className="size-7 shrink-0 bg-surface-secondary">
                         <Avatar.Image
                           src={g.headshot}
                           alt={g.name?.default}
+                          loading="lazy"
                         />
                         <Avatar.Fallback>{team?.abbrev}</Avatar.Fallback>
                       </Avatar>
-                      <span className="font-medium truncate">
+                      <span className="truncate font-medium text-foreground">
                         {g.name?.default}
                       </span>
                     </div>
-                    <span className="tabular-nums text-neutral-600 dark:text-neutral-300 shrink-0">
+                    <span className="pl-9 sm:pl-0 shrink-0 tabular-nums text-muted">
                       {g.record} • {formatGaa(g.gaa)} GAA •{" "}
                       {formatSvPct(g.savePctg)}
                     </span>
                   </div>
                 ))}
-              </div>
-            </div>
+              </Card.Content>
+            </Card>
           ))}
-        </section>
+        </div>
       )}
 
       {(awayTopSkaters.length > 0 || homeTopSkaters.length > 0) && (
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {[
             {
-              label: `${awayTeam?.abbrev} Top Skaters (Season)`,
+              label: `${awayTeam?.abbrev} top skaters (season)`,
               list: awayTopSkaters,
             },
             {
-              label: `${homeTeam?.abbrev} Top Skaters (Season)`,
+              label: `${homeTeam?.abbrev} top skaters (season)`,
               list: homeTopSkaters,
             },
           ].map((group) => (
-            <div
+            <Card
               key={group.label}
-              className="rounded-xl border border-neutral-200/80 dark:border-neutral-800 p-3 overflow-x-auto"
+              className="min-w-0 gap-2 overflow-hidden border border-border p-3.5"
             >
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-2">
-                {group.label}
-              </h4>
-              <table className="w-full text-[11px] tabular-nums">
-                <thead>
-                  <tr className="border-b border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400">
-                    <th className="py-1 text-left font-semibold">Player</th>
-                    <th className="py-1 text-right font-semibold">GP</th>
-                    <th className="py-1 text-right font-semibold">G</th>
-                    <th className="py-1 text-right font-semibold">A</th>
-                    <th className="py-1 text-right font-semibold">P</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {group.list.map((p) => (
-                    <tr
-                      key={p.playerId}
-                      className="border-b border-neutral-100 dark:border-neutral-800/60 last:border-b-0"
-                    >
-                      <td className="py-1 pr-2 font-medium truncate max-w-[130px]">
-                        {p.name?.default}
-                      </td>
-                      <td className="py-1 text-right">{p.gamesPlayed ?? 0}</td>
-                      <td className="py-1 text-right">{p.goals ?? 0}</td>
-                      <td className="py-1 text-right">{p.assists ?? 0}</td>
-                      <td className="py-1 text-right font-semibold">
-                        {p.points ?? 0}
-                      </td>
+              <Card.Header>
+                <Card.Title className="text-xs font-semibold">
+                  {group.label}
+                </Card.Title>
+              </Card.Header>
+              <Card.Content className="min-w-0">
+                <ScrollShadow orientation="horizontal" className="w-full">
+                  <table className="w-full text-xs tabular-nums">
+                  <thead>
+                    <tr className="border-b border-separator text-[11px] text-muted">
+                      <th className="py-1.5 text-left font-medium">Player</th>
+                      <th className="py-1.5 text-right font-medium">GP</th>
+                      <th className="py-1.5 text-right font-medium">G</th>
+                      <th className="py-1.5 text-right font-medium">A</th>
+                      <th className="py-1.5 text-right font-medium">P</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {group.list.map((p) => (
+                      <tr
+                        key={p.playerId}
+                        className="border-b border-separator last:border-b-0"
+                      >
+                        <td className="max-w-[130px] truncate py-1.5 pr-2 font-medium text-foreground">
+                          {p.name?.default}
+                        </td>
+                        <td className="py-1.5 text-right text-muted">
+                          {p.gamesPlayed ?? 0}
+                        </td>
+                        <td className="py-1.5 text-right text-foreground">
+                          {p.goals ?? 0}
+                        </td>
+                        <td className="py-1.5 text-right text-foreground">
+                          {p.assists ?? 0}
+                        </td>
+                        <td className="py-1.5 text-right font-semibold text-foreground">
+                          {p.points ?? 0}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                </ScrollShadow>
+              </Card.Content>
+            </Card>
           ))}
-        </section>
+        </div>
       )}
     </div>
   );

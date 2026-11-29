@@ -36,3 +36,8 @@ yarn-error.log*
 next-env.d.ts
 # heroui-agents-md
 .heroui-docs/
+
+# local api sample dumps
+boxscore.json
+landing.json
+20[0-9][0-9]-[0-9][0-9]-[0-9][0-9].json

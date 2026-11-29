@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Chip, Popover } from "@heroui/react";
+import { Button, Chip, CloseButton, Link, Popover } from "@heroui/react";
 
 const BRIGHTCOVE_ACCOUNT = "6415718365001";
 const BRIGHTCOVE_PLAYER = "EXtG1xJ7H_default";
@@ -57,14 +57,15 @@ export default function GoalClipEmbed({ goal }) {
   if (clip.type === "link") {
     return (
       <div className="pt-1.5 flex items-center gap-2">
-        <a
+        <Link
           href={clip.externalUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+          className="text-xs font-medium text-accent"
         >
-          Watch Highlight ↗
-        </a>
+          Watch highlight
+          <Link.Icon />
+        </Link>
       </div>
     );
   }
@@ -73,66 +74,52 @@ export default function GoalClipEmbed({ goal }) {
     goal?.name?.default ??
     (goal?.firstName?.default
       ? `${goal.firstName?.default ?? ""} ${goal.lastName?.default ?? ""}`.trim()
-      : goal?.scorer?.default ?? "Goal Highlight");
+      : goal?.scorer?.default ?? "Goal highlight");
 
   return (
     <div
       className="pt-1.5 flex flex-wrap items-center gap-2"
       onClick={(e) => e.stopPropagation()}
     >
-      <Popover
-        isOpen={isOpen}
-        onOpenChange={setIsOpen}
-        placement="left-start"
-        offset={12}
-        collisionPadding={24}
-        shouldCloseOnInteractOutside={(el) => {
-          return !el.closest("[data-highlight-popover='true']");
-        }}
-      >
+      <Popover isOpen={isOpen} onOpenChange={setIsOpen}>
         <Popover.Trigger>
           <Button
             size="sm"
-            variant={isOpen ? "solid" : "flat"}
-            color={isOpen ? "primary" : "default"}
-            className="h-6 px-2.5 text-[11px] font-semibold"
+            variant={isOpen ? "primary" : "secondary"}
+            className="h-7 px-2.5 text-xs"
           >
-            {isOpen ? "Close Clip" : "▶ Watch Highlight"}
+            {isOpen ? "Close clip" : "▶ Watch highlight"}
           </Button>
         </Popover.Trigger>
 
         <Popover.Content
-          data-highlight-popover="true"
-          onClick={(e) => e.stopPropagation()}
-          className="pointer-events-auto z-[60] w-[min(92vw,680px)] lg:w-[min(86vw,760px)] max-h-[82vh] overflow-y-auto rounded-xl border border-neutral-200/90 dark:border-neutral-800 bg-neutral-950 p-2.5 sm:p-3 shadow-2xl"
+          placement="bottom"
+          offset={10}
+          className="w-[min(94vw,680px)] lg:w-[min(86vw,760px)] max-h-[82dvh] overflow-y-auto border border-border"
         >
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2 px-1">
-              <div className="flex items-center gap-2 min-w-0">
+          <Popover.Dialog className="space-y-3 p-3 sm:p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <Chip size="sm" variant="soft">
-                  Goal Highlight
+                  Goal highlight
                 </Chip>
-                <span className="truncate text-xs font-semibold text-neutral-200">
+                <Popover.Heading className="truncate text-xs font-semibold text-foreground">
                   {scorerLabel}
                   {goal?.timeInPeriod ? ` • ${goal.timeInPeriod}` : ""}
-                </span>
+                </Popover.Heading>
               </div>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-6 px-2 text-[11px] text-neutral-300 shrink-0"
+              <CloseButton
+                aria-label="Close highlight clip"
                 onPress={() => setIsOpen(false)}
-              >
-                Close
-              </Button>
+              />
             </div>
 
-            <div className="aspect-video max-h-[65vh] mx-auto w-full overflow-hidden rounded-lg bg-black">
+            <div className="mx-auto aspect-video max-h-[65vh] w-full overflow-hidden rounded-xl bg-black">
               {clip.type === "iframe" ? (
                 <iframe
                   src={clip.src}
-                  title="Goal Highlight Clip"
-                  className="h-full w-full border-0 pointer-events-auto"
+                  title="Goal highlight clip"
+                  className="h-full w-full border-0"
                   allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
                   allowFullScreen
                 />
@@ -143,23 +130,24 @@ export default function GoalClipEmbed({ goal }) {
                   autoPlay
                   playsInline
                   preload="metadata"
-                  className="h-full w-full object-contain pointer-events-auto"
+                  className="h-full w-full object-contain"
                 />
               )}
             </div>
-          </div>
+          </Popover.Dialog>
         </Popover.Content>
       </Popover>
 
       {clip.externalUrl && (
-        <a
+        <Link
           href={clip.externalUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200 hover:underline"
+          className="text-xs text-muted"
         >
-          NHL.com ↗
-        </a>
+          NHL.com
+          <Link.Icon />
+        </Link>
       )}
     </div>
   );

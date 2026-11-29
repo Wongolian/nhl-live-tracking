@@ -1,38 +1,46 @@
 "use client";
 
-import Link from "next/link";
-import { Avatar, Button } from "@heroui/react";
-import { getTeamPrimaryColor } from "../../lib/teams";
+import NextLink from "next/link";
+import {
+  Avatar,
+  Chip,
+  CloseButton,
+  Modal,
+  Surface,
+  buttonVariants,
+} from "@heroui/react";
+import LocalDateTime from "../common/LocalDateTime";
+import { getTeamLogoUrl, getTeamPrimaryColor } from "../../lib/teams";
+import { useIsDarkTheme } from "../../lib/useThemeState";
 
-function formatShortDate(dateStr, startTimeUTC) {
-  const source = startTimeUTC || dateStr;
-  if (!source) return "";
-  const d = new Date(source);
-  if (Number.isNaN(d.getTime())) return String(dateStr ?? "");
-  return new Intl.DateTimeFormat(undefined, {
-    month: "2-digit",
-    day: "2-digit",
-    year: "numeric",
-  }).format(d);
-}
+const TIME_OPTIONS = {
+  hour: "numeric",
+  minute: "2-digit",
+  timeZoneName: "short",
+};
 
-function getHeaderStatus(gameInfo, boxscore, landing) {
+const DATE_OPTIONS = {
+  month: "2-digit",
+  day: "2-digit",
+  year: "numeric",
+};
+
+function getStaticHeaderStatus(gameInfo, boxscore, landing) {
   const src = boxscore ?? landing ?? gameInfo ?? {};
   const state = src.gameState;
   if (state === "FUT" || state === "PRE") {
-    if (!src.startTimeUTC) return "UPCOMING";
-    const d = new Date(src.startTimeUTC);
-    if (Number.isNaN(d.getTime())) return "UPCOMING";
-    return new Intl.DateTimeFormat(undefined, {
-      hour: "numeric",
-      minute: "2-digit",
-      timeZoneName: "short",
-    }).format(d);
+    return null;
+  }
+
+  if (state === "OFF" || state === "FINAL") {
+    const lastType =
+      src.gameOutcome?.lastPeriodType ?? src.periodDescriptor?.periodType;
+    return lastType && lastType !== "REG" ? `FINAL/${lastType}` : "FINAL";
   }
 
   const period = src.period ?? src.periodDescriptor?.number;
   const clock = src.clock ?? {};
-  const periodMap = { 1: "1ST", 2: "2ND", 3: "3RD", 4: "OT", 5: "SO" };
+  const periodMap = { 1: "1st", 2: "2nd", 3: "3rd", 4: "OT", 5: "SO" };
   const pLabel = periodMap[period];
 
   if (!clock.running && clock.timeRemaining === "00:00" && pLabel) {
@@ -59,14 +67,25 @@ export default function ModalGameHeader({
   isUpcoming,
   onClose,
 }) {
+  const isDark = useIsDarkTheme();
   const awayColor = getTeamPrimaryColor(awayTeam?.abbrev, "#6F263D");
   const homeColor = getTeamPrimaryColor(homeTeam?.abbrev, "#154734");
+  const awayLogo =
+    getTeamLogoUrl(awayTeam?.abbrev, isDark ? "dark" : "light") ||
+    awayTeam?.logo;
+  const homeLogo =
+    getTeamLogoUrl(homeTeam?.abbrev, isDark ? "dark" : "light") ||
+    homeTeam?.logo;
 
-  const statusText = getHeaderStatus(gameInfo, boxscore, landing);
-  const dateText = formatShortDate(
-    boxscore?.gameDate ?? landing?.gameDate ?? gameInfo?.gameDate,
-    boxscore?.startTimeUTC ?? landing?.startTimeUTC ?? gameInfo?.startTimeUTC
-  );
+  const src = boxscore ?? landing ?? gameInfo ?? {};
+  const isLive = src.gameState === "LIVE" || src.gameState === "CRIT";
+
+  const staticStatusText = getStaticHeaderStatus(gameInfo, boxscore, landing);
+  const startTimeUTC =
+    boxscore?.startTimeUTC ?? landing?.startTimeUTC ?? gameInfo?.startTimeUTC;
+  const fallbackDate =
+    boxscore?.gameDate ?? landing?.gameDate ?? gameInfo?.gameDate ?? "";
+
   const venueText =
     boxscore?.venue?.default ??
     landing?.venue?.default ??
@@ -86,55 +105,128 @@ export default function ModalGameHeader({
   const homeName = homeTeam?.commonName?.default ?? homeTeam?.abbrev ?? "";
 
   return (
-    <div className="space-y-2.5">
-      {/* Top utility bar: Venue + Full Preview / Close */}
-      <div className="flex items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400">
-        <span className="truncate font-medium">{venueText}</span>
-        <div className="flex items-center gap-2 shrink-0">
-          <Link
+    <div className="min-w-0 space-y-2.5 sm:space-y-3">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <Modal.Heading className="min-w-0 truncate text-xs sm:text-sm font-medium text-muted">
+          {venueText}
+        </Modal.Heading>
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <NextLink
             href={`/game/${gameId}/preview`}
-            className="inline-flex h-7 items-center rounded-lg bg-neutral-900 dark:bg-white px-2.5 text-[11px] font-semibold text-white dark:text-neutral-950 hover:opacity-90 transition"
+            prefetch={true}
+            className={buttonVariants({ size: "sm", variant: "primary" })}
           >
-            Full Preview →
-          </Link>
-          <Button
-            size="sm"
-            variant="bordered"
-            className="h-7 text-xs"
+            <span className="sm:hidden">Preview</span>
+            <span className="hidden sm:inline">Full preview →</span>
+          </NextLink>
+          <CloseButton
+            aria-label="Close game details"
             onPress={onClose}
-          >
-            Close
-          </Button>
+          />
         </div>
       </div>
 
-      {/* NHL-style banner with extended solid angled team blocks */}
-      <div className="relative overflow-hidden rounded-xl border border-neutral-200/80 dark:border-neutral-800 bg-neutral-100/90 dark:bg-neutral-950/70">
-        {/* Left angled solid team block */}
+      <Surface
+        variant="secondary"
+        className="relative overflow-hidden rounded-2xl border border-border"
+      >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 w-36 sm:w-90 opacity-90 dark:opacity-35"
+          className="pointer-events-none absolute inset-y-0 left-0 w-24 sm:w-80 opacity-20"
           style={{
             backgroundColor: awayColor,
             clipPath: "polygon(0 0, 100% 0, 76% 100%, 0 100%)",
           }}
         />
-
-        {/* Right angled solid team block */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 w-36 sm:w-90 opacity-90 dark:opacity-35"
+          className="pointer-events-none absolute inset-y-0 right-0 w-24 sm:w-80 opacity-20"
           style={{
             backgroundColor: homeColor,
             clipPath: "polygon(24% 0, 100% 0, 100% 100%, 0 100%)",
           }}
         />
 
-        <div className="relative z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4 px-4 sm:px-8 py-3">
+        {/* Compact Mobile Layout (< sm): stacked team crests + centered scoreline */}
+        <div className="relative z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 px-2.5 py-3 sm:hidden">
+          <div className="flex min-w-0 flex-col items-center gap-1 text-center">
+            <Avatar size="md" className="shrink-0 bg-surface">
+              <Avatar.Image src={awayLogo} alt={awayTeam?.abbrev} />
+              <Avatar.Fallback className="text-xs font-bold">
+                {awayTeam?.abbrev}
+              </Avatar.Fallback>
+            </Avatar>
+            <span className="truncate text-xs font-bold tracking-tight text-foreground">
+              {awayTeam?.abbrev ?? awayName}
+            </span>
+            {!isUpcoming && awayTeam?.sog != null && (
+              <span className="text-[10px] font-medium tabular-nums text-muted">
+                SOG {awayTeam.sog}
+              </span>
+            )}
+          </div>
+
+          <div className="flex shrink-0 flex-col items-center justify-center px-1 text-center">
+            {!isUpcoming && (
+              <div className="mb-1 flex items-center gap-1.5 text-2xl font-extrabold tabular-nums tracking-tight text-foreground">
+                <span>{awayTeam?.score ?? 0}</span>
+                <span className="text-sm font-semibold text-muted">–</span>
+                <span>{homeTeam?.score ?? 0}</span>
+              </div>
+            )}
+            <Chip
+              size="sm"
+              color={isLive ? "danger" : "default"}
+              variant={isLive ? "primary" : "soft"}
+              className="font-semibold tabular-nums"
+            >
+              {staticStatusText ?? (
+                <LocalDateTime
+                  iso={startTimeUTC}
+                  options={TIME_OPTIONS}
+                  fallback="Upcoming"
+                />
+              )}
+            </Chip>
+            {(startTimeUTC || fallbackDate) && (
+              <span className="mt-1 text-[11px] font-medium tabular-nums text-muted">
+                {startTimeUTC ? (
+                  <LocalDateTime
+                    iso={startTimeUTC}
+                    options={DATE_OPTIONS}
+                    fallback={fallbackDate}
+                  />
+                ) : (
+                  fallbackDate
+                )}
+              </span>
+            )}
+          </div>
+
+          <div className="flex min-w-0 flex-col items-center gap-1 text-center">
+            <Avatar size="md" className="shrink-0 bg-surface">
+              <Avatar.Image src={homeLogo} alt={homeTeam?.abbrev} />
+              <Avatar.Fallback className="text-xs font-bold">
+                {homeTeam?.abbrev}
+              </Avatar.Fallback>
+            </Avatar>
+            <span className="truncate text-xs font-bold tracking-tight text-foreground">
+              {homeTeam?.abbrev ?? homeName}
+            </span>
+            {!isUpcoming && homeTeam?.sog != null && (
+              <span className="text-[10px] font-medium tabular-nums text-muted">
+                SOG {homeTeam.sog}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Tablet & Desktop Layout (sm+): full city/name + side scores */}
+        <div className="relative z-10 hidden sm:grid sm:grid-cols-[1fr_auto_1fr] items-center gap-4 px-6 py-3.5">
           {/* Away Team */}
-          <div className="flex items-center justify-end sm:justify-start gap-2.5 sm:gap-3 min-w-0">
-            <Avatar className="size-10 sm:size-12 shrink-0 bg-white dark:bg-neutral-900 ring-1 ring-black/10 dark:ring-white/10">
-              <Avatar.Image src={awayTeam?.logo} alt={awayTeam?.abbrev} />
+          <div className="flex min-w-0 items-center justify-start gap-3">
+            <Avatar size="lg" className="shrink-0 bg-surface">
+              <Avatar.Image src={awayLogo} alt={awayTeam?.abbrev} />
               <Avatar.Fallback className="text-xs font-bold">
                 {awayTeam?.abbrev}
               </Avatar.Fallback>
@@ -142,72 +234,91 @@ export default function ModalGameHeader({
 
             <div className="min-w-0">
               {awayCity && (
-                <div className="text-[10px] sm:text-[11px] leading-tight text-neutral-500 dark:text-neutral-400 truncate">
+                <div className="truncate text-xs leading-tight text-muted">
                   {awayCity}
                 </div>
               )}
-              <div className="text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">
+              <div className="truncate text-base font-bold tracking-tight leading-tight text-foreground">
                 {awayName}
               </div>
               {!isUpcoming && awayTeam?.sog != null && (
-                <div className="text-[11px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+                <div className="text-xs font-medium tabular-nums text-muted">
                   SOG: {awayTeam.sog}
                 </div>
               )}
             </div>
 
             {!isUpcoming && (
-              <span className="ml-auto text-2xl sm:text-3xl font-black tabular-nums tracking-tight text-neutral-900 dark:text-white">
+              <span className="ml-auto text-3xl font-extrabold tabular-nums tracking-tight text-foreground">
                 {awayTeam?.score ?? 0}
               </span>
             )}
           </div>
 
           {/* Center Status & Date */}
-          <div className="flex flex-col items-center justify-center px-2 text-center shrink-0">
-            <span className="rounded bg-neutral-200/90 dark:bg-neutral-800 px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">
-              {statusText}
-            </span>
-            {dateText && (
-              <span className="mt-1 text-[10px] sm:text-[11px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
-                {dateText}
+          <div className="flex shrink-0 flex-col items-center justify-center px-2 text-center">
+            <Chip
+              size="sm"
+              color={isLive ? "danger" : "default"}
+              variant={isLive ? "primary" : "soft"}
+              className="font-semibold tabular-nums"
+            >
+              {staticStatusText ?? (
+                <LocalDateTime
+                  iso={startTimeUTC}
+                  options={TIME_OPTIONS}
+                  fallback="Upcoming"
+                />
+              )}
+            </Chip>
+            {(startTimeUTC || fallbackDate) && (
+              <span className="mt-1 text-xs font-medium tabular-nums text-muted">
+                {startTimeUTC ? (
+                  <LocalDateTime
+                    iso={startTimeUTC}
+                    options={DATE_OPTIONS}
+                    fallback={fallbackDate}
+                  />
+                ) : (
+                  fallbackDate
+                )}
               </span>
             )}
           </div>
 
           {/* Home Team */}
-          <div className="flex items-center justify-start sm:justify-end gap-2.5 sm:gap-3 min-w-0">
+          <div className="flex min-w-0 items-center justify-end gap-3">
             {!isUpcoming && (
-              <span className="mr-auto text-2xl sm:text-3xl font-black tabular-nums tracking-tight text-neutral-900 dark:text-white">
+              <span className="mr-auto text-3xl font-extrabold tabular-nums tracking-tight text-foreground">
                 {homeTeam?.score ?? 0}
               </span>
             )}
 
             <div className="min-w-0 text-right">
               {homeCity && (
-                <div className="text-[10px] sm:text-[11px] leading-tight text-neutral-500 dark:text-neutral-400 truncate">
+                <div className="truncate text-xs leading-tight text-muted">
                   {homeCity}
                 </div>
               )}
-              <div className="text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">
+              <div className="truncate text-base font-bold tracking-tight leading-tight text-foreground">
                 {homeName}
               </div>
               {!isUpcoming && homeTeam?.sog != null && (
-                <div className="text-[11px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+                <div className="text-xs font-medium tabular-nums text-muted">
                   SOG: {homeTeam.sog}
                 </div>
               )}
             </div>
 
-            <Avatar className="size-10 sm:size-12 shrink-0 bg-white dark:bg-neutral-900 ring-1 ring-black/10 dark:ring-white/10">
-              <Avatar.Image src={homeTeam?.logo} alt={homeTeam?.abbrev} />
+            <Avatar size="lg" className="shrink-0 bg-surface">
+              <Avatar.Image src={homeLogo} alt={homeTeam?.abbrev} />
               <Avatar.Fallback className="text-xs font-bold">
                 {homeTeam?.abbrev}
               </Avatar.Fallback>
             </Avatar>
           </div>
         </div>
-      </div>
+      </Surface>
     </div>
   );
 }

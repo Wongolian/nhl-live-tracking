@@ -1,6 +1,7 @@
 "use client";
 
-import { Avatar } from "@heroui/react";
+import Image from "next/image";
+import { Avatar, Chip, Separator, Surface } from "@heroui/react";
 import {
   getTeamByAbbrev,
   getTeamLogoUrl,
@@ -10,14 +11,14 @@ import GoalClipEmbed from "./GoalClipEmbed";
 
 function getPeriodHeading(periodBlock, fallbackIndex) {
   const type = periodBlock?.periodDescriptor?.periodType;
-  if (type === "SO") return "SHOOTOUT";
-  if (type === "OT") return "OVERTIME";
+  if (type === "SO") return "Shootout";
+  if (type === "OT") return "Overtime";
 
   const num = periodBlock?.periodDescriptor?.number ?? fallbackIndex + 1;
-  if (num === 1) return "1ST PERIOD";
-  if (num === 2) return "2ND PERIOD";
-  if (num === 3) return "3RD PERIOD";
-  return `PERIOD ${num}`;
+  if (num === 1) return "1st period";
+  if (num === 2) return "2nd period";
+  if (num === 3) return "3rd period";
+  return `Period ${num}`;
 }
 
 function groupFallbackGoals(goals = []) {
@@ -52,41 +53,49 @@ export default function ModalScoringSummary({
       : groupFallbackGoals(fallbackGoals);
 
   return (
-    <aside className="rounded-xl border border-neutral-200/80 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-950/40 p-3.5 space-y-3">
-      <div className="flex items-center justify-between border-b border-neutral-200/80 dark:border-neutral-800 pb-2">
-        <h3 className="text-xs font-extrabold uppercase tracking-wider text-neutral-700 dark:text-neutral-200">
-          Scoring Summary
+    <Surface
+      variant="secondary"
+      className="space-y-3 rounded-2xl border border-border p-4"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-foreground">
+          Scoring summary
         </h3>
-        <span className="text-[11px] text-neutral-400">
+        <span className="text-xs text-muted">
           {awayTeam?.abbrev} @ {homeTeam?.abbrev}
         </span>
       </div>
 
+      <Separator variant="secondary" />
+
       {periods.length === 0 ? (
-        <p className="py-6 text-center text-xs text-neutral-500 dark:text-neutral-400">
+        <p className="py-6 text-center text-xs text-muted">
           No goals scored yet.
         </p>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3.5">
           {periods.map((block, idx) => {
             const heading = getPeriodHeading(block, idx);
             const goals = block.goals ?? [];
 
             return (
-              <div key={`${heading}-${idx}`} className="space-y-1.5">
-                <div className="flex items-center justify-between px-1 text-[10px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+              <div key={`${heading}-${idx}`} className="space-y-2">
+                <div className="flex items-center justify-between px-0.5 text-xs font-medium text-muted">
                   <span>{heading}</span>
-                  <span>
+                  <span className="tabular-nums">
                     {goals.length} {goals.length === 1 ? "goal" : "goals"}
                   </span>
                 </div>
 
                 {goals.length === 0 ? (
-                  <div className="rounded-lg border border-neutral-200/70 dark:border-neutral-800/80 bg-white dark:bg-neutral-900 px-3 py-2 text-[11px] text-neutral-400">
+                  <Surface
+                    variant="default"
+                    className="rounded-xl border border-border px-3 py-2 text-xs text-muted"
+                  >
                     No goals in this period
-                  </div>
+                  </Surface>
                 ) : (
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     {goals.map((g, gIdx) => {
                       const teamCode = String(
                         g.teamAbbrev?.default ?? g.teamAbbrev ?? ""
@@ -127,20 +136,25 @@ export default function ModalScoringSummary({
                           : homeTeam?.logo);
 
                       return (
-                        <div
+                        <Surface
                           key={g.eventId ?? `${heading}-${gIdx}`}
+                          variant="default"
                           style={{
                             borderLeftColor: brandColor,
-                            background: `linear-gradient(90deg, ${brandColor}14 0%, transparent 55%)`,
+                            backgroundImage: `linear-gradient(90deg, ${brandColor}14 0%, transparent 55%)`,
                           }}
-                          className="flex items-start gap-2.5 rounded-lg border border-neutral-200/80 dark:border-neutral-800 border-l-4 bg-white dark:bg-neutral-900 p-2.5 text-xs transition-colors"
+                          className="flex items-start gap-2.5 rounded-xl border border-border border-l-4 p-2.5 text-xs"
                         >
-                          <Avatar className="size-8 shrink-0 bg-neutral-100 dark:bg-neutral-800 ring-1 ring-neutral-200 dark:ring-neutral-700 mt-0.5">
+                          <Avatar
+                            size="sm"
+                            className="mt-0.5 shrink-0 bg-surface-secondary"
+                          >
                             <Avatar.Image
                               src={headshot || logo}
                               alt={scorerName}
+                              loading="lazy"
                             />
-                            <Avatar.Fallback className="text-[10px] font-bold">
+                            <Avatar.Fallback className="text-[10px] font-semibold">
                               {teamCode}
                             </Avatar.Fallback>
                           </Avatar>
@@ -148,38 +162,38 @@ export default function ModalScoringSummary({
                           <div className="min-w-0 flex-1 space-y-0.5">
                             <div className="flex items-center gap-1.5">
                               {logo && (
-                                <img
+                                <Image
                                   src={logo}
                                   alt={teamCode}
-                                  className="size-3.5 object-contain shrink-0"
+                                  width={14}
+                                  height={14}
+                                  unoptimized
+                                  className="size-3.5 shrink-0 object-contain"
                                 />
                               )}
-                              <span
-                                style={{ color: brandColor }}
-                                className="text-[10px] font-extrabold uppercase tracking-wide shrink-0"
-                              >
+                              <Chip size="sm" variant="soft" className="shrink-0">
                                 {teamMeta?.abbrev ?? teamCode}
-                              </span>
-                              <span className="font-bold text-neutral-900 dark:text-neutral-100 truncate">
+                              </Chip>
+                              <span className="truncate font-semibold text-foreground">
                                 {scorerName}
                                 {goalCount}
                               </span>
                             </div>
 
-                            <div className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                            <div className="truncate text-xs text-muted">
                               {assistsList.length > 0
                                 ? `Assists: ${assistsList.join(", ")}`
                                 : "Unassisted"}
                             </div>
 
-                            <div className="flex items-center gap-1.5 text-[10px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+                            <div className="flex items-center gap-1.5 text-[11px] font-medium tabular-nums text-muted">
                               <span>
                                 {awayTeam?.abbrev} {awayScore}–{homeScore}{" "}
                                 {homeTeam?.abbrev}
                               </span>
                               {timeLabel && (
                                 <>
-                                  <span>•</span>
+                                  <span aria-hidden="true">•</span>
                                   <span>{timeLabel}</span>
                                 </>
                               )}
@@ -187,7 +201,7 @@ export default function ModalScoringSummary({
 
                             <GoalClipEmbed goal={g} />
                           </div>
-                        </div>
+                        </Surface>
                       );
                     })}
                   </div>
@@ -197,6 +211,6 @@ export default function ModalScoringSummary({
           })}
         </div>
       )}
-    </aside>
+    </Surface>
   );
 }

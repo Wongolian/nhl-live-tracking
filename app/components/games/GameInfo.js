@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Card, Separator, Chip, Button } from "@heroui/react";
+import { Card, Separator, Chip } from "@heroui/react";
+import { preload } from "swr";
+import { gameDetailsKey } from "../../lib/cacheKeys";
+import { jsonFetcher } from "../../lib/fetcher";
+import LocalDateTime from "../common/LocalDateTime";
 import TeamScoreRow from "./TeamScoreRow";
-import GameDetailModal from "./GameDetailModal";
 
 const PERIOD_NAMES = {
   1: "1st",
@@ -18,17 +20,11 @@ const COUNTRY_PRIORITY = {
   US: 1,
 };
 
-function formatLocalStartTime(startTimeUTC) {
-  if (!startTimeUTC) return "TBD";
-  const date = new Date(startTimeUTC);
-  if (Number.isNaN(date.getTime())) return "TBD";
-
-  return new Intl.DateTimeFormat(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZoneName: "short",
-  }).format(date);
-}
+const START_TIME_OPTIONS = {
+  hour: "numeric",
+  minute: "2-digit",
+  timeZoneName: "short",
+};
 
 function getBroadcastSummary(tvBroadcasts = []) {
   const sorted = [...tvBroadcasts].sort((a, b) => {
@@ -61,7 +57,16 @@ function getBroadcastSummary(tvBroadcasts = []) {
     .join("  •  ");
 }
 
-function getPeriodLabel(gameInfo, localStartTime) {
+function getActivePeriodLabel(gameInfo) {
+  if (gameInfo.gameState === "OFF" || gameInfo.gameState === "FINAL") {
+    const lastPeriodType =
+      gameInfo.gameOutcome?.lastPeriodType ??
+      gameInfo.periodDescriptor?.periodType;
+    return lastPeriodType && lastPeriodType !== "REG"
+      ? `FINAL/${lastPeriodType}`
+      : "FINAL";
+  }
+
   const {
     timeRemaining,
     running: gameRunning,
@@ -69,22 +74,20 @@ function getPeriodLabel(gameInfo, localStartTime) {
   } = gameInfo?.clock ?? {};
   const currentPeriod = gameInfo.period;
 
-  if (gameInfo.gameState === "FUT" || gameInfo.gameState === "PRE") {
-    return localStartTime;
-  }
-
   if (intermission) return "INT";
 
   const periodName = PERIOD_NAMES[currentPeriod];
   if (!periodName) {
-    return gameInfo.startTimeUTC ? localStartTime : (gameInfo.gameState ?? "");
+    return null;
   }
 
   if (!gameRunning && timeRemaining === "00:00") {
     if (currentPeriod === 1 || currentPeriod === 2) {
       return `END ${periodName}`;
     }
-    const lastPeriodType = gameInfo.gameOutcome?.lastPeriodType;
+    const lastPeriodType =
+      gameInfo.gameOutcome?.lastPeriodType ??
+      gameInfo.periodDescriptor?.periodType;
     return lastPeriodType && lastPeriodType !== "REG"
       ? `FINAL/${lastPeriodType}`
       : "FINAL";
@@ -93,22 +96,112 @@ function getPeriodLabel(gameInfo, localStartTime) {
   return timeRemaining ? `${timeRemaining} ${periodName}` : periodName;
 }
 
+function getLiveSituationBadge(gameInfo) {
+  const situation = gameInfo?.situation;
+  if (!situation) return null;
+
+  const sides = [
+    { abbrev: gameInfo?.awayTeam?.abbrev, data: situation.awayTeam },
+    { abbrev: gameInfo?.homeTeam?.abbrev, data: situation.homeTeam },
+  ];
+
+  for (const side of sides) {
+    const descriptions = side.data?.situationDescriptions ?? [];
+    if (descriptions.includes("PP")) {
+      return side.abbrev ? `${side.abbrev} PP` : "PP";
+    }
+    if (descriptions.includes("EN")) {
+      return side.abbrev ? `${side.abbrev} EN` : "EN";
+    }
+  }
+
+  return null;
+}
+
+function getGoalScorerName(goal) {
+  return (
+    goal?.name?.default ??
+    goal?.lastName?.default ??
+    goal?.scorer?.default ??
+    null
+  );
+}
+
+function getLatestGoalSummary(goals = []) {
+  if (!Array.isArray(goals) || goals.length === 0) return null;
+  const lastGoal = goals[goals.length - 1];
+  const scorer = getGoalScorerName(lastGoal);
+  if (!scorer) return null;
+
+  const periodName =
+    PERIOD_NAMES[lastGoal.period] ??
+    lastGoal?.periodDescriptor?.periodType ??
+    "";
+  const timePart = [lastGoal.timeInPeriod, periodName]
+    .filter(Boolean)
+    .join(" ");
+  const teamPart = lastGoal.teamAbbrev ? `${lastGoal.teamAbbrev} • ` : "";
+
+  return timePart
+    ? `Last goal: ${teamPart}${scorer} (${timePart})`
+    : `Last goal: ${teamPart}${scorer}`;
+}
+
+function getFinalGameFooter(gameInfo) {
+  const awayScore = gameInfo?.awayTeam?.score ?? 0;
+  const homeScore = gameInfo?.homeTeam?.score ?? 0;
+  const lastPeriodType =
+    gameInfo?.gameOutcome?.lastPeriodType ??
+    gameInfo?.periodDescriptor?.periodType;
+
+  if (lastPeriodType === "SO") {
+    const winner =
+      awayScore > homeScore
+        ? gameInfo?.awayTeam?.abbrev
+        : homeScore > awayScore
+          ? gameInfo?.homeTeam?.abbrev
+          : null;
+    return winner ? `${winner} wins in shootout` : "Decided in shootout";
+  }
+
+  const goals = Array.isArray(gameInfo?.goals) ? gameInfo.goals : [];
+  if (awayScore !== homeScore && goals.length > 0) {
+    const awayWon = awayScore > homeScore;
+    const winnerAbbrev = awayWon
+      ? gameInfo?.awayTeam?.abbrev
+      : gameInfo?.homeTeam?.abbrev;
+    const losingScore = Math.min(awayScore, homeScore);
+    const winningGoalNumber = losingScore + 1;
+
+    const gwg = goals.find((goal) => {
+      const scoreAfter = awayWon ? goal.awayScore : goal.homeScore;
+      const teamCode = goal.teamAbbrev?.default ?? goal.teamAbbrev;
+      return teamCode === winnerAbbrev && scoreAfter === winningGoalNumber;
+    });
+
+    const scorer = getGoalScorerName(gwg);
+    if (scorer) {
+      if (lastPeriodType === "OT") {
+        return `OT winner: ${winnerAbbrev} • ${scorer}`;
+      }
+      return losingScore === 0
+        ? `GWG: ${scorer} • ${winnerAbbrev} shutout`
+        : `GWG: ${winnerAbbrev} • ${scorer}`;
+    }
+  }
+
+  return "View boxscore & highlights";
+}
+
 export default function GameInfo({
   gameInfo,
   favoriteTeam = null,
   onToggleFavorite,
+  onOpenGame,
+  onPreloadModal,
 }) {
   const { awayTeam, homeTeam } = gameInfo;
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [localStartTime, setLocalStartTime] = useState(() =>
-    formatLocalStartTime(gameInfo.startTimeUTC)
-  );
 
-  useEffect(() => {
-    setLocalStartTime(formatLocalStartTime(gameInfo.startTimeUTC));
-  }, [gameInfo.startTimeUTC]);
-
-  const statusLabel = getPeriodLabel(gameInfo, localStartTime);
   const broadcasts = getBroadcastSummary(gameInfo.tvBroadcasts);
   const isLive =
     gameInfo.gameState === "LIVE" || gameInfo.gameState === "CRIT";
@@ -118,79 +211,111 @@ export default function GameInfo({
     Boolean(favoriteTeam) &&
     (awayTeam?.abbrev === favoriteTeam || homeTeam?.abbrev === favoriteTeam);
 
+  const activePeriodLabel = isUpcoming ? null : getActivePeriodLabel(gameInfo);
+  const situationBadge = isLive ? getLiveSituationBadge(gameInfo) : null;
+
+  const footerText = isUpcoming
+    ? broadcasts || "Broadcast TBD"
+    : isLive
+      ? getLatestGoalSummary(gameInfo.goals) ||
+        broadcasts ||
+        "In progress • Click for boxscore"
+      : getFinalGameFooter(gameInfo);
+
   const handleCardClick = (e) => {
     if (e.target.closest("button, a")) return;
-    setIsModalOpen(true);
+    onOpenGame?.(gameInfo);
+  };
+
+  const handlePreload = () => {
+    if (gameInfo?.id) {
+      preload(gameDetailsKey(gameInfo.id), jsonFetcher);
+    }
+    onPreloadModal?.();
   };
 
   return (
     <Card
       onClick={handleCardClick}
+      onMouseEnter={handlePreload}
+      onFocus={handlePreload}
       role="button"
       tabIndex={0}
+      aria-label={`${awayTeam?.abbrev ?? "Away"} at ${homeTeam?.abbrev ?? "Home"} — open ${isUpcoming ? "preview" : "boxscore"}`}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          setIsModalOpen(true);
+          onOpenGame?.(gameInfo);
         }
       }}
-      className={
+        className={
         isFavoriteGame
-          ? "bg-white/95 dark:bg-neutral-900/95 border-2 border-amber-400/80 dark:border-amber-500/70 hover:border-amber-400 shadow-xs text-neutral-900 dark:text-neutral-100 w-full rounded-xl transition-colors cursor-pointer"
-          : "bg-white/95 dark:bg-neutral-900/95 border border-neutral-200/90 dark:border-neutral-800/90 hover:border-neutral-300 dark:hover:border-neutral-700 shadow-xs text-neutral-900 dark:text-neutral-100 w-full rounded-xl transition-colors cursor-pointer"
+          ? "h-full w-full min-w-0 cursor-pointer gap-2.5 p-3 sm:p-3.5 ring-2 ring-accent transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          : "h-full w-full min-w-0 cursor-pointer gap-2.5 p-3 sm:p-3.5 transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       }
     >
-      <Card.Header className="p-3">
-        <div className="w-full flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
-            {isUpcoming ? (
-              <>
-                <span className="inline-flex items-center rounded bg-neutral-200/80 dark:bg-neutral-800 px-2 py-0.5 text-[11px] font-semibold tracking-tight text-neutral-800 dark:text-neutral-200 shrink-0">
-                  {statusLabel}
-                </span>
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="truncate text-right">
-                    {gameInfo.venue?.default ?? ""}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-6 px-2 text-[11px] text-neutral-700 dark:text-neutral-300 shrink-0"
-                    onPress={() => setIsModalOpen(true)}
-                  >
-                    Preview
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                <span className="truncate">{gameInfo.venue?.default ?? ""}</span>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-6 px-2 text-[11px] text-neutral-700 dark:text-neutral-300"
-                    onPress={() => setIsModalOpen(true)}
-                  >
-                    Boxscore
-                  </Button>
+      <Card.Header className="gap-2">
+        <div className="flex w-full min-w-0 items-center justify-between gap-2 text-xs text-muted">
+          {isUpcoming ? (
+            <>
+              <Chip size="sm" variant="soft" className="shrink-0 tabular-nums">
+                <LocalDateTime
+                  iso={gameInfo.startTimeUTC}
+                  options={START_TIME_OPTIONS}
+                  fallback="TBD"
+                />
+              </Chip>
+              <span className="min-w-0 truncate text-right">
+                {gameInfo.venue?.default ?? ""}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="min-w-0 truncate">
+                {gameInfo.venue?.default ?? ""}
+              </span>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {situationBadge && (
+                    <Chip size="sm" color="warning" variant="soft">
+                      {situationBadge}
+                    </Chip>
+                  )}
                   <Chip
                     size="sm"
                     color={isLive ? "danger" : "default"}
                     variant={isLive ? "primary" : "soft"}
-                    className="font-semibold tracking-tight"
+                    className="gap-1.5 font-semibold tabular-nums"
                   >
-                    {statusLabel}
+                    {isLive && (
+                      <span
+                        aria-hidden="true"
+                        className="size-1.5 rounded-full bg-current animate-pulse motion-reduce:animate-none"
+                      />
+                    )}
+                    <Chip.Label>
+                      {activePeriodLabel ??
+                        (gameInfo.startTimeUTC ? (
+                          <LocalDateTime
+                            iso={gameInfo.startTimeUTC}
+                            options={START_TIME_OPTIONS}
+                            fallback={gameInfo.gameState ?? ""}
+                          />
+                        ) : (
+                          (gameInfo.gameState ?? "")
+                        ))}
+                    </Chip.Label>
                   </Chip>
                 </div>
               </>
             )}
           </div>
+        </Card.Header>
 
+        <Card.Content className="flex-1 justify-center gap-1.5">
           {!isUpcoming && (
-            <div className="flex items-center justify-end gap-2.5 text-[10px] font-medium uppercase tracking-wider text-neutral-400 dark:text-neutral-500 -mb-1">
-              <span className="w-6 text-right">SOG</span>
-              <span className="min-w-5 text-right">G</span>
+            <div className="-mb-0.5 flex items-center justify-end gap-2.5 text-[11px] font-medium text-muted">
+              <span className="w-7 text-right">SOG</span>
+              <span className="min-w-6 text-right">G</span>
             </div>
           )}
 
@@ -210,24 +335,14 @@ export default function GameInfo({
               isLeading={(homeTeam.score ?? 0) > (awayTeam.score ?? 0)}
             />
           </div>
-        </div>
-      </Card.Header>
+        </Card.Content>
 
-      {isUpcoming && (
-        <>
-          <Separator className="bg-neutral-200/80 dark:bg-neutral-800" />
-          <Card.Footer className="px-3 py-2 flex items-center justify-center text-[11px] font-medium text-neutral-500 dark:text-neutral-400 truncate">
-            {broadcasts || "Broadcast TBD"}
-          </Card.Footer>
-        </>
-      )}
-
-      <GameDetailModal
-        gameId={gameInfo.id}
-        gameInfo={gameInfo}
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-      />
-    </Card>
+        <Separator />
+        <Card.Footer className="justify-between pt-0.5 text-xs text-muted">
+          <span className="w-full truncate text-center tabular-nums">
+            {footerText}
+          </span>
+        </Card.Footer>
+      </Card>
   );
 }

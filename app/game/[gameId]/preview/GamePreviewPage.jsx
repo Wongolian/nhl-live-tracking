@@ -1,7 +1,10 @@
 "use client";
 
+import NextLink from "next/link";
 import useSWR from "swr";
-import { Link } from "@heroui/react";
+import { Alert, Card, Chip, Skeleton, Spinner, Surface } from "@heroui/react";
+import { gameDetailsKey } from "../../../lib/cacheKeys";
+import { jsonFetcher } from "../../../lib/fetcher";
 import PreviewBanner from "./PreviewBanner";
 import PlayersToWatchCard from "./PlayersToWatchCard";
 import GoaltendingCard from "./GoaltendingCard";
@@ -11,22 +14,18 @@ import TeamStatsComparison from "../../../components/games/TeamStatsComparison";
 import SkaterStatsTable from "../../../components/games/SkaterStatsTable";
 import GoalieStatsTable from "../../../components/games/GoalieStatsTable";
 
-const fetcher = async (url) => {
-  const res = await fetch(url, { cache: "no-store" });
-  if (!res.ok) {
-    throw new Error("Failed to fetch game preview");
-  }
-  return res.json();
-};
-
 function ScoringSummarySection({ summary, awayTeam, homeTeam }) {
   const periods = summary?.scoring ?? [];
   if (!periods.length) return null;
 
   return (
-    <section className="rounded-2xl border border-neutral-200/90 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 sm:p-5 space-y-3">
-      <h2 className="text-base font-extrabold tracking-tight">Scoring Summary</h2>
-      <div className="space-y-3">
+    <Card>
+      <Card.Header>
+        <Card.Title className="text-base font-semibold tracking-tight">
+          Scoring summary
+        </Card.Title>
+      </Card.Header>
+      <Card.Content className="gap-3">
         {periods.map((periodBlock, idx) => {
           const label =
             periodBlock.periodDescriptor?.periodType === "OT"
@@ -37,17 +36,16 @@ function ScoringSummarySection({ summary, awayTeam, homeTeam }) {
           const goals = periodBlock.goals ?? [];
 
           return (
-            <div
+            <Surface
               key={label + idx}
-              className="rounded-xl border border-neutral-200/80 dark:border-neutral-800 p-3 space-y-2"
+              variant="secondary"
+              className="space-y-2 rounded-xl border border-border p-3"
             >
-              <div className="text-xs font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                {label}
-              </div>
+              <div className="text-xs font-semibold text-muted">{label}</div>
               {goals.length === 0 ? (
-                <p className="text-xs text-neutral-400">No goals</p>
+                <p className="text-xs text-muted">No goals</p>
               ) : (
-                <div className="space-y-1.5 text-xs">
+                <div className="space-y-2 text-xs">
                   {goals.map((g, gIdx) => {
                     const assists = (g.assists ?? [])
                       .map((a) => a.name?.default)
@@ -56,46 +54,65 @@ function ScoringSummarySection({ summary, awayTeam, homeTeam }) {
                     return (
                       <div
                         key={g.eventId ?? g.goalModifier ?? gIdx}
-                        className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 dark:border-neutral-800/60 last:border-b-0 pb-1.5 last:pb-0"
+                        className="flex flex-wrap items-center justify-between gap-2 border-b border-separator pb-2 last:border-b-0 last:pb-0"
                       >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-bold text-neutral-900 dark:text-neutral-100">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Chip size="sm" variant="soft" className="shrink-0">
                             {g.teamAbbrev?.default ?? g.teamAbbrev ?? ""}
-                          </span>
-                          <span className="font-semibold truncate">
+                          </Chip>
+                          <span className="truncate font-semibold text-foreground">
                             {g.name?.default ?? g.scorer?.default ?? "Goal"}
                           </span>
-                          <span className="text-neutral-500 dark:text-neutral-400 truncate">
+                          <span className="truncate text-muted">
                             {assists ? `(${assists})` : "(Unassisted)"}
                           </span>
                         </div>
-                        <span className="tabular-nums text-[11px] text-neutral-500 dark:text-neutral-400 shrink-0">
-                          {g.timeInPeriod ?? ""} • {g.awayScore ?? awayTeam?.score ?? 0}–{g.homeScore ?? homeTeam?.score ?? 0}
+                        <span className="shrink-0 text-xs tabular-nums text-muted">
+                          {g.timeInPeriod ?? ""} •{" "}
+                          {g.awayScore ?? awayTeam?.score ?? 0}–
+                          {g.homeScore ?? homeTeam?.score ?? 0}
                         </span>
                       </div>
                     );
                   })}
                 </div>
               )}
-            </div>
+            </Surface>
           );
         })}
-      </div>
-    </section>
+      </Card.Content>
+    </Card>
   );
 }
 
 export default function GamePreviewPage({ gameId }) {
   const { data, error, isLoading } = useSWR(
-    gameId ? `/api/game/${gameId}` : null,
-    fetcher,
-    { revalidateOnFocus: false }
+    gameId ? gameDetailsKey(gameId) : null,
+    jsonFetcher,
+    {
+      revalidateOnFocus: true,
+      revalidateIfStale: false,
+      dedupingInterval: 5000,
+      refreshInterval: (latestData) => {
+        const state =
+          latestData?.boxscore?.gameState ?? latestData?.landing?.gameState;
+        return state === "LIVE" || state === "CRIT" ? 15000 : 0;
+      },
+    }
   );
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-6xl px-3 sm:px-5 py-8 text-sm text-neutral-500 dark:text-neutral-400">
-        Loading game details…
+      <div className="mx-auto max-w-7xl space-y-4 px-3 sm:px-5 lg:px-6 py-6">
+        <div className="flex items-center gap-2 text-xs text-muted">
+          <Spinner size="sm" />
+          <span>Loading game details…</span>
+        </div>
+        <Skeleton className="h-28 w-full rounded-2xl" />
+        <div className="grid grid-cols-1 lg:grid-cols-[1.65fr_1fr] gap-4">
+          <Skeleton className="h-80 w-full rounded-2xl" />
+          <Skeleton className="h-80 w-full rounded-2xl" />
+        </div>
       </div>
     );
   }
@@ -105,13 +122,19 @@ export default function GamePreviewPage({ gameId }) {
 
   if (error || (!landing && !boxscore)) {
     return (
-      <div className="mx-auto max-w-6xl px-3 sm:px-5 py-8 space-y-3">
-        <div className="rounded-xl border border-red-300/60 bg-red-50 dark:bg-red-950/30 p-4 text-xs text-red-700 dark:text-red-300">
-          Unable to load game data for game {gameId}.
-        </div>
-        <Link href="/" className="text-xs font-semibold">
-          ← Back to Scoreboard
-        </Link>
+      <div className="mx-auto max-w-2xl space-y-4 px-3 sm:px-5 py-8">
+        <Alert status="danger">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>Unable to load game data</Alert.Title>
+            <Alert.Description>
+              Could not load game data for game {gameId}.
+            </Alert.Description>
+          </Alert.Content>
+        </Alert>
+        <NextLink href="/" className="link text-sm font-medium">
+          ← Back to scoreboard
+        </NextLink>
       </div>
     );
   }
@@ -141,16 +164,16 @@ export default function GamePreviewPage({ gameId }) {
   const homeGoalies = homeStats?.goalies ?? [];
 
   return (
-    <div className="mx-auto max-w-6xl px-3 sm:px-5 space-y-4">
-      <div className="flex items-center justify-between">
-        <Link href="/" className="text-xs font-semibold">
-          ← Back to Scoreboard
-        </Link>
-        <span className="text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+    <div className="mx-auto max-w-7xl space-y-4 px-3 sm:px-5 lg:px-6">
+      <div className="flex items-center justify-between gap-2">
+        <NextLink href="/" className="link text-xs font-medium">
+          ← Back to scoreboard
+        </NextLink>
+        <Chip size="sm" variant="soft">
           {source?.gameState === "FUT" || source?.gameState === "PRE"
-            ? "Game Preview"
-            : "Game Center"}
-        </span>
+            ? "Game preview"
+            : "Game center"}
+        </Chip>
       </div>
 
       <PreviewBanner
@@ -160,7 +183,7 @@ export default function GamePreviewPage({ gameId }) {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.65fr_1fr] gap-4 items-start">
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           {hasMatchupPreview && (
             <>
               <PlayersToWatchCard
@@ -199,44 +222,57 @@ export default function GamePreviewPage({ gameId }) {
               />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <SkaterStatsTable
-                  title={`${awayTeam?.abbrev} Forwards`}
+                  title={`${awayTeam?.abbrev} forwards`}
                   skaters={awayStats?.forwards}
+                  teamAbbrev={awayTeam?.abbrev}
                 />
                 <SkaterStatsTable
-                  title={`${homeTeam?.abbrev} Forwards`}
+                  title={`${homeTeam?.abbrev} forwards`}
                   skaters={homeStats?.forwards}
+                  teamAbbrev={homeTeam?.abbrev}
                 />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <SkaterStatsTable
-                  title={`${awayTeam?.abbrev} Defence`}
+                  title={`${awayTeam?.abbrev} defence`}
                   skaters={awayStats?.defense}
+                  teamAbbrev={awayTeam?.abbrev}
                 />
                 <SkaterStatsTable
-                  title={`${homeTeam?.abbrev} Defence`}
+                  title={`${homeTeam?.abbrev} defence`}
                   skaters={homeStats?.defense}
+                  teamAbbrev={homeTeam?.abbrev}
                 />
               </div>
               {(awayGoalies.length > 0 || homeGoalies.length > 0) && (
                 <div className="space-y-3">
                   <GoalieStatsTable
-                    title={`${awayTeam?.abbrev} Goalies`}
+                    title={`${awayTeam?.abbrev} goalies`}
                     goalies={awayGoalies}
+                    teamAbbrev={awayTeam?.abbrev}
                   />
                   <GoalieStatsTable
-                    title={`${homeTeam?.abbrev} Goalies`}
+                    title={`${homeTeam?.abbrev} goalies`}
                     goalies={homeGoalies}
+                    teamAbbrev={homeTeam?.abbrev}
                   />
                 </div>
               )}
             </>
           )}
 
-          {!hasMatchupPreview && !landing?.summary?.scoring && !hasBoxscorePlayers && (
-            <div className="rounded-2xl border border-neutral-200/90 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 text-xs text-neutral-500 dark:text-neutral-400">
-              Additional game details aren't available yet for this game.
-            </div>
-          )}
+          {!hasMatchupPreview &&
+            !landing?.summary?.scoring &&
+            !hasBoxscorePlayers && (
+              <Card>
+                <Card.Content>
+                  <p className="text-sm text-muted">
+                    Additional game details aren&apos;t available yet for this
+                    game.
+                  </p>
+                </Card.Content>
+              </Card>
+            )}
         </div>
 
         <PreviewSidebar

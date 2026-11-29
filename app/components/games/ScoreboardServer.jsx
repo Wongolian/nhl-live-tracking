@@ -1,22 +1,21 @@
 import { SWRConfig } from "swr";
+import { DATE_REGEX, scoresKey } from "../../lib/cacheKeys";
+import { fetchNhlScores } from "../../lib/nhl";
 import ScoreboardLive from "./ScoreboardLive";
 
-const SCORE_URL = "https://api-web.nhle.com/v1/score/now";
+export default async function ScoreboardServer({ searchParams }) {
+  const resolvedParams = searchParams ? await searchParams : {};
+  const rawDate = Array.isArray(resolvedParams?.date)
+    ? resolvedParams.date[0]
+    : resolvedParams?.date;
+  const initialDate =
+    rawDate && DATE_REGEX.test(rawDate) ? rawDate : null;
 
-async function getInitialScores() {
-  const res = await fetch(SCORE_URL, { cache: "no-store" });
-  if (!res.ok) {
-    throw new Error("Failed to fetch initial NHL scores");
-  }
-  return res.json();
-}
-
-export default async function ScoreboardServer() {
-  const initialData = await getInitialScores();
+  const initialData = await fetchNhlScores(initialDate);
 
   return (
-    <SWRConfig value={{ fallback: { [SCORE_URL]: initialData } }}>
-      <ScoreboardLive url={SCORE_URL} />
+    <SWRConfig value={{ fallback: { [scoresKey(initialDate)]: initialData } }}>
+      <ScoreboardLive />
     </SWRConfig>
   );
 }
