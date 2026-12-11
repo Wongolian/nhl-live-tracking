@@ -1,0 +1,85 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { TeamHubClient } from "@/components/teams/team-hub-client";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  fetchEdgeTeamDetail,
+  fetchNhlClubRoster,
+  fetchNhlClubSchedule,
+  fetchNhlClubStats,
+  fetchNhlStandings,
+} from "@/lib/nhl";
+import { getTeamByAbbrev } from "@/lib/teams";
+
+interface TeamHubRouteProps {
+  params: Promise<{ abbrev: string }>;
+}
+
+export async function generateMetadata({
+  params,
+}: TeamHubRouteProps): Promise<Metadata> {
+  const { abbrev } = await params;
+  const team = getTeamByAbbrev(abbrev);
+  if (!team) return { title: "Team Not Found" };
+  return {
+    title: team.fullName,
+    description: `${team.fullName} live standings, skater and goalie stats, current roster, and season schedule.`,
+  };
+}
+
+function TeamHubFallback() {
+  return (
+    <div className="mx-auto w-full max-w-[1440px] space-y-6 px-3 sm:px-5 lg:px-6">
+      <Skeleton className="h-8 w-28" />
+      <Skeleton className="h-44 w-full rounded-2xl" />
+      <Skeleton className="h-9 w-64" />
+      <Skeleton className="h-96 w-full rounded-xl" />
+    </div>
+  );
+}
+
+async function TeamHubLoader({ params }: TeamHubRouteProps) {
+  const { abbrev } = await params;
+  const team = getTeamByAbbrev(abbrev);
+  if (!team) {
+    notFound();
+  }
+
+  const [standingsRes, clubStats, roster, schedule, teamEdge] =
+    await Promise.all([
+      fetchNhlStandings(null).catch(() => null),
+      fetchNhlClubStats(team.abbrev).catch(() => null),
+      fetchNhlClubRoster(team.abbrev).catch(() => null),
+      fetchNhlClubSchedule(team.abbrev).catch(() => null),
+      fetchEdgeTeamDetail(team.id).catch(() => null),
+    ]);
+
+  const allStandings = standingsRes?.standings ?? [];
+  const standing =
+    allStandings.find(
+      (s) => s.teamAbbrev.default?.toUpperCase() === team.abbrev
+    ) ?? null;
+
+  return (
+    <TeamHubClient
+      team={team}
+      standing={standing}
+      allStandings={allStandings}
+      teamEdge={teamEdge}
+      clubStats={clubStats}
+      roster={roster}
+      schedule={schedule}
+    />
+  );
+}
+
+export default function TeamHubPage({ params }: TeamHubRouteProps) {
+  return (
+    <main className="pt-5">
+      <Suspense fallback={<TeamHubFallback />}>
+        <TeamHubLoader params={params} />
+      </Suspense>
+    </main>
+  );
+}

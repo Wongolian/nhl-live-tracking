@@ -1,0 +1,31 @@
+import { cacheLife } from "next/cache";
+import { DATE_REGEX } from "@/lib/cacheKeys";
+import { NHL_API_BASE, NhlApiError } from "./client";
+import type { NhlStandingsResponse } from "./types";
+
+export async function fetchNhlStandings(
+  date: string | null = null
+): Promise<NhlStandingsResponse> {
+  "use cache";
+
+  if (date && !DATE_REGEX.test(date)) {
+    throw new NhlApiError("Invalid date format. Expected YYYY-MM-DD.", 400);
+  }
+
+  const targetUrl = date
+    ? `${NHL_API_BASE}/standings/${date}`
+    : `${NHL_API_BASE}/standings/now`;
+
+  const res = await fetch(targetUrl);
+  if (!res.ok) {
+    throw new NhlApiError("Failed to fetch NHL standings upstream", res.status);
+  }
+
+  const data = (await res.json()) as NhlStandingsResponse;
+  if (date) {
+    cacheLife("completed");
+  } else {
+    cacheLife("leagueData");
+  }
+  return data;
+}

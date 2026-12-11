@@ -6,7 +6,7 @@ const nextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
-    optimizePackageImports: ["@heroui/react"],
+    optimizePackageImports: ["lucide-react"],
   },
   cacheLife: {
     liveScores: {
@@ -18,6 +18,11 @@ const nextConfig = {
       stale: 30,
       revalidate: 15,
       expire: 300,
+    },
+    leagueData: {
+      stale: 120,
+      revalidate: 120,
+      expire: 900,
     },
     completed: {
       stale: 300,

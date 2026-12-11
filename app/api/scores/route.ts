@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { DATE_REGEX } from "../../lib/cacheKeys";
+import { DATE_REGEX } from "@/lib/cacheKeys";
 import {
   areAllScoreboardGamesFinished,
   COMPLETED_CACHE_CONTROL,
   fetchNhlScores,
   LIVE_CACHE_CONTROL,
   NhlApiError,
-} from "../../lib/nhl";
+} from "@/lib/nhl";
 
 export async function GET(request: NextRequest) {
   const date = request.nextUrl.searchParams.get("date");
