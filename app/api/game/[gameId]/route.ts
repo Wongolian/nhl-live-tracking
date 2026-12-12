@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GAME_ID_REGEX } from "../../../lib/cacheKeys";
+import { GAME_ID_REGEX } from "@/lib/cacheKeys";
 import {
   COMPLETED_CACHE_CONTROL,
   fetchNhlGameDetails,
   isGameDetailsFinished,
   LIVE_CACHE_CONTROL,
   NhlApiError,
-} from "../../../lib/nhl";
+} from "@/lib/nhl";
 
 export async function GET(
   _request: NextRequest,
-  context: { params: Promise<{ gameId: string }> }
+  context: RouteContext<"/api/game/[gameId]">
 ) {
   const { gameId } = await context.params;
 

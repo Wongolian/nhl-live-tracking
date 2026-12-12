@@ -1,0 +1,34 @@
+import { NextRequest, NextResponse } from "next/server";
+import { DATE_REGEX } from "@/lib/cacheKeys";
+import {
+  COMPLETED_CACHE_CONTROL,
+  fetchNhlStandings,
+  LIVE_CACHE_CONTROL,
+  NhlApiError,
+} from "@/lib/nhl";
+
+export async function GET(request: NextRequest) {
+  const date = request.nextUrl.searchParams.get("date");
+
+  if (date && !DATE_REGEX.test(date)) {
+    return NextResponse.json(
+      { error: "Invalid date format. Expected YYYY-MM-DD." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const data = await fetchNhlStandings(date);
+    return NextResponse.json(data, {
+      headers: {
+        "Cache-Control": date ? COMPLETED_CACHE_CONTROL : LIVE_CACHE_CONTROL,
+      },
+    });
+  } catch (err) {
+    console.error("Error fetching standings:", err);
+    const status = err instanceof NhlApiError ? err.status : 502;
+    const message =
+      err instanceof Error ? err.message : "Upstream standings request failed";
+    return NextResponse.json({ error: message }, { status });
+  }
+}
