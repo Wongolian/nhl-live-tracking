@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { AppChromeShell } from "@/components/layout/app-chrome-shell";
 import { AppHeader } from "@/components/layout/app-header";
 import { GoalAlertWatcher } from "@/components/layout/goal-alert-watcher";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
@@ -50,19 +51,24 @@ export default function RootLayout({
     <html lang="en" className={inter.variable} suppressHydrationWarning>
       <body className="min-h-screen bg-background font-sans text-foreground antialiased overflow-x-clip">
         <ThemeProvider>
-          <div className="flex min-h-screen flex-col">
-            <AppHeader />
-            <Suspense fallback={<ScoreTickerSkeleton />}>
-              <ScoreTickerBar />
-            </Suspense>
-            <div className="flex-1 pb-24 md:pb-12">{children}</div>
-            <Suspense fallback={null}>
-              <GoalAlertWatcher />
-            </Suspense>
-            <Suspense fallback={null}>
-              <MobileBottomNav />
-            </Suspense>
-          </div>
+          <AppChromeShell
+            header={<AppHeader />}
+            ticker={
+              <Suspense fallback={<ScoreTickerSkeleton />}>
+                <ScoreTickerBar />
+              </Suspense>
+            }
+            overlays={
+              <Suspense fallback={null}>
+                <MobileBottomNav />
+              </Suspense>
+            }
+          >
+            {children}
+          </AppChromeShell>
+          <Suspense fallback={null}>
+            <GoalAlertWatcher />
+          </Suspense>
         </ThemeProvider>
       </body>
     </html>

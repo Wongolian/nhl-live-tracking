@@ -31,7 +31,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import { gameDetailsKey, playByPlayKey } from "@/lib/cacheKeys";
 import { jsonFetcher } from "@/lib/fetcher";
-import { getBroadcastNetworks } from "@/lib/game-helpers";
+import { getBroadcastNetworks, getTeamSituationTag } from "@/lib/game-helpers";
 import {
   formatPeriodLabel,
   getGameStatusLabel,
@@ -183,6 +183,10 @@ export function GameDetailDialog({
   const homeScore = home?.score ?? 0;
   const awayLeading = !isUpcoming && awayScore > homeScore;
   const homeLeading = !isUpcoming && homeScore > awayScore;
+  const effectiveSituation =
+    landing?.situation ?? boxscore?.situation ?? game.situation ?? null;
+  const awayTag = isLive ? getTeamSituationTag(effectiveSituation, "away") : null;
+  const homeTag = isLive ? getTeamSituationTag(effectiveSituation, "home") : null;
 
   const totalGoals =
     (landing?.summary?.scoring ?? []).reduce(
@@ -335,8 +339,18 @@ export function GameDetailDialog({
                       {awayCity}
                     </div>
                   )}
-                  <div className="truncate text-sm font-extrabold tracking-tight text-foreground group-hover:text-primary sm:text-xl">
-                    {awayName}
+                  <div className="flex items-center justify-end gap-1.5">
+                    {awayTag && (
+                      <Badge
+                        variant="warning"
+                        className="px-1.5 py-0 text-[0.625rem] font-extrabold uppercase"
+                      >
+                        {awayTag}
+                      </Badge>
+                    )}
+                    <span className="truncate text-sm font-extrabold tracking-tight text-foreground group-hover:text-primary sm:text-xl">
+                      {awayName}
+                    </span>
                   </div>
                   {isUpcoming
                     ? away?.record && (
@@ -432,8 +446,18 @@ export function GameDetailDialog({
                       {homeCity}
                     </div>
                   )}
-                  <div className="truncate text-sm font-extrabold tracking-tight text-foreground group-hover:text-primary sm:text-xl">
-                    {homeName}
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate text-sm font-extrabold tracking-tight text-foreground group-hover:text-primary sm:text-xl">
+                      {homeName}
+                    </span>
+                    {homeTag && (
+                      <Badge
+                        variant="warning"
+                        className="px-1.5 py-0 text-[0.625rem] font-extrabold uppercase"
+                      >
+                        {homeTag}
+                      </Badge>
+                    )}
                   </div>
                   {isUpcoming
                     ? home?.record && (

@@ -30,7 +30,7 @@ export async function GET(request: Request) {
   const payload: LeagueWireResponse = { transactions, news };
   return NextResponse.json(payload, {
     headers: {
-      "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+      "Cache-Control": "public, s-maxage=28800, stale-while-revalidate=3600",
     },
   });
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ShieldCheck } from "lucide-react";
+import { ArrowDown, ArrowUp, ShieldCheck, Trophy } from "lucide-react";
 import useSWR from "swr";
 import type { EspnMatchupPayload } from "@/app/api/espn/matchup/route";
 import { InjuryReportCard } from "@/components/teams/injury-report-card";
@@ -42,6 +42,7 @@ import type {
 import { getTeamBarColor } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
+import { useWatchlist } from "@/lib/watchlist";
 
 type RosterSortKey =
   | "gamesPlayed"
@@ -352,6 +353,7 @@ export function MatchupPreview({
   compactRoster = false,
 }: MatchupPreviewProps) {
   const isDark = useIsDarkTheme();
+  const watchlist = useWatchlist();
   const awayColor = getTeamBarColor(awayTeam?.abbrev, isDark);
   const homeColor = getTeamBarColor(homeTeam?.abbrev, isDark);
 
@@ -406,8 +408,127 @@ export function MatchupPreview({
     [seasonSkaters, homeTeam?.id]
   );
 
+  const fantasyMatchupPlayers = useMemo(() => {
+    if (watchlist.length === 0) return [];
+    const awayAb = awayTeam?.abbrev?.toUpperCase();
+    const homeAb = homeTeam?.abbrev?.toUpperCase();
+    if (!awayAb && !homeAb) return [];
+
+    const skaterById = new Map<string, NhlSeasonSkaterStat>();
+    for (const s of seasonSkaters) {
+      skaterById.set(String(s.playerId), s);
+    }
+
+    const goalieById = new Map<
+      string,
+      { record?: string; gaa?: number; savePctg?: number }
+    >();
+    for (const g of goalieComp?.awayTeam?.leaders ?? []) {
+      goalieById.set(String(g.playerId), g);
+    }
+    for (const g of goalieComp?.homeTeam?.leaders ?? []) {
+      goalieById.set(String(g.playerId), g);
+    }
+
+    return watchlist
+      .filter((p) => {
+        const ab = p.teamAbbrev?.toUpperCase();
+        return ab === awayAb || ab === homeAb;
+      })
+      .map((p) => ({
+        player: p,
+        skater: skaterById.get(p.id) ?? null,
+        goalie: goalieById.get(p.id) ?? null,
+      }));
+  }, [watchlist, awayTeam?.abbrev, homeTeam?.abbrev, seasonSkaters, goalieComp]);
+
   return (
     <div className="space-y-4">
+      {/* Your Fantasy / Watched Players in This Matchup */}
+      {fantasyMatchupPlayers.length > 0 && (
+        <Card className="overflow-hidden">
+          <CardHeader className="pb-2.5">
+            <CardTitle className="flex items-center gap-2 text-sm font-bold">
+              <Trophy className="size-4 text-amber-500" />
+              Your Fantasy Players in This Matchup
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Rostered & watched players suited up for {awayTeam?.abbrev} @{" "}
+              {homeTeam?.abbrev}.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {fantasyMatchupPlayers.map(({ player, skater, goalie }) => {
+              const color = getTeamBarColor(player.teamAbbrev, isDark);
+              const isBench =
+                player.slotGroup === "bench" || player.slotGroup === "ir";
+              return (
+                <div
+                  key={player.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/25 px-3 py-2.5"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <Avatar
+                      className="size-10 shrink-0 border-2"
+                      style={{ borderColor: color }}
+                    >
+                      <AvatarImage
+                        src={player.headshot}
+                        alt={player.name}
+                        className="object-cover"
+                      />
+                      <AvatarFallback className="text-xs font-bold">
+                        {player.teamAbbrev}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-bold text-foreground">
+                        {player.name}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                        <TeamLogoBadge abbrev={player.teamAbbrev} size="xs" />
+                        <span className="font-semibold text-foreground/80">
+                          {player.position}
+                        </span>
+                        {isBench && (
+                          <Badge
+                            variant="outline"
+                            className="px-1 py-0 text-[0.625rem] font-bold uppercase text-amber-500 border-amber-500/40"
+                          >
+                            {player.lineupSlot ?? "BE"}
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="shrink-0 text-right text-xs tabular-nums">
+                    {skater ? (
+                      <div className="font-bold text-foreground">
+                        {skater.goals ?? 0}G • {skater.assists ?? 0}A •{" "}
+                        {skater.points ?? 0}P
+                        <div className="text-[0.6875rem] font-normal text-muted-foreground">
+                          {skater.gamesPlayed ?? 0} GP
+                        </div>
+                      </div>
+                    ) : goalie ? (
+                      <div className="font-bold text-foreground">
+                        {goalie.record ?? "—"} • {formatSavePct(goalie.savePctg)}
+                        <div className="text-[0.6875rem] font-normal text-muted-foreground">
+                          {formatGaa(goalie.gaa)} GAA
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="text-muted-foreground">Active</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Probable / Confirmed Starting Goalies (via ESPN) */}
       {hasProbables && probables && (
         <Card className="overflow-hidden">

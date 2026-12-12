@@ -5,7 +5,7 @@ import { Tv } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
-import { getBroadcastNetworks } from "@/lib/game-helpers";
+import { getBroadcastNetworks, getTeamSituationTag } from "@/lib/game-helpers";
 import {
   formatPeriodLabel,
   getGameStatusLabel,
@@ -16,6 +16,7 @@ import type {
   NhlLandingResponse,
   NhlLinescorePeriod,
   NhlScoreboardGame,
+  NhlSituation,
   NhlTeamSummary,
 } from "@/lib/nhl";
 import { getDistinctTeamBarColors } from "@/lib/teams";
@@ -42,6 +43,7 @@ interface GameHeroBannerProps {
   showBroadcasts?: boolean;
   compact?: boolean;
   linescorePeriods?: NhlLinescorePeriod[];
+  situation?: NhlSituation | null;
   className?: string;
 }
 
@@ -53,6 +55,7 @@ export function GameHeroBanner({
   showBroadcasts = false,
   compact = false,
   linescorePeriods = [],
+  situation,
   className,
 }: GameHeroBannerProps) {
   const isDark = useIsDarkTheme();
@@ -111,6 +114,9 @@ export function GameHeroBanner({
   const homeScore = homeTeam?.score ?? 0;
   const awayLeading = !isUpcoming && awayScore > homeScore;
   const homeLeading = !isUpcoming && homeScore > awayScore;
+  const effectiveSituation = situation ?? source?.situation ?? null;
+  const awayTag = isLive ? getTeamSituationTag(effectiveSituation, "away") : null;
+  const homeTag = isLive ? getTeamSituationTag(effectiveSituation, "home") : null;
 
   return (
     <div
@@ -147,8 +153,16 @@ export function GameHeroBanner({
               size="lg"
               alt={awayTeam?.abbrev ?? "Away"}
             />
-            <span className="truncate text-xs font-extrabold tracking-tight text-foreground">
+            <span className="inline-flex items-center gap-1 truncate text-xs font-extrabold tracking-tight text-foreground">
               {awayTeam?.abbrev ?? awayName}
+              {awayTag && (
+                <Badge
+                  variant="warning"
+                  className="px-1 py-0 text-[0.5625rem] font-extrabold uppercase"
+                >
+                  {awayTag}
+                </Badge>
+              )}
             </span>
             {isUpcoming
               ? awayTeam?.record && (
@@ -220,8 +234,16 @@ export function GameHeroBanner({
               size="lg"
               alt={homeTeam?.abbrev ?? "Home"}
             />
-            <span className="truncate text-xs font-extrabold tracking-tight text-foreground">
+            <span className="inline-flex items-center gap-1 truncate text-xs font-extrabold tracking-tight text-foreground">
               {homeTeam?.abbrev ?? homeName}
+              {homeTag && (
+                <Badge
+                  variant="warning"
+                  className="px-1 py-0 text-[0.5625rem] font-extrabold uppercase"
+                >
+                  {homeTag}
+                </Badge>
+              )}
             </span>
             {isUpcoming
               ? homeTeam?.record && (
@@ -250,8 +272,18 @@ export function GameHeroBanner({
                   {awayCity}
                 </div>
               )}
-              <div className="truncate text-xl font-extrabold tracking-tight text-foreground group-hover:text-primary lg:text-2xl">
-                {awayName}
+              <div className="flex items-center justify-end gap-1.5">
+                {awayTag && (
+                  <Badge
+                    variant="warning"
+                    className="px-1.5 py-0 text-[0.625rem] font-extrabold uppercase"
+                  >
+                    {awayTag}
+                  </Badge>
+                )}
+                <span className="truncate text-xl font-extrabold tracking-tight text-foreground group-hover:text-primary lg:text-2xl">
+                  {awayName}
+                </span>
               </div>
               {isUpcoming
                 ? awayTeam?.record && (
@@ -387,8 +419,18 @@ export function GameHeroBanner({
                   {homeCity}
                 </div>
               )}
-              <div className="truncate text-xl font-extrabold tracking-tight text-foreground group-hover:text-primary lg:text-2xl">
-                {homeName}
+              <div className="flex items-center gap-1.5">
+                <span className="truncate text-xl font-extrabold tracking-tight text-foreground group-hover:text-primary lg:text-2xl">
+                  {homeName}
+                </span>
+                {homeTag && (
+                  <Badge
+                    variant="warning"
+                    className="px-1.5 py-0 text-[0.625rem] font-extrabold uppercase"
+                  >
+                    {homeTag}
+                  </Badge>
+                )}
               </div>
               {isUpcoming
                 ? homeTeam?.record && (

@@ -1,6 +1,11 @@
 import { DATE_REGEX } from "@/lib/cacheKeys";
 import { PERIOD_NAMES } from "@/lib/gameStatus";
-import type { NhlBroadcast, NhlGoal, NhlScoreboardGame } from "@/lib/nhl";
+import type {
+  NhlBroadcast,
+  NhlGoal,
+  NhlScoreboardGame,
+  NhlSituation,
+} from "@/lib/nhl";
 
 const COUNTRY_PRIORITY: Record<string, number> = {
   CA: 0,
@@ -70,6 +75,20 @@ export function getLiveSituationBadge(game: NhlScoreboardGame): string | null {
       return side.abbrev ? `${side.abbrev} EN` : "EN";
     }
   }
+  return null;
+}
+
+export function getTeamSituationTag(
+  situation?: NhlSituation | null,
+  side: "away" | "home" = "away"
+): "PP" | "EN" | null {
+  const descriptions =
+    side === "away"
+      ? situation?.awayTeam?.situationDescriptions
+      : situation?.homeTeam?.situationDescriptions;
+  if (!descriptions || descriptions.length === 0) return null;
+  if (descriptions.includes("PP")) return "PP";
+  if (descriptions.includes("EN")) return "EN";
   return null;
 }
 

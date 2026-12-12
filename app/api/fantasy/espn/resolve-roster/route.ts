@@ -6,6 +6,8 @@ interface ResolvePlayerInput {
   fullName: string;
   nhlTeamAbbrev?: string | null;
   position?: string;
+  lineupSlot?: string;
+  slotGroup?: "active" | "bench" | "ir";
 }
 
 interface RawNhlSearchHit {
@@ -63,6 +65,8 @@ async function resolveSinglePlayer(
       name: exact.name ?? query,
       teamAbbrev: exact.teamAbbrev ?? targetTeam ?? "NHL",
       position: exact.positionCode ?? input.position ?? "F",
+      ...(input.lineupSlot ? { lineupSlot: input.lineupSlot } : {}),
+      ...(input.slotGroup ? { slotGroup: input.slotGroup } : {}),
     };
   } catch {
     return null;

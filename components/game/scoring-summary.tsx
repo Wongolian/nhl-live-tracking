@@ -1,10 +1,12 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatPeriodLabel } from "@/lib/gameStatus";
 import { getGoalScorerName, getGoalTeamAbbrev } from "@/lib/game-helpers";
 import type {
@@ -18,7 +20,15 @@ import type {
 import { getTeamBarColor, getTeamLogoUrl } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { GoalClipDialog } from "./goal-clip-dialog";
-import { GoalSequenceVisualizer } from "./goal-sequence-visualizer";
+
+const GoalSequenceVisualizer = dynamic(
+  () =>
+    import("./goal-sequence-visualizer").then((m) => m.GoalSequenceVisualizer),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-64 w-full rounded-xl" />,
+  }
+);
 
 function getPeriodHeading(
   periodBlock: NhlScoringPeriodBlock,

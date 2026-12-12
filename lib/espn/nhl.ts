@@ -340,8 +340,11 @@ export async function fetchEspnTransactions(
 
   try {
     const safeLimit = Math.max(5, Math.min(100, Math.round(limit)));
+    // Fetch at least 60 items so small widget limits (e.g. txLimit=8) draw from
+    // the same full recent pool as /news before sorting newest-first.
+    const fetchLimit = Math.max(60, safeLimit);
     const res = await fetchWithTimeout(
-      `${ESPN_NHL_BASE}/transactions?limit=${safeLimit}`
+      `${ESPN_NHL_BASE}/transactions?limit=${fetchLimit}`
     );
     if (!res.ok) {
       cacheLife("liveScores");
@@ -371,8 +374,17 @@ export async function fetchEspnTransactions(
         category: classifyTransaction(description),
       });
     }
-    cacheLife("leagueData");
-    return items;
+
+    items.sort((a, b) => {
+      const ta = Date.parse(a.date);
+      const tb = Date.parse(b.date);
+      const validA = Number.isFinite(ta) ? ta : 0;
+      const validB = Number.isFinite(tb) ? tb : 0;
+      return validB - validA;
+    });
+
+    cacheLife("wire");
+    return items.slice(0, safeLimit);
   } catch {
     cacheLife("liveScores");
     return [];

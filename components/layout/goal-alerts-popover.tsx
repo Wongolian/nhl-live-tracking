@@ -193,6 +193,61 @@ export function GoalAlertsPopover() {
           />
         </div>
 
+        {/* Extra Live Alert Triggers */}
+        <div className="space-y-2 border-t border-border/60 pt-3">
+          <span className="block text-xs font-medium text-foreground">
+            Additional live alerts
+          </span>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-muted-foreground">
+              OT & Shootout start
+            </span>
+            <Switch
+              aria-label="OT and shootout alerts"
+              checked={config.otAlerts}
+              onCheckedChange={(checked) =>
+                updateGoalAlertsConfig({ otAlerts: checked })
+              }
+            />
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-muted-foreground">
+              Close 3rd period (≤ 5 min)
+            </span>
+            <Switch
+              aria-label="Close third period alerts"
+              checked={config.closeGameAlerts}
+              onCheckedChange={(checked) =>
+                updateGoalAlertsConfig({ closeGameAlerts: checked })
+              }
+            />
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-muted-foreground">
+              Power play alerts
+            </span>
+            <Switch
+              aria-label="Power play alerts"
+              checked={config.powerPlayAlerts}
+              onCheckedChange={(checked) =>
+                updateGoalAlertsConfig({ powerPlayAlerts: checked })
+              }
+            />
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-muted-foreground">
+              Goal chime sound
+            </span>
+            <Switch
+              aria-label="Goal chime sound"
+              checked={config.soundEnabled}
+              onCheckedChange={(checked) =>
+                updateGoalAlertsConfig({ soundEnabled: checked })
+              }
+            />
+          </div>
+        </div>
+
         {permissionNote && (
           <p className="text-[0.6875rem] text-amber-600 dark:text-amber-400">
             {permissionNote}

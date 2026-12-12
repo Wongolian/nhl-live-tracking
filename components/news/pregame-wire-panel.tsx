@@ -52,8 +52,9 @@ export function PreGameWirePanel() {
     "/api/wire?txLimit=8&newsLimit=7",
     jsonFetcher,
     {
-      revalidateOnFocus: false,
-      dedupingInterval: 120_000,
+      refreshInterval: 8 * 60 * 60 * 1000,
+      revalidateOnFocus: true,
+      dedupingInterval: 300_000,
     }
   );
 

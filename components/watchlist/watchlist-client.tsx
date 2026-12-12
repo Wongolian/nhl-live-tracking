@@ -76,6 +76,7 @@ import {
   type FantasyCategoryKey,
   type WatchedPlayer,
 } from "@/lib/watchlist";
+import { publishWidgetSync, useWidgetSyncKey } from "@/lib/widget-sync";
 
 const STARTER_PLAYERS: WatchedPlayer[] = [
   { id: "8478402", name: "Connor McDavid", teamAbbrev: "EDM", position: "C" },
@@ -98,6 +99,7 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
   const watchlist = useWatchlist();
   const selectedCategoryKeys = useWatchlistCategories();
   const scoringProfile = useLeagueScoringProfile();
+  const widgetSyncKey = useWidgetSyncKey();
   const activeWeights = scoringProfile?.weights ?? DEFAULT_FANTASY_WEIGHTS;
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -118,6 +120,23 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
     const timer = setTimeout(() => setDebounced(query.trim()), 200);
     return () => clearTimeout(timer);
   }, [query]);
+
+  // Publish non-sensitive fantasy roster, categories, and scoring profile to /api/widget/sync
+  // so Corsair iCUE's isolated QtWebEngine browser can display them on /widget.
+  useEffect(() => {
+    if (watchlist.length === 0) return;
+    const timer = setTimeout(() => {
+      publishWidgetSync(
+        {
+          watchlist,
+          categories: selectedCategoryKeys,
+          scoringProfile,
+        },
+        widgetSyncKey
+      );
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [watchlist, selectedCategoryKeys, scoringProfile, widgetSyncKey]);
 
   const { data: searchData, isLoading: searching } = useSWR<{
     results: PlayerSearchResultItem[];

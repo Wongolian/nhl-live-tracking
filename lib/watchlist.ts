@@ -8,6 +8,8 @@ export interface WatchedPlayer {
   teamAbbrev: string;
   position: string;
   headshot?: string;
+  lineupSlot?: string;
+  slotGroup?: "active" | "bench" | "ir";
 }
 
 const MAX_WATCHLIST = 24;
@@ -52,7 +54,16 @@ export function toggleWatchedPlayer(player: WatchedPlayer): boolean {
 
 export function addWatchedPlayer(player: WatchedPlayer): void {
   const current = watchlistStore.getSnapshot();
-  if (current.some((p) => p.id === player.id)) return;
+  const existingIdx = current.findIndex((p) => p.id === player.id);
+  if (existingIdx >= 0) {
+    const next = [...current];
+    next[existingIdx] = {
+      ...next[existingIdx],
+      ...player,
+    };
+    watchlistStore.set(next);
+    return;
+  }
   watchlistStore.set([player, ...current].slice(0, MAX_WATCHLIST));
 }
 
@@ -63,6 +74,10 @@ export function removeWatchedPlayer(playerId: string): void {
 
 export function clearWatchlist(): void {
   watchlistStore.set([]);
+}
+
+export function replaceWatchlist(players: WatchedPlayer[]): void {
+  watchlistStore.set(players.slice(0, MAX_WATCHLIST));
 }
 
 export function useWatchlist(): WatchedPlayer[] {
@@ -185,6 +200,10 @@ export function useWatchlistCategories(): FantasyCategoryKey[] {
 export interface LeagueScoringProfile {
   leagueName: string;
   weights: Record<string, number>;
+  teamName?: string;
+  seasonPoints?: number;
+  rank?: number;
+  teamCount?: number;
 }
 
 function parseScoringProfile(raw: string | null): LeagueScoringProfile | null {
@@ -197,7 +216,14 @@ function parseScoringProfile(raw: string | null): LeagueScoringProfile | null {
       typeof parsed.weights === "object" &&
       Object.keys(parsed.weights).length > 0
     ) {
-      return { leagueName: parsed.leagueName, weights: parsed.weights };
+      return {
+        leagueName: parsed.leagueName,
+        weights: parsed.weights,
+        ...(typeof parsed.teamName === "string" ? { teamName: parsed.teamName } : {}),
+        ...(typeof parsed.seasonPoints === "number" ? { seasonPoints: parsed.seasonPoints } : {}),
+        ...(typeof parsed.rank === "number" ? { rank: parsed.rank } : {}),
+        ...(typeof parsed.teamCount === "number" ? { teamCount: parsed.teamCount } : {}),
+      };
     }
     return null;
   } catch {

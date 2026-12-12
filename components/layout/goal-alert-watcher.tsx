@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import useSWR from "swr";
 import { ArrowRight, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -9,14 +10,17 @@ import { Button } from "@/components/ui/button";
 import { scoresKey } from "@/lib/cacheKeys";
 import { jsonFetcher } from "@/lib/fetcher";
 import {
+  playGoalChime,
   TEST_GOAL_ALERT_EVENT,
   useGoalAlertsConfig,
 } from "@/lib/goal-alerts";
 import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
-import { getGoalTeamAbbrev } from "@/lib/game-helpers";
+import { getGoalTeamAbbrev, getTeamSituationTag } from "@/lib/game-helpers";
 import type { NhlGoal, NhlScoreboardGame, NhlScoreboardResponse } from "@/lib/nhl";
 import { getContrastTextColor, getTeamBarColor } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
+
+const GOAL_TOAST_DURATION_MS = 12_000;
 
 interface GoalAlertToast {
   uid: string;
@@ -30,7 +34,19 @@ interface GoalAlertToast {
   assistsText: string | null;
   periodClock: string | null;
   strength: string | null;
+  kind?: "goal" | "ot" | "close" | "pp";
+  badgeLabel?: string;
   isTest?: boolean;
+}
+
+function parseClockSeconds(clock: string | undefined): number | null {
+  if (!clock) return null;
+  const parts = clock.trim().split(":");
+  if (parts.length !== 2) return null;
+  const mins = Number(parts[0]);
+  const secs = Number(parts[1]);
+  if (!Number.isFinite(mins) || !Number.isFinite(secs)) return null;
+  return mins * 60 + secs;
 }
 
 function buildGoalKey(goal: NhlGoal, fallbackIdx: number): string {
@@ -81,6 +97,7 @@ export function GoalAlertWatcher() {
     new Map()
   );
   const seenGoalsRef = useRef<Map<number, Set<string>>>(new Map());
+  const seenSpecialRef = useRef<Set<string>>(new Set());
   const initializedRef = useRef(false);
   const timersRef = useRef<Map<string, number>>(new Map());
 
@@ -109,8 +126,12 @@ export function GoalAlertWatcher() {
       const handle = window.setTimeout(() => {
         timersRef.current.delete(toast.uid);
         setToasts((prev) => prev.filter((t) => t.uid !== toast.uid));
-      }, 12000);
+      }, GOAL_TOAST_DURATION_MS);
       timersRef.current.set(toast.uid, handle);
+
+      if (config.soundEnabled) {
+        playGoalChime();
+      }
 
       if (
         !toast.isTest &&
@@ -120,8 +141,9 @@ export function GoalAlertWatcher() {
         Notification.permission === "granted"
       ) {
         try {
+          const prefix = toast.badgeLabel ?? `GOAL! ${toast.scoringTeamAbbrev}`;
           new Notification(
-            `GOAL! ${toast.scoringTeamAbbrev} — ${toast.scorerName}`,
+            `${prefix} — ${toast.scorerName}`,
             {
               body: `${toast.awayAbbrev} ${toast.awayScore} – ${toast.homeScore} ${toast.homeAbbrev}${
                 toast.periodClock ? ` (${toast.periodClock})` : ""
@@ -133,7 +155,7 @@ export function GoalAlertWatcher() {
         }
       }
     },
-    [config.browserNotify]
+    [config.browserNotify, config.soundEnabled]
   );
 
   // Listen for "Test Alert" events from the header popover
@@ -168,6 +190,7 @@ export function GoalAlertWatcher() {
     if (!config.enabled) {
       prevScoresRef.current.clear();
       seenGoalsRef.current.clear();
+      seenSpecialRef.current.clear();
       initializedRef.current = false;
     }
   }, [config.enabled]);
@@ -193,6 +216,7 @@ export function GoalAlertWatcher() {
     if (!initializedRef.current) {
       const initialMap = new Map<number, { away: number; home: number }>();
       const initialSeen = new Map<number, Set<string>>();
+      const initialSpecial = new Set<string>();
       for (const game of data.games) {
         initialMap.set(game.id, {
           away: game.awayTeam.score ?? 0,
@@ -202,9 +226,36 @@ export function GoalAlertWatcher() {
           game.id,
           new Set((game.goals ?? []).map((g, idx) => buildGoalKey(g, idx)))
         );
+        const pType = game.periodDescriptor?.periodType;
+        if (pType === "OT" || pType === "SO") {
+          initialSpecial.add(`ot-${game.id}-${pType}`);
+        }
+        const remSecs = parseClockSeconds(game.clock?.timeRemaining);
+        if (
+          game.periodDescriptor?.number === 3 &&
+          Math.abs((game.awayTeam.score ?? 0) - (game.homeTeam.score ?? 0)) <= 1 &&
+          remSecs != null &&
+          remSecs <= 300
+        ) {
+          initialSpecial.add(`close-${game.id}`);
+        }
+        if (game.situation?.situationCode) {
+          const pNum = game.periodDescriptor?.number ?? 0;
+          if (getTeamSituationTag(game.situation, "away") === "PP") {
+            initialSpecial.add(
+              `pp-${game.id}-${pNum}-away-${game.situation.situationCode}`
+            );
+          }
+          if (getTeamSituationTag(game.situation, "home") === "PP") {
+            initialSpecial.add(
+              `pp-${game.id}-${pNum}-home-${game.situation.situationCode}`
+            );
+          }
+        }
       }
       prevScoresRef.current = initialMap;
       seenGoalsRef.current = initialSeen;
+      seenSpecialRef.current = initialSpecial;
       initializedRef.current = true;
       return;
     }
@@ -234,15 +285,111 @@ export function GoalAlertWatcher() {
 
       const awayIncreased = awayScore > prev.away;
       const homeIncreased = homeScore > prev.home;
-      if (!awayIncreased && !homeIncreased && newGoals.length === 0) continue;
-
       const awayAbbrev = game.awayTeam.abbrev.toUpperCase();
       const homeAbbrev = game.homeTeam.abbrev.toUpperCase();
-      if (
-        config.teamFilter &&
-        awayAbbrev !== config.teamFilter &&
-        homeAbbrev !== config.teamFilter
-      ) {
+      const matchesTeamFilter =
+        !config.teamFilter ||
+        awayAbbrev === config.teamFilter ||
+        homeAbbrev === config.teamFilter;
+
+      // Special live situation alerts (OT/SO, Close 3rd, Power Play)
+      const isLiveNow =
+        game.gameState === "LIVE" || game.gameState === "CRIT";
+      if (isLiveNow && matchesTeamFilter) {
+        const pType = game.periodDescriptor?.periodType;
+        const pNum = game.periodDescriptor?.number ?? 0;
+        if (config.otAlerts && (pType === "OT" || pType === "SO")) {
+          const otKey = `ot-${game.id}-${pType}`;
+          if (!seenSpecialRef.current.has(otKey)) {
+            seenSpecialRef.current.add(otKey);
+            pushToast({
+              uid: `${otKey}-${Date.now()}`,
+              gameId: game.id,
+              scoringTeamAbbrev: config.teamFilter ?? homeAbbrev,
+              awayAbbrev,
+              homeAbbrev,
+              awayScore,
+              homeScore,
+              scorerName:
+                pType === "SO"
+                  ? `${awayAbbrev} vs ${homeAbbrev} — Shootout Underway`
+                  : `${awayAbbrev} vs ${homeAbbrev} — Overtime Underway`,
+              assistsText: "Sudden-death action has started",
+              periodClock: formatPeriodClock(undefined, game),
+              strength: null,
+              kind: "ot",
+              badgeLabel: pType === "SO" ? "SHOOTOUT" : "OVERTIME",
+            });
+          }
+        }
+
+        const remSecs = parseClockSeconds(game.clock?.timeRemaining);
+        if (
+          config.closeGameAlerts &&
+          pNum === 3 &&
+          Math.abs(awayScore - homeScore) <= 1 &&
+          remSecs != null &&
+          remSecs <= 300
+        ) {
+          const closeKey = `close-${game.id}`;
+          if (!seenSpecialRef.current.has(closeKey)) {
+            seenSpecialRef.current.add(closeKey);
+            pushToast({
+              uid: `${closeKey}-${Date.now()}`,
+              gameId: game.id,
+              scoringTeamAbbrev: config.teamFilter ?? homeAbbrev,
+              awayAbbrev,
+              homeAbbrev,
+              awayScore,
+              homeScore,
+              scorerName: `${awayAbbrev} vs ${homeAbbrev} — One-Goal Game`,
+              assistsText: "Under 5:00 remaining in the 3rd period",
+              periodClock: formatPeriodClock(undefined, game),
+              strength: null,
+              kind: "close",
+              badgeLabel: "CLOSE 3RD",
+            });
+          }
+        }
+
+        if (config.powerPlayAlerts && game.situation?.situationCode) {
+          const ppSides = [
+            getTeamSituationTag(game.situation, "away") === "PP"
+              ? { side: "away", abbrev: awayAbbrev }
+              : null,
+            getTeamSituationTag(game.situation, "home") === "PP"
+              ? { side: "home", abbrev: homeAbbrev }
+              : null,
+          ].filter((s): s is { side: string; abbrev: string } => Boolean(s));
+
+          for (const pp of ppSides) {
+            if (config.teamFilter && pp.abbrev !== config.teamFilter) continue;
+            const ppKey = `pp-${game.id}-${pNum}-${pp.side}-${game.situation.situationCode}`;
+            if (!seenSpecialRef.current.has(ppKey)) {
+              seenSpecialRef.current.add(ppKey);
+              pushToast({
+                uid: `${ppKey}-${Date.now()}`,
+                gameId: game.id,
+                scoringTeamAbbrev: pp.abbrev,
+                awayAbbrev,
+                homeAbbrev,
+                awayScore,
+                homeScore,
+                scorerName: `${pp.abbrev} on the Power Play`,
+                assistsText: null,
+                periodClock: formatPeriodClock(undefined, game),
+                strength: "PP",
+                kind: "pp",
+                badgeLabel: `POWER PLAY • ${pp.abbrev}`,
+              });
+            }
+          }
+        }
+      }
+
+      if (!awayIncreased && !homeIncreased && newGoals.length === 0) continue;
+
+      if (!matchesTeamFilter) {
         continue;
       }
 
@@ -293,7 +440,18 @@ export function GoalAlertWatcher() {
 
     prevScoresRef.current = nextMap;
     seenGoalsRef.current = nextSeen;
-  }, [config.enabled, config.teamFilter, data, pushToast]);
+  }, [
+    config.enabled,
+    config.teamFilter,
+    config.otAlerts,
+    config.closeGameAlerts,
+    config.powerPlayAlerts,
+    data,
+    pushToast,
+  ]);
+
+  const pathname = usePathname();
+  const isWidget = pathname?.startsWith("/widget") ?? false;
 
   if (toasts.length === 0) return null;
 
@@ -301,7 +459,11 @@ export function GoalAlertWatcher() {
     <div
       aria-live="polite"
       aria-label="Live goal notifications"
-      className="pointer-events-none fixed right-3 bottom-3 z-50 flex w-[calc(100vw-1.5rem)] max-w-sm flex-col gap-2.5 sm:right-5 sm:bottom-5"
+      className={
+        isWidget
+          ? "pointer-events-none fixed inset-x-0 bottom-4 z-50 mx-auto flex w-[min(94vw,36rem)] flex-col gap-3"
+          : "pointer-events-none fixed right-3 bottom-3 z-50 flex w-[calc(100vw-1.5rem)] max-w-sm flex-col gap-2.5 sm:right-5 sm:bottom-5"
+      }
     >
       {toasts.map((toast) => {
         const accent = getTeamBarColor(
@@ -310,15 +472,100 @@ export function GoalAlertWatcher() {
           "#2563eb"
         );
 
+        if (isWidget) {
+          return (
+            <div
+              key={toast.uid}
+              className="pointer-events-auto overflow-hidden rounded-2xl border border-border bg-card/95 shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-4 duration-200"
+              style={{
+                backgroundImage: `linear-gradient(115deg, ${accent}22 0%, transparent 65%)`,
+              }}
+            >
+              <div className="h-1.5 w-full overflow-hidden bg-muted/60">
+                <div
+                  className="h-full w-full origin-center"
+                  style={{
+                    backgroundColor: accent,
+                    animation: `toast-timer-shrink ${GOAL_TOAST_DURATION_MS}ms linear forwards`,
+                  }}
+                />
+              </div>
+              <div className="flex items-center gap-3.5 p-4">
+                <TeamLogoBadge
+                  abbrev={toast.scoringTeamAbbrev}
+                  size="lg"
+                  alt={toast.scoringTeamAbbrev}
+                />
+
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge
+                      className="h-6 px-2.5 text-xs font-extrabold uppercase tracking-wide"
+                      style={{
+                        backgroundColor: accent,
+                        color: getContrastTextColor(accent),
+                      }}
+                    >
+                      {toast.badgeLabel ?? `GOAL • ${toast.scoringTeamAbbrev}`}
+                    </Badge>
+                    {toast.strength && (
+                      <Badge variant="secondary" className="h-6 px-2 text-xs">
+                        {toast.strength}
+                      </Badge>
+                    )}
+                    {toast.periodClock && (
+                      <span className="text-xs font-semibold text-muted-foreground tabular-nums">
+                        {toast.periodClock}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="truncate text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+                    {toast.scorerName}
+                  </div>
+                  {toast.assistsText && (
+                    <div className="truncate text-sm text-muted-foreground">
+                      {toast.assistsText}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2.5">
+                  <div className="rounded-xl border border-border bg-muted/40 px-3 py-1.5 text-right">
+                    <div className="text-xl font-black tracking-tight tabular-nums text-foreground sm:text-2xl">
+                      {toast.awayAbbrev} {toast.awayScore} – {toast.homeScore}{" "}
+                      {toast.homeAbbrev}
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    aria-label="Dismiss goal alert"
+                    className="size-11 shrink-0 touch-manipulation p-0"
+                    onClick={() => dismissToast(toast.uid)}
+                  >
+                    <X className="size-5" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          );
+        }
+
         return (
           <div
             key={toast.uid}
             className="pointer-events-auto overflow-hidden rounded-xl border border-border bg-card/95 shadow-lg backdrop-blur-md animate-in fade-in slide-in-from-bottom-3 duration-200"
-            style={{
-              borderLeftWidth: "4px",
-              borderLeftColor: accent,
-            }}
           >
+            <div className="h-1 w-full overflow-hidden bg-muted/60">
+              <div
+                className="h-full w-full origin-center"
+                style={{
+                  backgroundColor: accent,
+                  animation: `toast-timer-shrink ${GOAL_TOAST_DURATION_MS}ms linear forwards`,
+                }}
+              />
+            </div>
             <div className="p-3.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
@@ -335,7 +582,7 @@ export function GoalAlertWatcher() {
                         color: getContrastTextColor(accent),
                       }}
                     >
-                      GOAL • {toast.scoringTeamAbbrev}
+                      {toast.badgeLabel ?? `GOAL • ${toast.scoringTeamAbbrev}`}
                     </Badge>
                     {toast.strength && (
                       <Badge variant="secondary" className="h-5 px-1.5 text-[0.625rem]">

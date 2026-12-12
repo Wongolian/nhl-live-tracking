@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { EspnLeagueHub } from "@/components/fantasy/espn-league-hub";
+import { FantasyTabsShell } from "@/components/fantasy/fantasy-tabs-shell";
 import { WatchlistClient } from "@/components/watchlist/watchlist-client";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export const metadata: Metadata = {
   title: "Fantasy Hockey",
@@ -25,24 +25,14 @@ export default function FantasyPage() {
   return (
     <main className="pt-5">
       <div className="mx-auto w-full max-w-360 px-3 sm:px-5 lg:px-6">
-        <Tabs defaultValue="watchlist" className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <TabsList>
-              <TabsTrigger value="watchlist">My Roster & Watchlist</TabsTrigger>
-              <TabsTrigger value="espn-sync">ESPN League Sync</TabsTrigger>
-            </TabsList>
-          </div>
-
-          <TabsContent value="watchlist" className="mt-0">
+        <FantasyTabsShell
+          watchlistContent={
             <Suspense fallback={<FantasyFallback />}>
               <WatchlistClient embedded />
             </Suspense>
-          </TabsContent>
-
-          <TabsContent value="espn-sync" className="mt-0">
-            <EspnLeagueHub />
-          </TabsContent>
-        </Tabs>
+          }
+          espnContent={<EspnLeagueHub />}
+        />
       </div>
     </main>
   );

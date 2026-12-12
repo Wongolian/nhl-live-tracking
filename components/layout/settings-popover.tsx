@@ -1,11 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Image from "next/image";
 import { useTheme } from "next-themes";
-import { Monitor, Moon, Settings, Star, Sun, X } from "lucide-react";
+import {
+  Download,
+  Monitor,
+  Moon,
+  Settings,
+  Star,
+  Sun,
+  Upload,
+  X,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Popover,
   PopoverContent,
@@ -26,6 +36,15 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { setStoredFavoriteTeam, useFavoriteTeam } from "@/lib/favorites";
+import {
+  downloadSettingsBackup,
+  importSettingsBackup,
+} from "@/lib/settings-backup";
+import {
+  publishWidgetSync,
+  setStoredWidgetSyncKey,
+  useWidgetSyncKey,
+} from "@/lib/widget-sync";
 import { getAllTeams, getTeamLogoUrl } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
@@ -40,11 +59,19 @@ const THEME_OPTIONS = [
   { value: "system", label: "System", icon: Monitor },
 ] as const;
 
+function syncFavoriteToWidget(abbrev: string | null) {
+  publishWidgetSync({ favoriteTeam: abbrev });
+}
+
 export function SettingsPopover() {
   const { theme, setTheme } = useTheme();
   const isDark = useIsDarkTheme();
   const favoriteTeam = useFavoriteTeam();
+  const syncKey = useWidgetSyncKey();
+  const [syncKeyDraft, setSyncKeyDraft] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [backupNotice, setBackupNotice] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const favLogo = favoriteTeam
     ? getTeamLogoUrl(favoriteTeam, isDark ? "dark" : "light")
@@ -145,7 +172,10 @@ export function SettingsPopover() {
                 <button
                   type="button"
                   aria-label="Clear favorite team"
-                  onClick={() => setStoredFavoriteTeam(null)}
+                  onClick={() => {
+                    setStoredFavoriteTeam(null);
+                    syncFavoriteToWidget(null);
+                  }}
                   className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
                   <X className="size-3" />
@@ -156,9 +186,11 @@ export function SettingsPopover() {
 
           <Select
             value={favoriteTeam ?? "NONE"}
-            onValueChange={(val) =>
-              setStoredFavoriteTeam(val === "NONE" ? null : val)
-            }
+            onValueChange={(val) => {
+              const next = val === "NONE" ? null : val;
+              setStoredFavoriteTeam(next);
+              syncFavoriteToWidget(next);
+            }}
           >
             <SelectTrigger aria-label="Choose favorite NHL team">
               <SelectValue placeholder="None selected" />
@@ -174,6 +206,82 @@ export function SettingsPopover() {
               </SelectGroup>
             </SelectContent>
           </Select>
+        </div>
+
+        {/* Widget Sync Key (for Vercel / Multi-Device Pairing) */}
+        <div className="space-y-1.5 border-t border-border pt-3">
+          <div className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
+            Widget Sync Key
+          </div>
+          <Input
+            value={syncKeyDraft ?? syncKey ?? ""}
+            placeholder="e.g. my-edge-key"
+            aria-label="Widget sync key"
+            onChange={(e) => setSyncKeyDraft(e.target.value)}
+            onBlur={() => {
+              if (syncKeyDraft !== null) {
+                setStoredWidgetSyncKey(syncKeyDraft || null);
+                setSyncKeyDraft(null);
+              }
+            }}
+            className="h-8 text-xs"
+          />
+          <p className="text-[0.625rem] text-muted-foreground">
+            Optional key for pairing{" "}
+            <span className="font-mono">/widget?sync=…</span> across browsers.
+          </p>
+        </div>
+
+        {/* Backup / Restore */}
+        <div className="space-y-2 border-t border-border pt-3">
+          <div className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
+            Backup & Restore
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                downloadSettingsBackup();
+                setBackupNotice("Exported settings JSON.");
+              }}
+              className="h-8 gap-1.5 text-xs font-semibold"
+            >
+              <Download className="size-3.5" />
+              Export
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => fileInputRef.current?.click()}
+              className="h-8 gap-1.5 text-xs font-semibold"
+            >
+              <Upload className="size-3.5" />
+              Import
+            </Button>
+          </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              void file.text().then((text) => {
+                const res = importSettingsBackup(text);
+                setBackupNotice(res.message);
+              });
+            }}
+          />
+          {backupNotice && (
+            <p className="text-[0.6875rem] text-muted-foreground">
+              {backupNotice}
+            </p>
+          )}
         </div>
       </PopoverContent>
     </Popover>
