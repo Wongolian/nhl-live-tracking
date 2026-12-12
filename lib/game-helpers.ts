@@ -7,8 +7,8 @@ const COUNTRY_PRIORITY: Record<string, number> = {
   US: 1,
 };
 
-export function getBroadcastNetworks(tvBroadcasts: NhlBroadcast[] = []): string[] {
-  const sorted = [...tvBroadcasts].sort((a, b) => {
+function sortBroadcasts(tvBroadcasts: NhlBroadcast[] = []): NhlBroadcast[] {
+  return [...tvBroadcasts].sort((a, b) => {
     const countryA = a.countryCode ?? "ZZ";
     const countryB = b.countryCode ?? "ZZ";
     const priorityA = COUNTRY_PRIORITY[countryA] ?? 2;
@@ -17,6 +17,10 @@ export function getBroadcastNetworks(tvBroadcasts: NhlBroadcast[] = []): string[
     if (countryA !== countryB) return countryA.localeCompare(countryB);
     return (a.sequenceNumber ?? 999) - (b.sequenceNumber ?? 999);
   });
+}
+
+export function getBroadcastNetworks(tvBroadcasts: NhlBroadcast[] = []): string[] {
+  const sorted = sortBroadcasts(tvBroadcasts);
 
   const seen = new Set<string>();
   const networks: string[] = [];
@@ -30,15 +34,7 @@ export function getBroadcastNetworks(tvBroadcasts: NhlBroadcast[] = []): string[
 }
 
 export function getBroadcastSummary(tvBroadcasts: NhlBroadcast[] = []): string {
-  const sorted = [...tvBroadcasts].sort((a, b) => {
-    const countryA = a.countryCode ?? "ZZ";
-    const countryB = b.countryCode ?? "ZZ";
-    const priorityA = COUNTRY_PRIORITY[countryA] ?? 2;
-    const priorityB = COUNTRY_PRIORITY[countryB] ?? 2;
-    if (priorityA !== priorityB) return priorityA - priorityB;
-    if (countryA !== countryB) return countryA.localeCompare(countryB);
-    return (a.sequenceNumber ?? 999) - (b.sequenceNumber ?? 999);
-  });
+  const sorted = sortBroadcasts(tvBroadcasts);
 
   const groupedByCountry = new Map<string, Set<string>>();
   for (const broadcast of sorted) {

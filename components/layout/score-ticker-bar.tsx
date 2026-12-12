@@ -57,6 +57,18 @@ function TickerGameTile({
   const inIntermission = Boolean(game.clock?.inIntermission);
   const statusLabel = getGameStatusLabel(game);
   const situationBadge = isLive ? getLiveSituationBadge(game) : null;
+  const awaySituationTag =
+    situationBadge && situationBadge.startsWith(`${game.awayTeam.abbrev} `)
+      ? situationBadge.slice(game.awayTeam.abbrev.length + 1)
+      : null;
+  const homeSituationTag =
+    situationBadge && situationBadge.startsWith(`${game.homeTeam.abbrev} `)
+      ? situationBadge.slice(game.homeTeam.abbrev.length + 1)
+      : null;
+  const neutralSituationTag =
+    situationBadge && !awaySituationTag && !homeSituationTag
+      ? situationBadge
+      : null;
   const networks = getBroadcastNetworks(game.tvBroadcasts).slice(0, 2).join(", ");
 
   const awayLogo =
@@ -79,7 +91,7 @@ function TickerGameTile({
       onFocus={() => preload(gameDetailsKey(game.id), jsonFetcher)}
       aria-label={`${game.awayTeam.abbrev} at ${game.homeTeam.abbrev}`}
       className={cn(
-        "group relative flex h-[78px] w-[142px] shrink-0 cursor-pointer flex-col justify-between border-r border-border px-2.5 py-1.5 text-left transition-colors outline-none hover:bg-accent/70 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:w-[152px]",
+        "group relative flex h-19.5 w-35.5 shrink-0 cursor-pointer flex-col justify-between border-r border-border px-2.5 py-1.5 text-left transition-colors outline-none hover:bg-accent/70 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:w-38",
         isFavorite && "bg-primary/6 hover:bg-primary/10"
       )}
     >
@@ -91,7 +103,7 @@ function TickerGameTile({
       )}
 
       {/* Top status line */}
-      <div className="flex items-center justify-between gap-1 text-[10px] leading-none tabular-nums">
+      <div className="flex items-center justify-between gap-1 text-[0.625rem] leading-none tabular-nums">
         {isLive ? (
           <span
             className={cn(
@@ -123,9 +135,9 @@ function TickerGameTile({
           </span>
         )}
 
-        {situationBadge && (
-          <span className="rounded bg-warning/20 px-1 py-0.5 text-[9px] font-bold text-amber-800 dark:text-amber-300">
-            {situationBadge.split(" ").pop()}
+        {neutralSituationTag && (
+          <span className="rounded bg-warning/20 px-1 py-0.5 text-[0.5625rem] font-bold text-amber-800 dark:text-amber-300">
+            {neutralSituationTag}
           </span>
         )}
       </div>
@@ -138,10 +150,10 @@ function TickerGameTile({
               <Image
                 src={awayLogo}
                 alt=""
-                width={16}
-                height={16}
+                width={18}
+                height={18}
                 unoptimized
-                className="size-4 shrink-0 object-contain"
+                className="size-4.5 shrink-0 object-contain"
               />
             )}
             <span
@@ -154,12 +166,17 @@ function TickerGameTile({
             >
               {game.awayTeam.abbrev}
             </span>
+            {awaySituationTag && (
+              <span className="shrink-0 rounded bg-amber-500/20 px-1 py-0.5 text-[0.5625rem] leading-none font-bold text-amber-700 dark:text-amber-300">
+                {awaySituationTag}
+              </span>
+            )}
           </div>
           <span
             className={cn(
               "shrink-0 tabular-nums",
               isUpcoming
-                ? "text-[10px] font-medium text-muted-foreground"
+                ? "text-[0.625rem] font-medium text-muted-foreground"
                 : awayLeading
                   ? "text-xs font-extrabold text-foreground"
                   : "text-xs font-medium text-muted-foreground"
@@ -175,10 +192,10 @@ function TickerGameTile({
               <Image
                 src={homeLogo}
                 alt=""
-                width={16}
-                height={16}
+                width={18}
+                height={18}
                 unoptimized
-                className="size-4 shrink-0 object-contain"
+                className="size-4.5 shrink-0 object-contain"
               />
             )}
             <span
@@ -191,12 +208,17 @@ function TickerGameTile({
             >
               {game.homeTeam.abbrev}
             </span>
+            {homeSituationTag && (
+              <span className="shrink-0 rounded bg-amber-500/20 px-1 py-0.5 text-[0.5625rem] leading-none font-bold text-amber-700 dark:text-amber-300">
+                {homeSituationTag}
+              </span>
+            )}
           </div>
           <span
             className={cn(
               "shrink-0 tabular-nums",
               isUpcoming
-                ? "text-[10px] font-medium text-muted-foreground"
+                ? "text-[0.625rem] font-medium text-muted-foreground"
                 : homeLeading
                   ? "text-xs font-extrabold text-foreground"
                   : "text-xs font-medium text-muted-foreground"
@@ -208,7 +230,7 @@ function TickerGameTile({
       </div>
 
       {/* Micro broadcast footer */}
-      <div className="truncate text-center text-[9px] font-medium text-muted-foreground/85">
+      <div className="truncate text-center text-[0.5625rem] font-medium text-muted-foreground/85">
         {networks || "\u00A0"}
       </div>
     </button>
@@ -218,7 +240,7 @@ function TickerGameTile({
 export function ScoreTickerSkeleton() {
   return (
     <div className="w-full border-b border-border bg-card">
-      <div className="mx-auto flex h-[78px] w-full max-w-[1440px] items-center overflow-hidden">
+      <div className="mx-auto flex h-19.5 w-full max-w-360 items-center overflow-hidden">
         <div className="flex h-full w-9 shrink-0 items-center justify-center border-r border-border">
           <Skeleton className="size-4 rounded" />
         </div>
@@ -230,7 +252,7 @@ export function ScoreTickerSkeleton() {
           {Array.from({ length: 8 }).map((_, idx) => (
             <div
               key={idx}
-              className="flex h-[78px] w-[148px] shrink-0 flex-col justify-between border-r border-border px-2.5 py-2"
+              className="flex h-19.5 w-37 shrink-0 flex-col justify-between border-r border-border px-2.5 py-2"
             >
               <Skeleton className="h-3 w-14" />
               <div className="space-y-1.5">
@@ -376,7 +398,7 @@ export function ScoreTickerBar() {
       aria-label="Live NHL scoreboard ticker"
       className="w-full border-b border-border bg-card shadow-2xs"
     >
-      <div className="mx-auto flex h-[78px] w-full max-w-[1440px] items-stretch">
+      <div className="mx-auto flex h-19.5 w-full max-w-360 items-stretch">
         {/* Left scroll control */}
         <button
           type="button"
@@ -395,7 +417,7 @@ export function ScoreTickerBar() {
           aria-label="Change scoreboard date"
           className="flex h-full w-11 shrink-0 cursor-pointer flex-col items-center justify-center border-r border-border bg-muted/65 px-1 text-center transition-colors hover:bg-accent"
         >
-          <span className="text-[10px] font-bold tracking-wider text-muted-foreground">
+          <span className="text-[0.625rem] font-bold tracking-wider text-muted-foreground">
             {dateParts.month}
           </span>
           <span className="text-xs font-extrabold tabular-nums text-foreground">

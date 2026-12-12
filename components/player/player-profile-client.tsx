@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import {
   calculateAge,
   formatGaa,
@@ -27,8 +28,14 @@ import type {
 import {
   NHL_REGULAR_SEASON_GAMES,
   projectSeasonPace,
+  shouldShowPlayerPace,
 } from "@/lib/schedule-strength";
-import { getTeamLogoUrl, getTeamPrimaryColor } from "@/lib/teams";
+import {
+  getContrastTextColor,
+  getTeamBarColor,
+  getTeamByAbbrev,
+  getTeamLogoUrl,
+} from "@/lib/teams";
 import { useUnitSystem } from "@/lib/units";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { toggleWatchedPlayer, useWatchlist } from "@/lib/watchlist";
@@ -59,7 +66,9 @@ export function PlayerProfileClient({
     player.lastName?.default ?? ""
   }`.trim();
   const teamAbbrev = player.currentTeamAbbrev;
-  const teamColor = getTeamPrimaryColor(teamAbbrev, "#334155");
+  const teamBarColor = getTeamBarColor(teamAbbrev, isDark, "#334155");
+  const teamInfo = getTeamByAbbrev(teamAbbrev);
+  const teamSecondary = teamInfo?.secondaryColor ?? teamBarColor;
   const teamLogo = teamAbbrev
     ? getTeamLogoUrl(teamAbbrev, isDark ? "dark" : "light")
     : null;
@@ -86,7 +95,11 @@ export function PlayerProfileClient({
     : "Undrafted";
 
   const gp = currentStats?.gamesPlayed ?? 0;
-  const showPace = gp > 0 && gp < NHL_REGULAR_SEASON_GAMES;
+  const showPace = shouldShowPlayerPace(
+    player.isActive,
+    player.featuredStats?.season,
+    gp
+  );
 
   const paceGoals = showPace
     ? projectSeasonPace(currentStats?.goals, gp)
@@ -158,7 +171,7 @@ export function PlayerProfileClient({
         ];
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-6 px-3 sm:px-5 lg:px-6">
+    <div className="mx-auto w-full max-w-360 space-y-6 px-3 sm:px-5 lg:px-6">
       <div className="flex items-center justify-between gap-2">
         <Button asChild variant="ghost" size="sm" className="-ml-2 gap-1.5">
           <Link href={teamAbbrev ? `/teams/${teamAbbrev}` : "/leaders"}>
@@ -168,7 +181,9 @@ export function PlayerProfileClient({
         </Button>
 
         <div className="flex items-center gap-2">
-          {player.inHHOF && <Badge variant="warning">Hall of Fame</Badge>}
+          {Boolean(player.inHHOF) && (
+            <Badge variant="warning">Hall of Fame</Badge>
+          )}
           <Button
             type="button"
             variant={isWatched ? "secondary" : "outline"}
@@ -205,19 +220,43 @@ export function PlayerProfileClient({
       {/* Hero Profile Card */}
       <Card
         style={{
-          backgroundImage: `linear-gradient(110deg, ${teamColor}24 0%, transparent 65%)`,
+          backgroundImage: `linear-gradient(115deg, ${teamBarColor}30 0%, ${teamBarColor}0d 48%, transparent 78%)`,
         }}
-        className="overflow-hidden"
+        className="relative overflow-hidden"
       >
-        <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="flex items-center gap-4">
-            <Avatar className="size-20 shrink-0 ring-2 ring-background sm:size-24">
+        <div
+          aria-hidden="true"
+          className="h-1 w-full"
+          style={{
+            background: `linear-gradient(90deg, ${teamBarColor}, ${teamSecondary})`,
+          }}
+        />
+        {teamLogo && (
+          <Image
+            src={teamLogo}
+            alt=""
+            width={220}
+            height={220}
+            unoptimized
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-4 top-1/2 hidden size-48 -translate-y-1/2 object-contain opacity-[0.07] sm:block"
+          />
+        )}
+        <div className="relative flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="flex items-center gap-4 sm:gap-5">
+            <Avatar
+              className="size-24 shrink-0 border-2 shadow-sm sm:size-32"
+              style={{
+                borderColor: `${teamBarColor}80`,
+                backgroundColor: `${teamBarColor}1f`,
+              }}
+            >
               <AvatarImage
                 src={player.headshot}
                 alt={fullName}
                 className="object-cover"
               />
-              <AvatarFallback className="text-lg font-bold">
+              <AvatarFallback className="text-xl font-bold">
                 {teamAbbrev ?? "NHL"}
               </AvatarFallback>
             </Avatar>
@@ -225,7 +264,14 @@ export function PlayerProfileClient({
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 {player.sweaterNumber != null && (
-                  <Badge variant="default" className="tabular-nums">
+                  <Badge
+                    variant="default"
+                    className="border-0 tabular-nums"
+                    style={{
+                      backgroundColor: teamBarColor,
+                      color: getContrastTextColor(teamBarColor),
+                    }}
+                  >
                     #{player.sweaterNumber}
                   </Badge>
                 )}
@@ -235,18 +281,13 @@ export function PlayerProfileClient({
                 {teamAbbrev && (
                   <Link
                     href={`/teams/${teamAbbrev}`}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-0.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                    className="inline-flex items-center gap-2 rounded-full border border-border bg-card/90 py-0.5 pl-0.5 pr-2.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
                   >
-                    {teamLogo && (
-                      <Image
-                        src={teamLogo}
-                        alt=""
-                        width={14}
-                        height={14}
-                        unoptimized
-                        className="size-3.5 object-contain"
-                      />
-                    )}
+                    <TeamLogoBadge
+                      abbrev={teamAbbrev}
+                      size="xs"
+                      alt={teamAbbrev}
+                    />
                     <span>{player.fullTeamName?.default ?? teamAbbrev}</span>
                   </Link>
                 )}
@@ -272,7 +313,7 @@ export function PlayerProfileClient({
                 {age != null ? ` • Age ${age}` : ""}
                 {birthplace ? ` • ${birthplace}` : ""}
               </p>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[0.6875rem] text-muted-foreground">
                 Draft: {draftLabel}
               </p>
             </div>
@@ -283,7 +324,7 @@ export function PlayerProfileClient({
         {currentStats && (
           <>
             <Separator />
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-muted/25 px-5 py-2 text-[11px] font-semibold tracking-tight text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-muted/25 px-5 py-2 text-[0.6875rem] font-semibold tracking-tight text-muted-foreground">
               <span>
                 {formatSeasonLabel(player.featuredStats?.season)} Regular Season
               </span>
@@ -298,14 +339,14 @@ export function PlayerProfileClient({
             <div className="grid grid-cols-3 divide-x divide-y divide-border border-t border-border sm:grid-cols-6 sm:divide-y-0">
               {headlineCards.map((stat) => (
                 <div key={stat.label} className="px-4 py-3 text-center">
-                  <div className="text-[11px] font-medium text-muted-foreground">
+                  <div className="text-[0.6875rem] font-medium text-muted-foreground">
                     {stat.label}
                   </div>
                   <div className="mt-0.5 text-lg font-extrabold tabular-nums text-foreground">
                     {stat.value}
                   </div>
                   {stat.pace && (
-                    <div className="mt-0.5 text-[10px] font-semibold text-primary tabular-nums">
+                    <div className="mt-0.5 text-[0.625rem] font-semibold text-primary tabular-nums">
                       {stat.pace}
                     </div>
                   )}
@@ -378,6 +419,7 @@ export function PlayerProfileClient({
 
         <TabsContent value="edge">
           <PlayerEdgePanel
+            playerId={player.playerId}
             isGoalie={isGoalie}
             skaterEdge={skaterEdge}
             goalieEdge={goalieEdge}

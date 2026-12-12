@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 function TeamsFallback() {
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-6 px-3 sm:px-5 lg:px-6">
+    <div className="mx-auto w-full max-w-360 space-y-6 px-3 sm:px-5 lg:px-6">
       <div className="space-y-2">
         <Skeleton className="h-7 w-40" />
         <Skeleton className="h-4 w-72" />

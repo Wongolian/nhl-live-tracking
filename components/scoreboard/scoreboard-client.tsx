@@ -3,15 +3,22 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, CalendarOff } from "lucide-react";
 import useSWR from "swr";
 import {
   CLOSE_QUICK_VIEW_EVENT,
   OPEN_QUICK_VIEW_EVENT,
 } from "@/components/layout/score-ticker-bar";
+import { PreGameWirePanel } from "@/components/news/pregame-wire-panel";
 import { WatchlistTonightStrip } from "@/components/watchlist/watchlist-tonight-strip";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Card, CardContent } from "@/components/ui/card";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { DATE_REGEX, scoresKey } from "@/lib/cacheKeys";
 import { setStoredFavoriteTeam, useFavoriteTeam } from "@/lib/favorites";
 import { jsonFetcher } from "@/lib/fetcher";
@@ -60,8 +67,17 @@ function GameGrid({
   onOpenGame: (game: NhlScoreboardGame) => void;
   onPreloadModal: () => void;
 }) {
+  const gridColsClass =
+    games.length === 1
+      ? "grid-cols-1 md:grid-cols-2"
+      : games.length === 2
+        ? "grid-cols-1 sm:grid-cols-2"
+        : games.length === 3
+          ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+          : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
+
   return (
-    <div className="grid grid-cols-1 items-stretch gap-3.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+    <div className={`grid items-stretch gap-3.5 ${gridColsClass}`}>
       {games.map((game) => (
         <GameCard
           key={game.id}
@@ -96,20 +112,6 @@ export function ScoreboardClient() {
     const next = favoriteTeam === abbrev ? null : abbrev;
     setStoredFavoriteTeam(next);
     if (!next) setOnlyFavorite(false);
-  };
-
-  const handleSelectFavorite = (abbrev: string | null) => {
-    if (!abbrev) {
-      setStoredFavoriteTeam(null);
-      setOnlyFavorite(false);
-      return;
-    }
-    setStoredFavoriteTeam(abbrev);
-  };
-
-  const handleClearFavorite = () => {
-    setStoredFavoriteTeam(null);
-    setOnlyFavorite(false);
   };
 
   const { data, error, isValidating } = useSWR<NhlScoreboardResponse>(
@@ -290,7 +292,7 @@ export function ScoreboardClient() {
     effectiveFilter === "all" && sections.length > 1;
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-3 sm:px-5 lg:px-6">
+    <div className="mx-auto w-full max-w-360 px-3 sm:px-5 lg:px-6">
       <ScoreboardToolbar
         currentDate={displayData?.currentDate}
         prevDate={displayData?.prevDate}
@@ -300,10 +302,8 @@ export function ScoreboardClient() {
         onSelectDate={handleSelectDate}
         onResetToToday={handleResetToToday}
         favoriteTeam={favoriteTeam}
-        onSelectFavorite={handleSelectFavorite}
         onlyFavorite={onlyFavorite}
         onToggleOnlyFavorite={() => setOnlyFavorite((prev) => !prev)}
-        onClearFavorite={handleClearFavorite}
         gameCount={sortedFavoriteFiltered.length}
         liveCount={liveGames.length}
         upcomingCount={upcomingGames.length}
@@ -321,9 +321,13 @@ export function ScoreboardClient() {
       )}
 
       {visibleGames.length === 0 ? (
-        <Card className="py-10 text-center">
-          <CardContent>
-            <p className="text-sm text-muted-foreground">
+        <Empty className="border border-border bg-card">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <CalendarOff />
+            </EmptyMedia>
+            <EmptyTitle>No games scheduled</EmptyTitle>
+            <EmptyDescription>
               {onlyFavorite && favoriteTeam
                 ? `No ${favoriteTeam} games scheduled on ${
                     displayData?.currentDate ?? selectedDate ?? "this date"
@@ -331,9 +335,9 @@ export function ScoreboardClient() {
                 : `No NHL games scheduled on ${
                     displayData?.currentDate ?? selectedDate ?? "this date"
                   }.`}
-            </p>
-          </CardContent>
-        </Card>
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : showGroupedSections ? (
         <div className="space-y-7">
           {sections.map((section) => (
@@ -371,6 +375,8 @@ export function ScoreboardClient() {
           onPreloadModal={handlePreloadModal}
         />
       )}
+
+      <PreGameWirePanel />
 
       {activeGame && (
         <GameDetailDialog

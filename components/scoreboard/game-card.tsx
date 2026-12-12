@@ -112,13 +112,13 @@ export function GameCard({
                 fallback="TBD"
               />
             </Badge>
-            <span className="min-w-0 truncate text-right text-[11px] text-muted-foreground">
+            <span className="min-w-0 truncate text-right text-[0.6875rem] text-muted-foreground">
               {game.venue?.default ?? ""}
             </span>
           </>
         ) : (
           <>
-            <span className="min-w-0 truncate text-[11px] text-muted-foreground">
+            <span className="min-w-0 truncate text-[0.6875rem] text-muted-foreground">
               {game.venue?.default ?? ""}
             </span>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -145,11 +145,11 @@ export function GameCard({
       </div>
 
       {/* Team score rows */}
-      <div className="flex flex-1 flex-col justify-center gap-2 px-3.5 py-1.5">
+      <div className="flex flex-1 flex-col justify-center gap-2.5 px-3.5 py-1.5">
         {!isUpcoming && (
-          <div className="-mb-1 flex items-center justify-end gap-2 text-[10px] font-semibold tracking-wider text-muted-foreground/80">
-            <span className="w-8 text-right">SOG</span>
-            <span className="min-w-7 text-right">G</span>
+          <div className="-mb-1 flex items-center justify-end gap-2 text-[0.625rem] font-semibold tracking-wider text-muted-foreground/80">
+            <span className="w-9 text-right">SOG</span>
+            <span className="min-w-8 text-right">G</span>
           </div>
         )}
 
@@ -172,7 +172,7 @@ export function GameCard({
       {/* Footer summary */}
       <div className="mt-2">
         <Separator />
-        <div className="flex items-center justify-center bg-muted/35 px-3.5 py-2 text-[11px] text-muted-foreground">
+        <div className="flex items-center justify-center bg-muted/35 px-3.5 py-2 text-[0.6875rem] text-muted-foreground">
           <span className="truncate text-center tabular-nums">{footerText}</span>
         </div>
       </div>

@@ -1,11 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { formatPeriodLabel } from "@/lib/gameStatus";
 import { getGoalScorerName, getGoalTeamAbbrev } from "@/lib/game-helpers";
 import type {
   NhlGoal,
@@ -15,7 +15,7 @@ import type {
   NhlShiftEntry,
   NhlTeamSummary,
 } from "@/lib/nhl";
-import { getTeamLogoUrl, getTeamPrimaryColor } from "@/lib/teams";
+import { getTeamBarColor, getTeamLogoUrl } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { GoalClipDialog } from "./goal-clip-dialog";
 import { GoalSequenceVisualizer } from "./goal-sequence-visualizer";
@@ -24,15 +24,11 @@ function getPeriodHeading(
   periodBlock: NhlScoringPeriodBlock,
   fallbackIndex: number
 ): string {
-  const type = periodBlock.periodDescriptor?.periodType;
-  if (type === "SO") return "Shootout";
-  if (type === "OT") return "Overtime";
-
-  const num = periodBlock.periodDescriptor?.number ?? fallbackIndex + 1;
-  if (num === 1) return "1st Period";
-  if (num === 2) return "2nd Period";
-  if (num === 3) return "3rd Period";
-  return `Period ${num}`;
+  return formatPeriodLabel(
+    periodBlock.periodDescriptor,
+    fallbackIndex + 1,
+    "long"
+  );
 }
 
 function groupFallbackGoals(goals: NhlGoal[] = []): NhlScoringPeriodBlock[] {
@@ -40,7 +36,8 @@ function groupFallbackGoals(goals: NhlGoal[] = []): NhlScoringPeriodBlock[] {
   for (const g of goals) {
     const pType = g.periodDescriptor?.periodType;
     const pNum = g.periodDescriptor?.number ?? g.period ?? 1;
-    const key = pType === "SO" || pType === "OT" ? pType : `P-${pNum}`;
+    const key =
+      pType === "SO" ? "SO" : pType === "OT" ? `OT-${pNum}` : `P-${pNum}`;
     if (!map.has(key)) {
       map.set(key, {
         periodDescriptor: {
@@ -82,6 +79,7 @@ function getScoreBadgeText(
 }
 
 interface ScoringSummaryProps {
+  gameId?: string | number;
   landing?: NhlLandingResponse | null;
   fallbackGoals?: NhlGoal[];
   awayTeam?: NhlTeamSummary | null;
@@ -91,6 +89,7 @@ interface ScoringSummaryProps {
 }
 
 export function ScoringSummary({
+  gameId,
   landing,
   fallbackGoals = [],
   awayTeam,
@@ -131,7 +130,7 @@ export function ScoringSummary({
                   <h4 className="text-xs font-bold tracking-tight text-foreground">
                     {heading}
                   </h4>
-                  <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
+                  <span className="text-[0.6875rem] font-medium tabular-nums text-muted-foreground">
                     {goals.length} {goals.length === 1 ? "goal" : "goals"}
                   </span>
                 </div>
@@ -144,8 +143,9 @@ export function ScoringSummary({
                   <div className="space-y-2.5">
                     {goals.map((g, gIdx) => {
                       const teamCode = getGoalTeamAbbrev(g);
-                      const brandColor = getTeamPrimaryColor(
+                      const brandColor = getTeamBarColor(
                         teamCode,
+                        isDark,
                         "#525252"
                       );
 
@@ -195,7 +195,13 @@ export function ScoringSummary({
                           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                           {/* Left: Scorer + assists */}
                           <div className="flex min-w-0 flex-1 items-center gap-3">
-                            <Avatar className="size-11 shrink-0 ring-1 ring-border">
+                            <Avatar
+                              className="size-14 shrink-0 border-2"
+                              style={{
+                                borderColor: `${brandColor}77`,
+                                backgroundColor: `${brandColor}1a`,
+                              }}
+                            >
                               <AvatarImage
                                 src={headshot || logo}
                                 alt={fullScorerName}
@@ -213,12 +219,12 @@ export function ScoringSummary({
                                 {g.playerId ? (
                                   <Link
                                     href={`/player/${g.playerId}`}
-                                    className="truncate text-sm font-bold tracking-tight text-foreground hover:text-primary hover:underline"
+                                    className="truncate text-sm font-bold tracking-tight text-foreground hover:text-primary hover:underline sm:text-base"
                                   >
                                     {fullScorerName}
                                   </Link>
                                 ) : (
-                                  <span className="truncate text-sm font-bold tracking-tight text-foreground">
+                                  <span className="truncate text-sm font-bold tracking-tight text-foreground sm:text-base">
                                     {fullScorerName}
                                   </span>
                                 )}
@@ -235,7 +241,7 @@ export function ScoringSummary({
                                         ? "live-solid"
                                         : "warning"
                                     }
-                                    className="px-1.5 py-0 text-[10px]"
+                                    className="px-1.5 py-0 text-[0.625rem]"
                                   >
                                     {strengthTag}
                                   </Badge>
@@ -243,16 +249,11 @@ export function ScoringSummary({
                               </div>
 
                               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                {logo && (
-                                  <Image
-                                    src={logo}
-                                    alt={teamCode}
-                                    width={15}
-                                    height={15}
-                                    unoptimized
-                                    className="size-3.5 shrink-0 object-contain"
-                                  />
-                                )}
+                                <span
+                                  aria-hidden="true"
+                                  className="size-2 shrink-0 rounded-full"
+                                  style={{ backgroundColor: brandColor }}
+                                />
                                 <span className="truncate">
                                   {assistsList.length > 0
                                     ? assistsList.join(", ")
@@ -265,29 +266,29 @@ export function ScoringSummary({
                           {/* Right: NHL.com Score / Time / Shot stat tiles + circular Play button */}
                           <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end">
                             <div className="grid flex-1 grid-cols-3 gap-1.5 sm:flex-none">
-                              <div className="rounded-lg bg-muted/65 px-2.5 py-1.5 text-center sm:min-w-[78px]">
+                              <div className="rounded-lg bg-muted/65 px-2.5 py-1.5 text-center sm:min-w-19.5">
                                 <div className="text-xs font-bold tabular-nums text-foreground">
                                   {scoreText}
                                 </div>
-                                <div className="text-[10px] text-muted-foreground">
+                                <div className="text-[0.625rem] text-muted-foreground">
                                   Score
                                 </div>
                               </div>
 
-                              <div className="rounded-lg bg-muted/65 px-2.5 py-1.5 text-center sm:min-w-[66px]">
+                              <div className="rounded-lg bg-muted/65 px-2.5 py-1.5 text-center sm:min-w-16.5">
                                 <div className="text-xs font-bold tabular-nums text-foreground">
                                   {g.timeInPeriod ?? "—"}
                                 </div>
-                                <div className="text-[10px] text-muted-foreground">
+                                <div className="text-[0.625rem] text-muted-foreground">
                                   Time
                                 </div>
                               </div>
 
-                              <div className="rounded-lg bg-muted/65 px-2.5 py-1.5 text-center sm:min-w-[68px]">
+                              <div className="rounded-lg bg-muted/65 px-2.5 py-1.5 text-center sm:min-w-17">
                                 <div className="truncate text-xs font-bold text-foreground">
                                   {formatShotLabel(g.shotType)}
                                 </div>
-                                <div className="text-[10px] text-muted-foreground">
+                                <div className="text-[0.625rem] text-muted-foreground">
                                   Shot
                                 </div>
                               </div>
@@ -298,6 +299,7 @@ export function ScoringSummary({
                           </div>
 
                           <GoalSequenceVisualizer
+                            gameId={gameId ?? landing?.id}
                             goal={g}
                             playByPlay={playByPlay}
                             shifts={shifts}

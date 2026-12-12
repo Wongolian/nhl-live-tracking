@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import useSWR from "swr";
 import {
@@ -23,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import { jsonFetcher } from "@/lib/fetcher";
 import type {
   NhlPlayoffBracketResponse,
@@ -34,8 +34,6 @@ import type {
 import { getTeamLogoUrl, getTeamPrimaryColor } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
-
-const PLAYOFF_YEARS = [2026, 2025, 2024, 2023, 2022] as const;
 
 function getTeamLogo(team: NhlPlayoffTeam | undefined, isDark: boolean): string | null {
   if (!team) return null;
@@ -149,28 +147,20 @@ function SeriesTeamRow({
         isLoser && "opacity-50"
       )}
     >
-      <div className="flex min-w-0 items-center gap-2">
-        {logo ? (
-          <Image
-            src={logo}
-            alt=""
-            width={compact ? 18 : 22}
-            height={compact ? 18 : 22}
-            unoptimized
-            className={cn("shrink-0 object-contain", compact ? "size-[18px]" : "size-[22px]")}
+      <div className="flex min-w-0 items-center gap-2.5">
+        {team?.abbrev ? (
+          <TeamLogoBadge
+            abbrev={team.abbrev}
+            logoUrl={logo ?? undefined}
+            size="sm"
           />
         ) : (
-          <div
-            className={cn(
-              "shrink-0 rounded-full bg-muted",
-              compact ? "size-[18px]" : "size-[22px]"
-            )}
-          />
+          <div className="size-8 shrink-0 rounded-full bg-muted" />
         )}
 
         <div className="flex min-w-0 items-baseline gap-1.5">
           {rankAbbrev && (
-            <span className="shrink-0 text-[10px] font-semibold text-muted-foreground tabular-nums">
+            <span className="shrink-0 text-[0.625rem] font-semibold text-muted-foreground tabular-nums">
               {rankAbbrev}
             </span>
           )}
@@ -264,7 +254,7 @@ function SeriesCard({
     >
       <div
         className={cn(
-          "flex items-center justify-between border-b border-border/60 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide",
+          "flex items-center justify-between border-b border-border/60 px-2.5 py-1 text-[0.625rem] font-semibold uppercase tracking-wide",
           highlightFinal
             ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
             : "bg-muted/40 text-muted-foreground"
@@ -302,7 +292,7 @@ function SeriesCard({
         />
       </div>
 
-      <div className="border-t border-border/50 bg-muted/20 px-2.5 py-1 text-[10px] font-medium text-muted-foreground">
+      <div className="border-t border-border/50 bg-muted/20 px-2.5 py-1 text-[0.625rem] font-medium text-muted-foreground">
         {getSeriesStatusText(series)}
       </div>
     </button>
@@ -343,10 +333,10 @@ function SeriesDetailDialog({
           <>
             <DialogHeader className="space-y-2">
               <div className="flex items-center gap-2">
-                <Badge variant="secondary" className="text-[11px]">
+                <Badge variant="secondary" className="text-[0.6875rem]">
                   {year} Playoffs • {series.seriesTitle ?? `Round ${series.playoffRound}`}
                 </Badge>
-                <Badge variant="outline" className="text-[11px]">
+                <Badge variant="outline" className="text-[0.6875rem]">
                   Series {series.seriesLetter}
                 </Badge>
               </div>
@@ -363,14 +353,11 @@ function SeriesDetailDialog({
             {/* Series Tally Header */}
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-xl border border-border bg-muted/30 p-3.5">
               <div className="flex items-center gap-2.5">
-                {topLogo && (
-                  <Image
-                    src={topLogo}
-                    alt=""
-                    width={36}
-                    height={36}
-                    unoptimized
-                    className="size-9 shrink-0 object-contain"
+                {topTeam?.abbrev && (
+                  <TeamLogoBadge
+                    abbrev={topTeam.abbrev}
+                    logoUrl={topLogo ?? undefined}
+                    size="md"
                   />
                 )}
                 <div className="min-w-0">
@@ -378,7 +365,7 @@ function SeriesDetailDialog({
                     {topTeam?.commonName?.default ?? topTeam?.abbrev ?? "TBD"}
                   </div>
                   {series.topSeedRankAbbrev && (
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-[0.6875rem] text-muted-foreground">
                       Seed {series.topSeedRankAbbrev}
                     </div>
                   )}
@@ -395,19 +382,16 @@ function SeriesDetailDialog({
                     {botTeam?.commonName?.default ?? botTeam?.abbrev ?? "TBD"}
                   </div>
                   {series.bottomSeedRankAbbrev && (
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-[0.6875rem] text-muted-foreground">
                       Seed {series.bottomSeedRankAbbrev}
                     </div>
                   )}
                 </div>
-                {botLogo && (
-                  <Image
-                    src={botLogo}
-                    alt=""
-                    width={36}
-                    height={36}
-                    unoptimized
-                    className="size-9 shrink-0 object-contain"
+                {botTeam?.abbrev && (
+                  <TeamLogoBadge
+                    abbrev={botTeam.abbrev}
+                    logoUrl={botLogo ?? undefined}
+                    size="md"
                   />
                 )}
               </div>
@@ -469,7 +453,7 @@ function SeriesDetailDialog({
                             <div className="text-xs font-bold text-foreground">
                               Game {game.gameNumber}
                             </div>
-                            <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                            <div className="flex items-center gap-1 text-[0.6875rem] text-muted-foreground">
                               <Calendar className="size-3" />
                               {formatGameDateTime(game.startTimeUTC)}
                             </div>
@@ -482,13 +466,10 @@ function SeriesDetailDialog({
                                 homeWon && "opacity-60"
                               )}
                             >
-                              <Image
-                                src={awayLogo}
-                                alt=""
-                                width={20}
-                                height={20}
-                                unoptimized
-                                className="size-5 object-contain"
+                              <TeamLogoBadge
+                                abbrev={game.awayTeam.abbrev}
+                                logoUrl={awayLogo}
+                                size="xs"
                               />
                               <span
                                 className={cn(
@@ -520,13 +501,10 @@ function SeriesDetailDialog({
                                 awayWon && "opacity-60"
                               )}
                             >
-                              <Image
-                                src={homeLogo}
-                                alt=""
-                                width={20}
-                                height={20}
-                                unoptimized
-                                className="size-5 object-contain"
+                              <TeamLogoBadge
+                                abbrev={game.homeTeam.abbrev}
+                                logoUrl={homeLogo}
+                                size="xs"
                               />
                               <span
                                 className={cn(
@@ -552,7 +530,7 @@ function SeriesDetailDialog({
 
                         <div className="flex items-center justify-between gap-2 sm:justify-end">
                           {game.venue?.default && (
-                            <span className="hidden items-center gap-1 text-[11px] text-muted-foreground md:inline-flex">
+                            <span className="hidden items-center gap-1 text-[0.6875rem] text-muted-foreground md:inline-flex">
                               <MapPin className="size-3" />
                               {game.venue.default}
                             </span>
@@ -565,7 +543,7 @@ function SeriesDetailDialog({
                                   ? "secondary"
                                   : "outline"
                             }
-                            className="text-[10px] tabular-nums"
+                            className="text-[0.625rem] tabular-nums"
                           >
                             {status.label}
                           </Badge>
@@ -639,7 +617,7 @@ export function PlayoffBracketClient({
   const champLogo = getTeamLogo(champion ?? undefined, isDark);
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-6 px-3 sm:px-5 lg:px-6">
+    <div className="mx-auto w-full max-w-360 space-y-6 px-3 sm:px-5 lg:px-6">
       {/* Header & Season Picker */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
@@ -656,7 +634,7 @@ export function PlayoffBracketClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {PLAYOFF_YEARS.map((y) => (
+          {Array.from({ length: 5 }, (_, i) => initialYear - i).map((y) => (
             <Button
               key={y}
               size="sm"
@@ -683,14 +661,11 @@ export function PlayoffBracketClient({
         >
           <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-6">
             <div className="flex items-center gap-3.5">
-              {champLogo && (
-                <Image
-                  src={champLogo}
-                  alt=""
-                  width={44}
-                  height={44}
-                  unoptimized
-                  className="size-11 shrink-0 object-contain"
+              {champion.abbrev && (
+                <TeamLogoBadge
+                  abbrev={champion.abbrev}
+                  logoUrl={champLogo ?? undefined}
+                  size="lg"
                 />
               )}
               <div>
@@ -734,7 +709,7 @@ export function PlayoffBracketClient({
         <>
           {/* Desktop Full 7-Column Symmetric Bracket (xl+) */}
           <div className="hidden xl:block">
-            <div className="mb-3 grid grid-cols-7 gap-3 text-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="mb-3 grid grid-cols-7 gap-3 text-center text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
               <div>East 1st Round</div>
               <div>East 2nd Round</div>
               <div>East Final</div>

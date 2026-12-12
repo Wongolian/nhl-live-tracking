@@ -1,14 +1,12 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { createLocalStorageStore } from "@/lib/local-storage-store";
 
 export type UnitSystem = "imperial" | "metric";
 
-const UNIT_STORAGE_KEY = "nhl-unit-system";
-const UNIT_CHANGE_EVENT = "nhl-unit-system-change";
-
 const IMPERIAL_REGIONS = new Set(["US", "LR", "MM"]);
 
+/** Infers metric vs. imperial defaults from browser locale region; defaults to imperial on SSR. */
 function detectDefaultUnitSystem(): UnitSystem {
   try {
     const locale =
@@ -25,44 +23,23 @@ function detectDefaultUnitSystem(): UnitSystem {
   return "imperial";
 }
 
-function getUnitSnapshot(): UnitSystem {
-  try {
-    const stored = window.localStorage.getItem(UNIT_STORAGE_KEY);
-    if (stored === "imperial" || stored === "metric") {
-      return stored;
-    }
-  } catch {
-    // Ignore storage errors
-  }
-  return detectDefaultUnitSystem();
-}
+const unitStore = createLocalStorageStore<UnitSystem>({
+  storageKey: "nhl-unit-system",
+  changeEvent: "nhl-unit-system-change",
+  serverSnapshot: "imperial",
+  parse: (raw) => {
+    if (raw === "imperial" || raw === "metric") return raw;
+    return detectDefaultUnitSystem();
+  },
+  serialize: (val) => val,
+});
 
-function getUnitServerSnapshot(): UnitSystem {
-  return "imperial";
-}
-
-function subscribeUnits(callback: () => void): () => void {
-  window.addEventListener("storage", callback);
-  window.addEventListener(UNIT_CHANGE_EVENT, callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener(UNIT_CHANGE_EVENT, callback);
-  };
-}
-
+/** Persists preferred EDGE unit system (`imperial` / `metric`) and notifies mounted hooks. */
 export function setStoredUnitSystem(unit: UnitSystem): void {
-  try {
-    window.localStorage.setItem(UNIT_STORAGE_KEY, unit);
-  } catch {
-    // Ignore storage errors
-  }
-  window.dispatchEvent(new Event(UNIT_CHANGE_EVENT));
+  unitStore.set(unit);
 }
 
+/** Reactive client store for preferred NHL EDGE unit system (`"imperial"` on SSR). */
 export function useUnitSystem(): UnitSystem {
-  return useSyncExternalStore(
-    subscribeUnits,
-    getUnitSnapshot,
-    getUnitServerSnapshot
-  );
+  return unitStore.useStore();
 }

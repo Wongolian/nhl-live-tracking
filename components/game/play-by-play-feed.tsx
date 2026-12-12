@@ -1,9 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
-import { PauseCircle } from "lucide-react";
+import { PauseCircle, Play } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,15 +13,15 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { PERIOD_NAMES } from "@/lib/gameStatus";
+import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
+import { formatPeriodLabel } from "@/lib/gameStatus";
 import type {
   NhlPlayByPlayResponse,
   NhlPlayEvent,
   NhlRosterSpot,
 } from "@/lib/nhl";
-import { getTeamLogoUrl } from "@/lib/teams";
-import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
+import { PlayEventReplayModal } from "./play-event-replay-modal";
 
 type FeedFilter =
   | "all"
@@ -38,6 +37,15 @@ const STOPPAGE_TYPES = new Set([
   "period-end",
   "game-end",
   "delayed-penalty",
+]);
+
+const REPLAYABLE_TYPES = new Set([
+  "goal",
+  "shot-on-goal",
+  "missed-shot",
+  "blocked-shot",
+  "hit",
+  "penalty",
 ]);
 
 function playerLabel(spot?: NhlRosterSpot): string {
@@ -57,11 +65,7 @@ function formatTitle(raw?: string): string {
 }
 
 function getPeriodLabel(play: NhlPlayEvent): string {
-  const type = play.periodDescriptor?.periodType;
-  if (type === "SO") return "SO";
-  if (type === "OT") return "OT";
-  const num = play.periodDescriptor?.number ?? 1;
-  return PERIOD_NAMES[num] ?? `P${num}`;
+  return formatPeriodLabel(play.periodDescriptor, 1, "short");
 }
 
 export function PlayByPlayFeed({
@@ -69,11 +73,11 @@ export function PlayByPlayFeed({
 }: {
   playByPlay: NhlPlayByPlayResponse;
 }) {
-  const isDark = useIsDarkTheme();
   const [filter, setFilter] = useState<FeedFilter>("all");
   const [periodFilter, setPeriodFilter] = useState<string>("all");
   const [teamFilter, setTeamFilter] = useState<"all" | "away" | "home">("all");
   const [visibleLimit, setVisibleLimit] = useState(50);
+  const [replayPlay, setReplayPlay] = useState<NhlPlayEvent | null>(null);
 
   const rosterMap = useMemo(() => {
     const map = new Map<number, NhlRosterSpot>();
@@ -235,7 +239,7 @@ export function PlayByPlayFeed({
                   variant={periodFilter === String(p) ? "secondary" : "ghost"}
                   onClick={() => setPeriodFilter(String(p))}
                 >
-                  {PERIOD_NAMES[p] ?? `P${p}`}
+                  {formatPeriodLabel(null, p, "short")}
                 </Button>
               ))}
             </div>
@@ -265,7 +269,7 @@ export function PlayByPlayFeed({
                 return (
                   <div
                     key={play.eventId}
-                    className="flex items-center justify-center gap-2 bg-muted/45 px-4 py-2 text-center text-[11px] font-semibold text-muted-foreground"
+                    className="flex items-center justify-center gap-2 bg-muted/45 px-4 py-2 text-center text-[0.6875rem] font-semibold text-muted-foreground"
                   >
                     <PauseCircle className="size-3.5 shrink-0 opacity-70" />
                     <span>{label}</span>
@@ -285,9 +289,6 @@ export function PlayByPlayFeed({
                 : isHome
                   ? playByPlay.homeTeam.abbrev
                   : null;
-              const teamLogo = teamAbbrev
-                ? getTeamLogoUrl(teamAbbrev, isDark ? "dark" : "light")
-                : null;
 
               const isGoal = type === "goal";
               const isPenalty = type === "penalty";
@@ -305,24 +306,21 @@ export function PlayByPlayFeed({
                     <div className="font-bold text-foreground">
                       {play.timeRemaining ?? play.timeInPeriod ?? "—"}
                     </div>
-                    <div className="text-[10px] font-medium text-muted-foreground">
+                    <div className="text-[0.625rem] font-medium text-muted-foreground">
                       {getPeriodLabel(play)}
                     </div>
                   </div>
 
                   {/* Team crest */}
                   <div className="flex size-7 shrink-0 items-center justify-center">
-                    {teamLogo ? (
-                      <Image
-                        src={teamLogo}
-                        alt={teamAbbrev ?? ""}
-                        width={24}
-                        height={24}
-                        unoptimized
-                        className="size-6 object-contain"
+                    {teamAbbrev ? (
+                      <TeamLogoBadge
+                        abbrev={teamAbbrev}
+                        size="xs"
+                        alt={teamAbbrev}
                       />
                     ) : (
-                      <span className="text-[10px] font-bold text-muted-foreground">
+                      <span className="text-[0.625rem] font-bold text-muted-foreground">
                         NHL
                       </span>
                     )}
@@ -337,7 +335,7 @@ export function PlayByPlayFeed({
                       {isGoal && (
                         <Badge
                           variant="live-solid"
-                          className="px-1.5 py-0 text-[10px]"
+                          className="px-1.5 py-0 text-[0.625rem]"
                         >
                           GOAL
                         </Badge>
@@ -345,7 +343,7 @@ export function PlayByPlayFeed({
                       {isPenalty && (
                         <Badge
                           variant="warning"
-                          className="px-1.5 py-0 text-[10px]"
+                          className="px-1.5 py-0 text-[0.625rem]"
                         >
                           {d?.duration ? `${d.duration} MIN` : "PENALTY"}
                         </Badge>
@@ -463,6 +461,19 @@ export function PlayByPlayFeed({
                       )}
                     </p>
                   </div>
+
+                  {REPLAYABLE_TYPES.has(type) && play.eventId != null && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => setReplayPlay(play)}
+                      className="shrink-0 gap-1 text-[0.6875rem]"
+                    >
+                      <Play className="size-3" />
+                      <span className="hidden sm:inline">2D Replay</span>
+                    </Button>
+                  )}
                 </div>
               );
             })}
@@ -482,6 +493,18 @@ export function PlayByPlayFeed({
           </div>
         )}
       </CardContent>
+
+      <PlayEventReplayModal
+        open={replayPlay != null}
+        onOpenChange={(open) => {
+          if (!open) setReplayPlay(null);
+        }}
+        gameId={String(playByPlay.id)}
+        play={replayPlay}
+        awayTeam={playByPlay.awayTeam}
+        homeTeam={playByPlay.homeTeam}
+        rosterSpots={playByPlay.rosterSpots}
+      />
     </Card>
   );
 }

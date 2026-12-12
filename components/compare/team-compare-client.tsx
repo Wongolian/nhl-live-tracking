@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import useSWR from "swr";
 import {
@@ -14,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import { jsonFetcher } from "@/lib/fetcher";
 import { formatPct } from "@/lib/formatters";
 import type { EdgeTeamDetail, NhlStandingsTeam } from "@/lib/nhl";
@@ -23,8 +23,9 @@ import {
 } from "@/lib/schedule-strength";
 import {
   getAllTeams,
+  getDistinctTeamBarColors,
+  getTeamBarColor,
   getTeamLogoUrl,
-  getTeamPrimaryColor,
   type NhlTeam,
 } from "@/lib/teams";
 import { useUnitSystem } from "@/lib/units";
@@ -38,7 +39,7 @@ interface TeamComparePayload {
   remainingSchedule: RemainingScheduleSummary;
 }
 
-const ALL_TEAMS = getAllTeams().sort((a, b) =>
+const ALL_TEAMS = [...getAllTeams()].sort((a, b) =>
   a.fullName.localeCompare(b.fullName)
 );
 
@@ -113,7 +114,7 @@ function TeamRow({
             {aText}
           </span>
           {aSub && (
-            <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground tabular-nums">
+            <span className="rounded bg-muted px-1.5 py-0.5 text-[0.625rem] font-medium text-muted-foreground tabular-nums">
               {aSub}
             </span>
           )}
@@ -123,7 +124,7 @@ function TeamRow({
         </div>
         <div className="flex items-baseline justify-end gap-1.5">
           {bSub && (
-            <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground tabular-nums">
+            <span className="rounded bg-muted px-1.5 py-0.5 text-[0.625rem] font-medium text-muted-foreground tabular-nums">
               {bSub}
             </span>
           )}
@@ -178,7 +179,7 @@ function TeamSlotCard({
   isDark: boolean;
 }) {
   const logo = getTeamLogoUrl(abbrev, isDark ? "dark" : "light");
-  const color = getTeamPrimaryColor(abbrev, "#334155");
+  const color = getTeamBarColor(abbrev, isDark, "#334155");
   const standing = payload?.standing;
 
   return (
@@ -188,24 +189,18 @@ function TeamSlotCard({
         backgroundImage: `linear-gradient(115deg, ${color}24 0%, transparent 65%)`,
       }}
     >
+      <div className="h-1 w-full" style={{ backgroundColor: color }} />
       <div className="space-y-3 p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <Image
-              src={logo}
-              alt={abbrev}
-              width={48}
-              height={48}
-              unoptimized
-              className="size-12 shrink-0 object-contain"
-            />
+          <div className="flex min-w-0 items-center gap-3.5">
+            <TeamLogoBadge abbrev={abbrev} logoUrl={logo} size="2xl" />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <Badge variant="secondary" className="text-[10px]">
+                <Badge variant="secondary" className="text-[0.625rem]">
                   {payload?.team.division ?? "NHL"}
                 </Badge>
                 {standing && (
-                  <Badge variant="outline" className="text-[10px] tabular-nums">
+                  <Badge variant="outline" className="text-[0.625rem] tabular-nums">
                     #{standing.leagueSequence} NHL
                   </Badge>
                 )}
@@ -279,10 +274,13 @@ export function TeamCompareClient({
     { revalidateOnFocus: false }
   );
 
-  const aColor = getTeamPrimaryColor(teamA, "#2563eb");
-  const bColorRaw = getTeamPrimaryColor(teamB, "#e11d48");
-  const bColor =
-    bColorRaw.toLowerCase() === aColor.toLowerCase() ? "#0ea5e9" : bColorRaw;
+  const [aColor, bColor] = getDistinctTeamBarColors(
+    teamA,
+    teamB,
+    isDark,
+    "#2563eb",
+    "#e11d48"
+  );
 
   const sA = dataA?.standing;
   const sB = dataB?.standing;
@@ -496,7 +494,7 @@ export function TeamCompareClient({
               <CardTitle className="flex items-center gap-2 text-base">
                 <Gauge className="size-4 text-primary" />
                 NHL EDGE Team Tracking
-                <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-normal text-muted-foreground">
+                <span className="ml-auto inline-flex items-center gap-1 text-[0.6875rem] font-normal text-muted-foreground">
                   <TrendingUp className="size-3" />
                   Badges show NHL rank
                 </span>

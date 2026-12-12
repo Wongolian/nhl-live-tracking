@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { Star } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -16,22 +15,18 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatGaa, formatSavePct } from "@/lib/formatters";
-import { PERIOD_NAMES } from "@/lib/gameStatus";
+import { formatPeriodLabel } from "@/lib/gameStatus";
 import type {
   NhlLandingResponse,
   NhlLinescorePeriod,
   NhlTeamSummary,
   NhlThreeStar,
 } from "@/lib/nhl";
-import { getTeamLogoUrl } from "@/lib/teams";
+import { getDistinctTeamBarColors, getTeamBarColor } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 
 function periodColLabel(period: NhlLinescorePeriod, idx: number): string {
-  const type = period.periodDescriptor?.periodType;
-  if (type === "SO") return "SO";
-  if (type === "OT") return "OT";
-  const num = period.periodDescriptor?.number ?? idx + 1;
-  return PERIOD_NAMES[num] ?? `P${num}`;
+  return formatPeriodLabel(period.periodDescriptor, idx + 1, "short");
 }
 
 export function PeriodLinescoreCard({
@@ -47,12 +42,11 @@ export function PeriodLinescoreCard({
   const byPeriod = landing?.summary?.linescore?.byPeriod ?? [];
   if (byPeriod.length === 0) return null;
 
-  const awayLogo =
-    getTeamLogoUrl(awayTeam?.abbrev, isDark ? "dark" : "light") ||
-    awayTeam?.logo;
-  const homeLogo =
-    getTeamLogoUrl(homeTeam?.abbrev, isDark ? "dark" : "light") ||
-    homeTeam?.logo;
+  const [awayColor, homeColor] = getDistinctTeamBarColors(
+    awayTeam?.abbrev,
+    homeTeam?.abbrev,
+    isDark
+  );
 
   const awayTotal =
     landing?.summary?.linescore?.totals?.away ?? awayTeam?.score ?? 0;
@@ -83,33 +77,28 @@ export function PeriodLinescoreCard({
             {[
               {
                 team: awayTeam,
-                logo: awayLogo,
+                color: awayColor,
                 total: awayTotal,
                 key: "away" as const,
               },
               {
                 team: homeTeam,
-                logo: homeLogo,
+                color: homeColor,
                 total: homeTotal,
                 key: "home" as const,
               },
-            ].map(({ team, logo, total, key }) => (
+            ].map(({ team, color, total, key }) => (
               <TableRow key={key}>
                 <TableCell className="pl-4">
                   <Link
                     href={team?.abbrev ? `/teams/${team.abbrev}` : "/teams"}
-                    className="inline-flex items-center gap-2 font-semibold text-foreground hover:text-primary"
+                    className="inline-flex items-center gap-2 font-bold text-foreground hover:text-primary"
                   >
-                    {logo && (
-                      <Image
-                        src={logo}
-                        alt=""
-                        width={18}
-                        height={18}
-                        unoptimized
-                        className="size-4.5 object-contain"
-                      />
-                    )}
+                    <span
+                      aria-hidden="true"
+                      className="h-3.5 w-1 shrink-0 rounded-full"
+                      style={{ backgroundColor: color }}
+                    />
                     <span>{team?.abbrev}</span>
                   </Link>
                 </TableCell>
@@ -134,6 +123,7 @@ export function PeriodLinescoreCard({
 }
 
 export function ThreeStarsCard({ stars }: { stars?: NhlThreeStar[] }) {
+  const isDark = useIsDarkTheme();
   if (!stars || stars.length === 0) return null;
 
   return (
@@ -152,20 +142,29 @@ export function ThreeStarsCard({ stars }: { stars?: NhlThreeStar[] }) {
           const statLine = isGoalie
             ? `${formatSavePct(star.savePctg)} SV% • ${formatGaa(star.goalsAgainstAverage)} GAA`
             : `${star.goals ?? 0}G, ${star.assists ?? 0}A (${star.points ?? 0} PTS)`;
+          const starColor = getTeamBarColor(star.teamAbbrev, isDark);
 
           return (
             <Link
               key={star.playerId}
               href={`/player/${star.playerId}`}
-              className="group flex items-center gap-3 rounded-xl border border-border bg-muted/35 p-3 transition-colors hover:border-primary/40 hover:bg-accent/55"
+              className="group flex items-center gap-3.5 rounded-xl border border-border bg-muted/35 p-3.5 transition-colors hover:border-primary/40 hover:bg-accent/55"
             >
-              <Avatar className="size-11 shrink-0">
+              <Avatar
+                className="size-14 shrink-0 border-2"
+                style={{
+                  borderColor: `${starColor}77`,
+                  backgroundColor: `${starColor}1a`,
+                }}
+              >
                 <AvatarImage
                   src={star.headshot}
                   alt={name}
                   className="object-cover"
                 />
-                <AvatarFallback>{star.teamAbbrev}</AvatarFallback>
+                <AvatarFallback className="text-xs font-bold">
+                  {star.teamAbbrev}
+                </AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
@@ -176,14 +175,14 @@ export function ThreeStarsCard({ stars }: { stars?: NhlThreeStar[] }) {
                       )
                     )}
                   </span>
-                  <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+                  <Badge variant="secondary" className="px-1.5 py-0 text-[0.625rem]">
                     {star.teamAbbrev}
                   </Badge>
                 </div>
-                <div className="mt-0.5 truncate text-xs font-bold text-foreground group-hover:text-primary">
+                <div className="mt-0.5 truncate text-sm font-bold text-foreground group-hover:text-primary">
                   {name}
                 </div>
-                <div className="text-[11px] tabular-nums text-muted-foreground">
+                <div className="text-[0.6875rem] tabular-nums text-muted-foreground">
                   {statLine}
                 </div>
               </div>

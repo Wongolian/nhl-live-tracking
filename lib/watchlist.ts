@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { createLocalStorageStore } from "@/lib/local-storage-store";
 
 export interface WatchedPlayer {
   id: string;
@@ -10,13 +10,8 @@ export interface WatchedPlayer {
   headshot?: string;
 }
 
-const STORAGE_KEY = "nhl-player-watchlist-v1";
-const CHANGE_EVENT = "nhl-player-watchlist-change";
 const MAX_WATCHLIST = 24;
-
 const EMPTY_LIST: WatchedPlayer[] = [];
-let cachedRaw: string | null = null;
-let cachedList: WatchedPlayer[] = EMPTY_LIST;
 
 function parseList(raw: string | null): WatchedPlayer[] {
   if (!raw) return EMPTY_LIST;
@@ -36,72 +31,42 @@ function parseList(raw: string | null): WatchedPlayer[] {
   }
 }
 
-function getSnapshot(): WatchedPlayer[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw === cachedRaw) return cachedList;
-    cachedRaw = raw;
-    cachedList = parseList(raw);
-    return cachedList;
-  } catch {
-    return EMPTY_LIST;
-  }
-}
-
-function getServerSnapshot(): WatchedPlayer[] {
-  return EMPTY_LIST;
-}
-
-function subscribe(callback: () => void): () => void {
-  window.addEventListener("storage", callback);
-  window.addEventListener(CHANGE_EVENT, callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener(CHANGE_EVENT, callback);
-  };
-}
-
-function saveList(next: WatchedPlayer[]): void {
-  const clamped = next.slice(0, MAX_WATCHLIST);
-  try {
-    const serialized = JSON.stringify(clamped);
-    window.localStorage.setItem(STORAGE_KEY, serialized);
-    cachedRaw = serialized;
-    cachedList = clamped;
-  } catch {
-    cachedList = clamped;
-  }
-  window.dispatchEvent(new Event(CHANGE_EVENT));
-}
+const watchlistStore = createLocalStorageStore<WatchedPlayer[]>({
+  storageKey: "nhl-player-watchlist-v1",
+  changeEvent: "nhl-player-watchlist-change",
+  serverSnapshot: EMPTY_LIST,
+  parse: parseList,
+  serialize: (next) => JSON.stringify(next.slice(0, MAX_WATCHLIST)),
+});
 
 export function toggleWatchedPlayer(player: WatchedPlayer): boolean {
-  const current = getSnapshot();
+  const current = watchlistStore.getSnapshot();
   const exists = current.some((p) => p.id === player.id);
   if (exists) {
-    saveList(current.filter((p) => p.id !== player.id));
+    watchlistStore.set(current.filter((p) => p.id !== player.id));
     return false;
   }
-  saveList([player, ...current]);
+  watchlistStore.set([player, ...current].slice(0, MAX_WATCHLIST));
   return true;
 }
 
 export function addWatchedPlayer(player: WatchedPlayer): void {
-  const current = getSnapshot();
+  const current = watchlistStore.getSnapshot();
   if (current.some((p) => p.id === player.id)) return;
-  saveList([player, ...current]);
+  watchlistStore.set([player, ...current].slice(0, MAX_WATCHLIST));
 }
 
 export function removeWatchedPlayer(playerId: string): void {
-  const current = getSnapshot();
-  saveList(current.filter((p) => p.id !== playerId));
+  const current = watchlistStore.getSnapshot();
+  watchlistStore.set(current.filter((p) => p.id !== playerId));
 }
 
 export function clearWatchlist(): void {
-  saveList([]);
+  watchlistStore.set([]);
 }
 
 export function useWatchlist(): WatchedPlayer[] {
-  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  return watchlistStore.useStore();
 }
 
 /* -------------------------------------------------------------------------- */
@@ -167,14 +132,9 @@ export const FANTASY_LEAGUE_PRESET: FantasyCategoryKey[] = [
   "blockedShots",
 ];
 
-const CATEGORIES_STORAGE_KEY = "nhl-watchlist-categories-v1";
-const CATEGORIES_CHANGE_EVENT = "nhl-watchlist-categories-change";
 const VALID_CAT_KEYS = new Set<FantasyCategoryKey>(
   FANTASY_CATEGORIES.map((c) => c.key)
 );
-
-let cachedCatRaw: string | null = null;
-let cachedCategories: FantasyCategoryKey[] = DEFAULT_WATCHLIST_CATEGORIES;
 
 function normalizeCategories(keys: FantasyCategoryKey[]): FantasyCategoryKey[] {
   const picked = new Set(keys.filter((k) => VALID_CAT_KEYS.has(k)));
@@ -193,46 +153,19 @@ function parseCategories(raw: string | null): FantasyCategoryKey[] {
   }
 }
 
-function getCatSnapshot(): FantasyCategoryKey[] {
-  try {
-    const raw = window.localStorage.getItem(CATEGORIES_STORAGE_KEY);
-    if (raw === cachedCatRaw) return cachedCategories;
-    cachedCatRaw = raw;
-    cachedCategories = parseCategories(raw);
-    return cachedCategories;
-  } catch {
-    return DEFAULT_WATCHLIST_CATEGORIES;
-  }
-}
-
-function getCatServerSnapshot(): FantasyCategoryKey[] {
-  return DEFAULT_WATCHLIST_CATEGORIES;
-}
-
-function subscribeCategories(callback: () => void): () => void {
-  window.addEventListener("storage", callback);
-  window.addEventListener(CATEGORIES_CHANGE_EVENT, callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener(CATEGORIES_CHANGE_EVENT, callback);
-  };
-}
+const categoriesStore = createLocalStorageStore<FantasyCategoryKey[]>({
+  storageKey: "nhl-watchlist-categories-v1",
+  changeEvent: "nhl-watchlist-categories-change",
+  serverSnapshot: DEFAULT_WATCHLIST_CATEGORIES,
+  parse: parseCategories,
+});
 
 export function setWatchlistCategories(keys: FantasyCategoryKey[]): void {
-  const normalized = normalizeCategories(keys);
-  try {
-    const serialized = JSON.stringify(normalized);
-    window.localStorage.setItem(CATEGORIES_STORAGE_KEY, serialized);
-    cachedCatRaw = serialized;
-    cachedCategories = normalized;
-  } catch {
-    cachedCategories = normalized;
-  }
-  window.dispatchEvent(new Event(CATEGORIES_CHANGE_EVENT));
+  categoriesStore.set(normalizeCategories(keys));
 }
 
 export function toggleWatchlistCategory(key: FantasyCategoryKey): void {
-  const current = getCatSnapshot();
+  const current = categoriesStore.getSnapshot();
   const exists = current.includes(key);
   if (exists && current.length <= 1) {
     return;
@@ -242,9 +175,51 @@ export function toggleWatchlistCategory(key: FantasyCategoryKey): void {
 }
 
 export function useWatchlistCategories(): FantasyCategoryKey[] {
-  return useSyncExternalStore(
-    subscribeCategories,
-    getCatSnapshot,
-    getCatServerSnapshot
-  );
+  return categoriesStore.useStore();
+}
+
+/* -------------------------------------------------------------------------- */
+/* Synced ESPN League Scoring Weights (shared with Watchlist live FPTS)       */
+/* -------------------------------------------------------------------------- */
+
+export interface LeagueScoringProfile {
+  leagueName: string;
+  weights: Record<string, number>;
+}
+
+function parseScoringProfile(raw: string | null): LeagueScoringProfile | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<LeagueScoringProfile>;
+    if (
+      typeof parsed.leagueName === "string" &&
+      parsed.weights &&
+      typeof parsed.weights === "object" &&
+      Object.keys(parsed.weights).length > 0
+    ) {
+      return { leagueName: parsed.leagueName, weights: parsed.weights };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+const scoringProfileStore =
+  createLocalStorageStore<LeagueScoringProfile | null>({
+    storageKey: "nhl-fantasy-scoring-profile-v1",
+    changeEvent: "nhl-fantasy-scoring-profile-change",
+    serverSnapshot: null,
+    parse: parseScoringProfile,
+    serialize: (profile) => (profile ? JSON.stringify(profile) : null),
+  });
+
+export function setLeagueScoringProfile(
+  profile: LeagueScoringProfile | null
+): void {
+  scoringProfileStore.set(profile);
+}
+
+export function useLeagueScoringProfile(): LeagueScoringProfile | null {
+  return scoringProfileStore.useStore();
 }

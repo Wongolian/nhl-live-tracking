@@ -5,9 +5,11 @@ import {
   isValidSeriesLetter,
   NhlApiError,
 } from "@/lib/nhl";
+import { getDefaultPlayoffYear } from "@/lib/schedule-strength";
 
 export async function GET(request: NextRequest) {
-  const yearParam = request.nextUrl.searchParams.get("year") ?? "2026";
+  const yearParam =
+    request.nextUrl.searchParams.get("year") ?? String(getDefaultPlayoffYear());
   const letter = request.nextUrl.searchParams.get("letter") ?? "";
   const year = Number.parseInt(yearParam, 10);
 

@@ -1,5 +1,6 @@
 import { cacheLife } from "next/cache";
-import { NHL_API_BASE, NhlApiError } from "./client";
+import { getDefaultPlayoffYear } from "@/lib/schedule-strength";
+import { fetchWithTimeout, NHL_API_BASE, NhlApiError } from "./client";
 import type { NhlLocalizedString } from "./types";
 
 export interface NhlPlayoffTeam {
@@ -98,7 +99,7 @@ export async function fetchNhlPlayoffBracket(
     throw new NhlApiError("Invalid playoff year.", 400);
   }
 
-  const res = await fetch(`${NHL_API_BASE}/playoff-bracket/${year}`);
+  const res = await fetchWithTimeout(`${NHL_API_BASE}/playoff-bracket/${year}`);
   if (!res.ok) {
     throw new NhlApiError(
       `Failed to fetch ${year} playoff bracket upstream`,
@@ -130,7 +131,7 @@ export async function fetchNhlPlayoffSeriesSchedule(
   }
 
   const season = `${year - 1}${year}`;
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `${NHL_API_BASE}/schedule/playoff-series/${season}/${cleanLetter}`
   );
   if (!res.ok) {
@@ -153,4 +154,24 @@ export async function fetchNhlPlayoffSeriesSchedule(
     bottomSeedTeam: json.bottomSeedTeam,
     games: Array.isArray(json.games) ? json.games : [],
   };
+}
+
+/**
+ * Resolves the default Stanley Cup Playoff year inside `"use cache"` so `/playoffs`
+ * stays compatible with Next.js `cacheComponents` prerendering.
+ */
+export async function fetchDefaultPlayoffBracket(): Promise<{
+  year: number;
+  data: NhlPlayoffBracketResponse | null;
+}> {
+  "use cache";
+  const year = getDefaultPlayoffYear();
+  try {
+    const data = await fetchNhlPlayoffBracket(year);
+    cacheLife("leagueData");
+    return { year, data };
+  } catch {
+    cacheLife("liveScores");
+    return { year, data: null };
+  }
 }

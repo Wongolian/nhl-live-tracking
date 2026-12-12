@@ -11,9 +11,12 @@ import { Card } from "@/components/ui/card";
 import { jsonFetcher } from "@/lib/fetcher";
 import { formatSavePct } from "@/lib/formatters";
 import { isGameLive } from "@/lib/gameStatus";
+import { getTeamBarColor } from "@/lib/teams";
+import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { useWatchlist } from "@/lib/watchlist";
 
 export function WatchlistTonightStrip() {
+  const isDark = useIsDarkTheme();
   const watchlist = useWatchlist();
   const idsCsv = useMemo(
     () => watchlist.map((p) => p.id).join(","),
@@ -47,15 +50,15 @@ export function WatchlistTonightStrip() {
         <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
           <Star className="size-3.5 fill-amber-400 text-amber-500" />
           <span>Watched Players Tonight</span>
-          <Badge variant="secondary" className="h-4 px-1.5 text-[10px] tabular-nums">
+          <Badge variant="secondary" className="h-4 px-1.5 text-[0.625rem] tabular-nums">
             {playingTonight.length}
           </Badge>
         </div>
         <Link
-          href="/watchlist"
-          className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+          href="/fantasy"
+          className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-primary hover:underline"
         >
-          Full Watchlist
+          Fantasy Hub
           <ArrowRight className="size-3" />
         </Link>
       </div>
@@ -64,6 +67,9 @@ export function WatchlistTonightStrip() {
         {playingTonight.map((item) => {
           const g = item.game!;
           const live = isGameLive(g.gameState);
+          const teamColor = item.teamAbbrev
+            ? getTeamBarColor(item.teamAbbrev, isDark, "#334155")
+            : undefined;
           const statText = item.skaterTonight
             ? `${item.skaterTonight.goals}G ${item.skaterTonight.assists}A (${item.skaterTonight.sog} SOG)`
             : item.goalieTonight
@@ -76,13 +82,16 @@ export function WatchlistTonightStrip() {
               href={`/game/${g.gameId}`}
               className="flex shrink-0 items-center gap-2 rounded-lg border border-border bg-muted/30 px-2.5 py-1.5 text-xs transition-colors hover:border-primary/40 hover:bg-muted/60"
             >
-              <Avatar className="size-7 shrink-0">
+              <Avatar
+                className="size-9 shrink-0 border"
+                style={teamColor ? { borderColor: teamColor } : undefined}
+              >
                 <AvatarImage
                   src={item.headshot ?? undefined}
                   alt={item.name}
                   className="object-cover"
                 />
-                <AvatarFallback className="text-[10px]">
+                <AvatarFallback className="text-[0.625rem]">
                   {item.teamAbbrev ?? "NHL"}
                 </AvatarFallback>
               </Avatar>
@@ -91,12 +100,12 @@ export function WatchlistTonightStrip() {
                   {live && (
                     <span className="size-1.5 rounded-full bg-live animate-pulse" />
                   )}
-                  <span className="max-w-[120px] truncate">{item.name}</span>
-                  <span className="text-[10px] text-muted-foreground">
+                  <span className="max-w-30 truncate">{item.name}</span>
+                  <span className="text-[0.625rem] text-muted-foreground">
                     {item.teamAbbrev}
                   </span>
                 </div>
-                <div className="text-[11px] font-medium text-primary tabular-nums">
+                <div className="text-[0.6875rem] font-medium text-primary tabular-nums">
                   {statText}
                 </div>
               </div>

@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Image from "next/image";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, ShieldCheck } from "lucide-react";
+import useSWR from "swr";
+import type { EspnMatchupPayload } from "@/app/api/espn/matchup/route";
+import { InjuryReportCard } from "@/components/teams/injury-report-card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -14,6 +16,7 @@ import {
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { StatComparisonBar } from "@/components/ui/stat-comparison-bar";
+import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import {
   Table,
   TableBody,
@@ -23,6 +26,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { jsonFetcher } from "@/lib/fetcher";
 import {
   formatGaa,
   formatPlusMinus,
@@ -35,7 +39,7 @@ import type {
   NhlSeasonSkaterStat,
   NhlTeamSummary,
 } from "@/lib/nhl";
-import { getTeamBarColor, getTeamLogoUrl } from "@/lib/teams";
+import { getTeamBarColor } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
 
@@ -154,7 +158,7 @@ function SeasonRosterTable({ skaters }: { skaters: NhlSeasonSkaterStat[] }) {
             <TableCell className="pl-4 pr-2 text-muted-foreground">
               {p.sweaterNumber ?? "—"}
             </TableCell>
-            <TableCell className="sticky left-0 z-10 max-w-[150px] truncate bg-card/95 pr-2 font-medium text-foreground backdrop-blur-xs">
+            <TableCell className="sticky left-0 z-10 max-w-37.5 truncate bg-card/95 pr-2 font-medium text-foreground backdrop-blur-xs">
               {p.name?.default}
             </TableCell>
             <TableCell className="text-center text-muted-foreground">
@@ -215,24 +219,19 @@ function TeamGoalieBlock({
   if (!block) return null;
   const totals = block.teamTotals;
   const leaders = block.leaders ?? [];
-  const logo =
-    getTeamLogoUrl(team?.abbrev, isDark ? "dark" : "light") || team?.logo;
+  const teamBarColor = getTeamBarColor(team?.abbrev, isDark);
 
   return (
     <div className="space-y-3">
       <div className="space-y-2 text-xs sm:grid sm:grid-cols-[1fr_repeat(4,minmax(56px,auto))] sm:items-center sm:gap-2 sm:space-y-0">
-        <div className="flex min-w-0 items-center gap-2">
-          {logo && (
-            <Image
-              src={logo}
-              alt={team?.abbrev ?? ""}
-              width={22}
-              height={22}
-              unoptimized
-              className="size-5.5 shrink-0 object-contain"
-            />
-          )}
-          <span className="truncate font-semibold text-foreground">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <TeamLogoBadge
+            abbrev={team?.abbrev}
+            logoUrl={team?.logo}
+            size="sm"
+            alt={team?.abbrev ?? ""}
+          />
+          <span className="truncate text-sm font-bold text-foreground">
             {team?.commonName?.default ?? team?.abbrev}
           </span>
         </div>
@@ -242,25 +241,25 @@ function TeamGoalieBlock({
             <div className="font-bold tabular-nums text-foreground">
               {totals?.record ?? "—"}
             </div>
-            <div className="text-[10px] text-muted-foreground">W-L-OT</div>
+            <div className="text-[0.625rem] text-muted-foreground">W-L-OT</div>
           </div>
           <div className="text-center">
             <div className="font-bold tabular-nums text-foreground">
               {formatGaa(totals?.gaa)}
             </div>
-            <div className="text-[10px] text-muted-foreground">GAA</div>
+            <div className="text-[0.625rem] text-muted-foreground">GAA</div>
           </div>
           <div className="text-center">
             <div className="font-bold tabular-nums text-foreground">
               {formatSavePct(totals?.savePctg)}
             </div>
-            <div className="text-[10px] text-muted-foreground">SV%</div>
+            <div className="text-[0.625rem] text-muted-foreground">SV%</div>
           </div>
           <div className="text-center">
             <div className="font-bold tabular-nums text-foreground">
               {totals?.shutouts ?? 0}
             </div>
-            <div className="text-[10px] text-muted-foreground">SO</div>
+            <div className="text-[0.625rem] text-muted-foreground">SO</div>
           </div>
         </div>
       </div>
@@ -272,19 +271,27 @@ function TeamGoalieBlock({
             className="space-y-1.5 text-xs sm:grid sm:grid-cols-[1fr_repeat(4,minmax(56px,auto))] sm:items-center sm:gap-2 sm:space-y-0"
           >
             <div className="flex min-w-0 items-center gap-2.5">
-              <Avatar className="size-8 shrink-0">
+              <Avatar
+                className="size-10 shrink-0 border"
+                style={{
+                  borderColor: `${teamBarColor}55`,
+                  backgroundColor: `${teamBarColor}18`,
+                }}
+              >
                 <AvatarImage
                   src={g.headshot}
                   alt={g.name?.default ?? ""}
                   className="object-cover"
                 />
-                <AvatarFallback>{team?.abbrev}</AvatarFallback>
+                <AvatarFallback className="text-xs font-bold">
+                  {team?.abbrev}
+                </AvatarFallback>
               </Avatar>
               <div className="min-w-0">
                 <div className="truncate font-medium text-foreground">
                   {g.name?.default}
                 </div>
-                <div className="text-[11px] tabular-nums text-muted-foreground">
+                <div className="text-[0.6875rem] tabular-nums text-muted-foreground">
                   #{g.sweaterNumber ?? "—"}
                 </div>
               </div>
@@ -295,7 +302,7 @@ function TeamGoalieBlock({
                 <div className="font-medium tabular-nums text-foreground">
                   {g.record ?? "—"}
                 </div>
-                <div className="text-[10px] text-muted-foreground sm:hidden">
+                <div className="text-[0.625rem] text-muted-foreground sm:hidden">
                   W-L-OT
                 </div>
               </div>
@@ -303,7 +310,7 @@ function TeamGoalieBlock({
                 <div className="font-medium tabular-nums text-foreground">
                   {formatGaa(g.gaa)}
                 </div>
-                <div className="text-[10px] text-muted-foreground sm:hidden">
+                <div className="text-[0.625rem] text-muted-foreground sm:hidden">
                   GAA
                 </div>
               </div>
@@ -311,7 +318,7 @@ function TeamGoalieBlock({
                 <div className="font-medium tabular-nums text-foreground">
                   {formatSavePct(g.savePctg)}
                 </div>
-                <div className="text-[10px] text-muted-foreground sm:hidden">
+                <div className="text-[0.625rem] text-muted-foreground sm:hidden">
                   SV%
                 </div>
               </div>
@@ -319,7 +326,7 @@ function TeamGoalieBlock({
                 <div className="font-medium tabular-nums text-foreground">
                   {g.shutouts ?? 0}
                 </div>
-                <div className="text-[10px] text-muted-foreground sm:hidden">
+                <div className="text-[0.625rem] text-muted-foreground sm:hidden">
                   SO
                 </div>
               </div>
@@ -362,6 +369,28 @@ export function MatchupPreview({
   const homeKey = String(homeTeam?.id ?? "home");
   const [rosterTab, setRosterTab] = useState(awayKey);
 
+  const espnKey =
+    awayTeam?.abbrev && homeTeam?.abbrev
+      ? `/api/espn/matchup?away=${encodeURIComponent(
+          awayTeam.abbrev
+        )}&home=${encodeURIComponent(homeTeam.abbrev)}${
+          landing.gameDate
+            ? `&date=${encodeURIComponent(landing.gameDate)}`
+            : ""
+        }`
+      : null;
+
+  const { data: espnData } = useSWR<EspnMatchupPayload>(espnKey, jsonFetcher, {
+    revalidateOnFocus: false,
+    dedupingInterval: 60000,
+  });
+
+  const probables = espnData?.probables ?? null;
+  const hasProbables = Boolean(probables?.awayGoalie || probables?.homeGoalie);
+  const awayInjuries = espnData?.awayInjuries ?? [];
+  const homeInjuries = espnData?.homeInjuries ?? [];
+  const hasAnyInjuries = awayInjuries.length > 0 || homeInjuries.length > 0;
+
   const awaySkaters = useMemo(
     () =>
       seasonSkaters
@@ -379,6 +408,97 @@ export function MatchupPreview({
 
   return (
     <div className="space-y-4">
+      {/* Probable / Confirmed Starting Goalies (via ESPN) */}
+      {hasProbables && probables && (
+        <Card className="overflow-hidden">
+          <CardHeader className="flex-row items-center justify-between gap-2 pb-2.5">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-sm font-bold">
+                <ShieldCheck className="size-4 text-primary" />
+                Projected Starting Goalies
+              </CardTitle>
+              <CardDescription className="mt-0.5">
+                Pre-game starter status via ESPN
+              </CardDescription>
+            </div>
+          </CardHeader>
+          <Separator />
+          <CardContent className="grid grid-cols-1 gap-3 pt-3.5 sm:grid-cols-2">
+            {[
+              {
+                abbrev: awayTeam?.abbrev ?? probables.awayAbbrev,
+                teamName: awayTeam?.commonName?.default ?? probables.awayAbbrev,
+                goalie: probables.awayGoalie,
+              },
+              {
+                abbrev: homeTeam?.abbrev ?? probables.homeAbbrev,
+                teamName: homeTeam?.commonName?.default ?? probables.homeAbbrev,
+                goalie: probables.homeGoalie,
+              },
+            ].map((side) => (
+              <div
+                key={side.abbrev}
+                className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/25 p-3"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar
+                    className="size-14 shrink-0 border-2"
+                    style={{
+                      borderColor: `${getTeamBarColor(side.abbrev, isDark)}66`,
+                      backgroundColor: `${getTeamBarColor(side.abbrev, isDark)}18`,
+                    }}
+                  >
+                    <AvatarImage
+                      src={side.goalie?.headshot ?? undefined}
+                      alt={side.goalie?.name ?? side.teamName}
+                      className="object-cover"
+                    />
+                    <AvatarFallback className="text-xs font-bold">
+                      {side.abbrev}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0">
+                    <div className="text-[0.6875rem] font-semibold text-muted-foreground">
+                      {side.teamName}
+                    </div>
+                    <div className="truncate text-sm font-bold text-foreground">
+                      {side.goalie?.name ?? "Starter TBD"}
+                      {side.goalie?.jersey ? ` #${side.goalie.jersey}` : ""}
+                    </div>
+                  </div>
+                </div>
+                {side.goalie && (
+                  <Badge
+                    variant={side.goalie.isConfirmed ? "success" : "secondary"}
+                    className="shrink-0 text-[0.625rem]"
+                  >
+                    {side.goalie.status}
+                  </Badge>
+                )}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Side-by-Side Team Injury Reports (via ESPN) */}
+      {hasAnyInjuries && awayTeam?.abbrev && homeTeam?.abbrev && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <InjuryReportCard
+            title={`${awayTeam.commonName?.default ?? awayTeam.abbrev} Injuries`}
+            injuries={awayInjuries}
+            teamAbbrev={awayTeam.abbrev}
+            compact
+          />
+          <InjuryReportCard
+            title={`${homeTeam.commonName?.default ?? homeTeam.abbrev} Injuries`}
+            injuries={homeInjuries}
+            teamAbbrev={homeTeam.abbrev}
+            compact
+          />
+        </div>
+      )}
+
       {/* Players to Watch */}
       {skaterLeaders.length > 0 && (
         <Card>
@@ -410,25 +530,33 @@ export function MatchupPreview({
                   </div>
 
                   <div className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[1fr_auto_1fr] sm:gap-4">
-                    <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
-                      <Avatar className="size-8 shrink-0 sm:size-10">
+                    <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                      <Avatar
+                        className="size-11 shrink-0 border sm:size-12"
+                        style={{
+                          borderColor: `${awayColor}66`,
+                          backgroundColor: `${awayColor}18`,
+                        }}
+                      >
                         <AvatarImage
                           src={awayL?.headshot}
                           alt={awayL?.name?.default ?? ""}
                           className="object-cover"
                         />
-                        <AvatarFallback>{awayTeam?.abbrev}</AvatarFallback>
+                        <AvatarFallback className="text-xs font-bold">
+                          {awayTeam?.abbrev}
+                        </AvatarFallback>
                       </Avatar>
                       <div className="min-w-0 flex-1">
                         {awayL?.firstName?.default && (
-                          <div className="truncate text-[11px] leading-tight text-muted-foreground">
+                          <div className="truncate text-[0.6875rem] leading-tight text-muted-foreground">
                             {awayL.firstName.default}
                           </div>
                         )}
                         <div className="truncate text-xs font-semibold leading-tight text-foreground sm:text-sm">
                           {awayL?.lastName?.default ?? awayL?.name?.default}
                         </div>
-                        <div className="truncate text-[10px] text-muted-foreground sm:text-[11px]">
+                        <div className="truncate text-[0.625rem] text-muted-foreground sm:text-[0.6875rem]">
                           #{awayL?.sweaterNumber ?? "—"} •{" "}
                           {awayL?.positionCode ?? awayTeam?.abbrev}
                         </div>
@@ -448,25 +576,33 @@ export function MatchupPreview({
                       </span>
                       <div className="min-w-0 flex-1 text-right">
                         {homeL?.firstName?.default && (
-                          <div className="truncate text-[11px] leading-tight text-muted-foreground">
+                          <div className="truncate text-[0.6875rem] leading-tight text-muted-foreground">
                             {homeL.firstName.default}
                           </div>
                         )}
                         <div className="truncate text-xs font-semibold leading-tight text-foreground sm:text-sm">
                           {homeL?.lastName?.default ?? homeL?.name?.default}
                         </div>
-                        <div className="truncate text-[10px] text-muted-foreground sm:text-[11px]">
+                        <div className="truncate text-[0.625rem] text-muted-foreground sm:text-[0.6875rem]">
                           #{homeL?.sweaterNumber ?? "—"} •{" "}
                           {homeL?.positionCode ?? homeTeam?.abbrev}
                         </div>
                       </div>
-                      <Avatar className="size-8 shrink-0 sm:size-10">
+                      <Avatar
+                        className="size-11 shrink-0 border sm:size-12"
+                        style={{
+                          borderColor: `${homeColor}66`,
+                          backgroundColor: `${homeColor}18`,
+                        }}
+                      >
                         <AvatarImage
                           src={homeL?.headshot}
                           alt={homeL?.name?.default ?? ""}
                           className="object-cover"
                         />
-                        <AvatarFallback>{homeTeam?.abbrev}</AvatarFallback>
+                        <AvatarFallback className="text-xs font-bold">
+                          {homeTeam?.abbrev}
+                        </AvatarFallback>
                       </Avatar>
                     </div>
                   </div>
@@ -540,7 +676,7 @@ export function MatchupPreview({
                     <TableBody>
                       {group.list.map((p) => (
                         <TableRow key={p.playerId}>
-                          <TableCell className="max-w-[140px] truncate pl-3.5 font-medium text-foreground">
+                          <TableCell className="max-w-35 truncate pl-3.5 font-medium text-foreground">
                             {p.name?.default}
                           </TableCell>
                           <TableCell className="text-right text-muted-foreground">

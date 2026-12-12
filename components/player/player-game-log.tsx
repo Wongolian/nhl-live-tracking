@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import {
   formatGaa,
   formatPlusMinus,
@@ -29,8 +29,6 @@ import {
   parseToiSeconds,
 } from "@/lib/formatters";
 import type { NhlPlayerGameLogEntry } from "@/lib/nhl";
-import { getTeamLogoUrl } from "@/lib/teams";
-import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
 
 interface MonthGroup {
@@ -83,7 +81,6 @@ export function PlayerGameLog({
   games: NhlPlayerGameLogEntry[];
   isGoalie: boolean;
 }) {
-  const isDark = useIsDarkTheme();
   const [selectedMonth, setSelectedMonth] = useState<string>("all");
 
   const monthGroups = useMemo<MonthGroup[]>(() => {
@@ -385,41 +382,33 @@ export function PlayerGameLog({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {month.games.map((g) => {
-                    const oppLogo = g.opponentAbbrev
-                      ? getTeamLogoUrl(
-                          g.opponentAbbrev,
-                          isDark ? "dark" : "light"
-                        )
-                      : null;
-                    return (
-                      <TableRow key={g.gameId}>
-                        <TableCell className="sticky left-0 z-10 bg-card/95 pl-4 font-medium backdrop-blur-xs">
-                          <Link
-                            href={`/game/${g.gameId}`}
-                            className="text-primary hover:underline"
-                          >
-                            {g.gameDate}
-                          </Link>
-                        </TableCell>
-                        <TableCell>
-                          <div className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                            <span className="w-5 text-[11px] text-muted-foreground">
-                              {g.homeRoadFlag === "R" ? "@" : "vs"}
-                            </span>
-                            {oppLogo && (
-                              <Image
-                                src={oppLogo}
-                                alt=""
-                                width={16}
-                                height={16}
-                                unoptimized
-                                className="size-4 shrink-0 object-contain"
-                              />
-                            )}
-                            <span>{g.opponentAbbrev ?? "—"}</span>
-                          </div>
-                        </TableCell>
+                  {month.games.map((g) => (
+                    <TableRow key={g.gameId}>
+                      <TableCell className="sticky left-0 z-10 bg-card/95 pl-4 font-medium backdrop-blur-xs">
+                        <Link
+                          href={`/game/${g.gameId}`}
+                          className="text-primary hover:underline"
+                        >
+                          {g.gameDate}
+                        </Link>
+                      </TableCell>
+                      <TableCell>
+                        <div className="inline-flex items-center gap-2 font-medium text-foreground">
+                          <span className="w-5 text-[0.6875rem] text-muted-foreground">
+                            {g.homeRoadFlag === "R" ? "@" : "vs"}
+                          </span>
+                          {g.opponentAbbrev && (
+                            <TeamLogoBadge
+                              abbrev={g.opponentAbbrev}
+                              size="xs"
+                              alt={g.opponentAbbrev}
+                            />
+                          )}
+                          <span className="font-semibold">
+                            {g.opponentAbbrev ?? "—"}
+                          </span>
+                        </div>
+                      </TableCell>
                         {isGoalie ? (
                           <>
                             <TableCell className="text-center">
@@ -432,7 +421,7 @@ export function PlayerGameLog({
                                         ? "warning"
                                         : "secondary"
                                   }
-                                  className="px-1.5 py-0 text-[10px]"
+                                  className="px-1.5 py-0 text-[0.625rem]"
                                 >
                                   {g.decision}
                                 </Badge>
@@ -485,8 +474,7 @@ export function PlayerGameLog({
                           </>
                         )}
                       </TableRow>
-                    );
-                  })}
+                  ))}
 
                   {/* Month Total footer row */}
                   <TableRow className="bg-muted/45 font-semibold hover:bg-muted/45">

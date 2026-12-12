@@ -19,6 +19,11 @@ interface LocalDateTimeProps {
   className?: string;
 }
 
+/**
+ * Formats an ISO timestamp in the visitor's local timezone after hydration.
+ * Renders a deterministic UTC string during SSR/first paint via useSyncExternalStore
+ * so client and server markup never diverge under Next.js streaming/cacheComponents.
+ */
 export function LocalDateTime({
   iso,
   options,

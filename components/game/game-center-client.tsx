@@ -23,6 +23,7 @@ import { BoxscoreSheet } from "./boxscore-sheet";
 import { ThreeStarsCard } from "./game-extras";
 import { GameHeroBanner } from "./game-hero-banner";
 import { GameRightRail } from "./game-right-rail";
+import { GameStoryRecap } from "./game-story-recap";
 import { MatchupPreview } from "./matchup-preview";
 import { MomentumChart } from "./momentum-chart";
 import { PenaltiesSummary } from "./penalties-summary";
@@ -31,7 +32,7 @@ import { RinkShotMap } from "./rink-shot-map";
 import { ScoringSummary } from "./scoring-summary";
 import { ShiftChart } from "./shift-chart";
 
-type GameCenterTab = "summary" | "boxscore" | "pbp" | "shifts";
+type GameCenterTab = "summary" | "story" | "boxscore" | "pbp" | "shifts";
 
 export function GameCenterClient({ gameId }: { gameId: string }) {
   const [activeTab, setActiveTab] = useState<GameCenterTab>("summary");
@@ -82,7 +83,7 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
 
   if (isLoading) {
     return (
-      <div className="mx-auto w-full max-w-[1440px] space-y-5 px-3 py-6 sm:px-5 lg:px-6">
+      <div className="mx-auto w-full max-w-360 space-y-5 px-3 py-6 sm:px-5 lg:px-6">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" />
           <span>Loading Game Center…</span>
@@ -146,13 +147,14 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
 
   const tabs: { id: GameCenterTab; label: string; disabled?: boolean }[] = [
     { id: "summary", label: "Summary" },
+    { id: "story", label: "Game Story" },
     { id: "boxscore", label: "Box Score", disabled: !hasBoxscorePlayers },
     { id: "pbp", label: "Play-By-Play" },
     { id: "shifts", label: "Shift Chart" },
   ];
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-5 px-3 sm:px-5 lg:px-6">
+    <div className="mx-auto w-full max-w-360 space-y-5 px-3 sm:px-5 lg:px-6">
       {/* Top breadcrumb + quick team links */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button asChild variant="ghost" size="sm" className="-ml-2 gap-1.5">
@@ -190,13 +192,18 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
         </div>
       </div>
 
-      {/* Full-width NHL.com-style Hero Scoreboard Banner */}
+      {/* Broadcast Arena Split Hero Scoreboard Banner */}
       <GameHeroBanner
         source={source}
         awayTeam={awayTeam}
         homeTeam={homeTeam}
         isUpcoming={isUpcoming}
         showBroadcasts
+        linescorePeriods={
+          rightRail?.linescore?.byPeriod ??
+          landing?.summary?.linescore?.byPeriod ??
+          []
+        }
       />
 
       {/* NHL.com-style Underline Navigation Bar (Live / Final games) */}
@@ -253,7 +260,17 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
             <>
               {activeTab === "summary" && (
                 <>
-                  {/* Interactive Ice Rink Shot Map + Momentum Chart at top of Summary */}
+                  <ScoringSummary
+                    gameId={gameId}
+                    landing={landing}
+                    awayTeam={awayTeam}
+                    homeTeam={homeTeam}
+                    playByPlay={playByPlay}
+                    shifts={shiftData?.data ?? []}
+                  />
+
+                  <PenaltiesSummary penalties={landing?.summary?.penalties} />
+
                   {pbpLoading && !playByPlay ? (
                     <Skeleton className="h-80 w-full rounded-2xl" />
                   ) : playByPlay ? (
@@ -264,17 +281,15 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
                   ) : null}
 
                   <ThreeStarsCard stars={landing?.summary?.threeStars} />
-
-                  <ScoringSummary
-                    landing={landing}
-                    awayTeam={awayTeam}
-                    homeTeam={homeTeam}
-                    playByPlay={playByPlay}
-                    shifts={shiftData?.data ?? []}
-                  />
-
-                  <PenaltiesSummary penalties={landing?.summary?.penalties} />
                 </>
+              )}
+
+              {activeTab === "story" && (
+                <GameStoryRecap
+                  gameId={gameId}
+                  awayTeam={awayTeam}
+                  homeTeam={homeTeam}
+                />
               )}
 
               {activeTab === "boxscore" && hasBoxscorePlayers && (

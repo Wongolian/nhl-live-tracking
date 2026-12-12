@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { Crosshair, Gauge, MapPin, Route, ShieldCheck } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -15,6 +14,7 @@ import {
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import { formatPct, formatSavePct } from "@/lib/formatters";
 import type {
   EdgeLeagueHubPayload,
@@ -22,7 +22,7 @@ import type {
   EdgeTopPlayerRef,
   EdgeTopTeamRef,
 } from "@/lib/nhl";
-import { getTeamLogoUrl, getTeamPrimaryColor } from "@/lib/teams";
+import { getTeamBarColor, getTeamLogoUrl } from "@/lib/teams";
 import { setStoredUnitSystem, useUnitSystem } from "@/lib/units";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 
@@ -63,19 +63,22 @@ function EdgeLeaderboardCard({
 
   const topId = playerIdFromRef(top.player);
   const topAbbrev = top.player.team?.abbrev ?? "";
-  const topColor = getTeamPrimaryColor(topAbbrev, "#334155");
+  const topColor = getTeamBarColor(topAbbrev, isDark, "#334155");
   const topLogo = topAbbrev
     ? getTeamLogoUrl(topAbbrev, isDark ? "dark" : "light")
-    : null;
+    : undefined;
 
   const topContent = (
     <div
       style={{
         backgroundImage: `linear-gradient(110deg, ${topColor}20 0%, transparent 70%)`,
       }}
-      className="group flex items-center gap-3 border-y border-border px-4 py-3.5 transition-colors hover:bg-accent/50"
+      className="group flex items-center gap-3.5 border-y border-border px-4 py-3.5 transition-colors hover:bg-accent/50"
     >
-      <Avatar className="size-12 shrink-0 ring-2 ring-background">
+      <Avatar
+        className="size-16 shrink-0 border-2 ring-2 ring-background"
+        style={{ borderColor: topColor }}
+      >
         <AvatarImage
           src={top.player.headshot}
           alt={playerFullName(top.player)}
@@ -85,25 +88,18 @@ function EdgeLeaderboardCard({
       </Avatar>
 
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
           <span className="text-primary">#1</span>
-          {topLogo && (
-            <Image
-              src={topLogo}
-              alt=""
-              width={14}
-              height={14}
-              unoptimized
-              className="size-3.5 object-contain"
-            />
+          {topAbbrev && (
+            <TeamLogoBadge abbrev={topAbbrev} logoUrl={topLogo} size="xs" />
           )}
           <span>{topAbbrev}</span>
           {top.player.position && <span>• {top.player.position}</span>}
         </div>
-        <div className="truncate text-sm font-bold tracking-tight text-foreground group-hover:text-primary">
+        <div className="mt-0.5 truncate text-base font-bold tracking-tight text-foreground group-hover:text-primary">
           {playerFullName(top.player)}
         </div>
-        <div className="truncate text-[11px] text-muted-foreground">
+        <div className="truncate text-xs text-muted-foreground">
           {top.secondaryHint}
         </div>
       </div>
@@ -116,6 +112,7 @@ function EdgeLeaderboardCard({
 
   return (
     <Card className="overflow-hidden">
+      <div className="h-1 w-full" style={{ backgroundColor: topColor }} />
       <CardHeader className="flex-row items-start justify-between gap-2 pb-3">
         <div>
           <CardTitle className="text-sm font-bold">{title}</CardTitle>
@@ -131,16 +128,14 @@ function EdgeLeaderboardCard({
           {rows.slice(1, 10).map((row, idx) => {
             const pid = playerIdFromRef(row.player);
             const abbrev = row.player.team?.abbrev ?? "";
-            const logo = abbrev
-              ? getTeamLogoUrl(abbrev, isDark ? "dark" : "light")
-              : null;
+            const rowColor = getTeamBarColor(abbrev, isDark, "#334155");
 
             const inner = (
-              <div className="group flex items-center gap-2.5 px-4 py-2 text-xs transition-colors hover:bg-accent/50">
+              <div className="group flex items-center gap-3 px-4 py-2.5 text-xs transition-colors hover:bg-accent/50">
                 <span className="w-5 shrink-0 text-center font-semibold tabular-nums text-muted-foreground">
                   {idx + 2}
                 </span>
-                <Avatar className="size-7 shrink-0">
+                <Avatar className="size-10 shrink-0 border border-border/80">
                   <AvatarImage
                     src={row.player.headshot}
                     alt={playerFullName(row.player)}
@@ -149,20 +144,14 @@ function EdgeLeaderboardCard({
                   <AvatarFallback>{abbrev}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold text-foreground group-hover:text-primary">
+                  <div className="truncate text-sm font-semibold text-foreground group-hover:text-primary">
                     {playerFullName(row.player)}
                   </div>
-                  <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                    {logo && (
-                      <Image
-                        src={logo}
-                        alt=""
-                        width={12}
-                        height={12}
-                        unoptimized
-                        className="size-3 object-contain"
-                      />
-                    )}
+                  <div className="flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
+                    <span
+                      className="size-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: rowColor }}
+                    />
                     <span>{abbrev}</span>
                     <span>•</span>
                     <span className="truncate">{row.secondaryHint}</span>
@@ -211,11 +200,12 @@ function EdgeTeamLeaderboardCard({
   if (!top) return null;
 
   const topAbbrev = top.team.abbrev;
-  const topColor = getTeamPrimaryColor(topAbbrev, "#334155");
+  const topColor = getTeamBarColor(topAbbrev, isDark, "#334155");
   const topLogo = getTeamLogoUrl(topAbbrev, isDark ? "dark" : "light");
 
   return (
     <Card className="overflow-hidden">
+      <div className="h-1 w-full" style={{ backgroundColor: topColor }} />
       <CardHeader className="flex-row items-start justify-between gap-2 pb-3">
         <div>
           <CardTitle className="text-sm font-bold">{title}</CardTitle>
@@ -229,24 +219,17 @@ function EdgeTeamLeaderboardCard({
           style={{
             backgroundImage: `linear-gradient(110deg, ${topColor}22 0%, transparent 70%)`,
           }}
-          className="group flex items-center gap-3 border-y border-border px-4 py-3.5 transition-colors hover:bg-accent/50"
+          className="group flex items-center gap-3.5 border-y border-border px-4 py-3.5 transition-colors hover:bg-accent/50"
         >
-          <Image
-            src={topLogo}
-            alt={topAbbrev}
-            width={40}
-            height={40}
-            unoptimized
-            className="size-10 shrink-0 object-contain"
-          />
+          <TeamLogoBadge abbrev={topAbbrev} logoUrl={topLogo} size="md" />
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-semibold text-primary">
+            <div className="text-[0.6875rem] font-semibold text-primary">
               #1 NHL • {topAbbrev}
             </div>
-            <div className="truncate text-sm font-bold tracking-tight text-foreground group-hover:text-primary">
+            <div className="truncate text-base font-bold tracking-tight text-foreground group-hover:text-primary">
               {top.team.commonName?.default ?? topAbbrev}
             </div>
-            <div className="truncate text-[11px] text-muted-foreground">
+            <div className="truncate text-xs text-muted-foreground">
               {top.secondaryHint}
             </div>
           </div>
@@ -263,23 +246,16 @@ function EdgeTeamLeaderboardCard({
             const logo = getTeamLogoUrl(abbrev, isDark ? "dark" : "light");
             return (
               <Link key={`${abbrev}-${idx}`} href={`/teams/${abbrev}`}>
-                <div className="group flex items-center gap-2.5 px-4 py-2 text-xs transition-colors hover:bg-accent/50">
+                <div className="group flex items-center gap-3 px-4 py-2.5 text-xs transition-colors hover:bg-accent/50">
                   <span className="w-5 shrink-0 text-center font-semibold tabular-nums text-muted-foreground">
                     {idx + 2}
                   </span>
-                  <Image
-                    src={logo}
-                    alt={abbrev}
-                    width={22}
-                    height={22}
-                    unoptimized
-                    className="size-5.5 shrink-0 object-contain"
-                  />
+                  <TeamLogoBadge abbrev={abbrev} logoUrl={logo} size="sm" />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate font-semibold text-foreground group-hover:text-primary">
+                    <div className="truncate text-sm font-semibold text-foreground group-hover:text-primary">
                       {row.team.commonName?.default ?? abbrev}
                     </div>
-                    <div className="truncate text-[11px] text-muted-foreground">
+                    <div className="truncate text-[0.6875rem] text-muted-foreground">
                       {row.secondaryHint}
                     </div>
                   </div>
@@ -419,7 +395,7 @@ export function EdgeHubClient({
   }));
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-6 px-3 sm:px-5 lg:px-6">
+    <div className="mx-auto w-full max-w-360 space-y-6 px-3 sm:px-5 lg:px-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
@@ -536,10 +512,10 @@ export function EdgeHubClient({
             {goalieSpotlights.map((item) => {
               const pid = playerIdFromRef(item.player);
               const abbrev = item.player.team?.abbrev ?? "";
-              const color = getTeamPrimaryColor(abbrev, "#334155");
+              const color = getTeamBarColor(abbrev, isDark, "#334155");
               const logo = abbrev
                 ? getTeamLogoUrl(abbrev, isDark ? "dark" : "light")
-                : null;
+                : undefined;
 
               const card = (
                 <Card
@@ -548,17 +524,24 @@ export function EdgeHubClient({
                   }}
                   className="group overflow-hidden transition-all hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-md"
                 >
+                  <div
+                    className="h-1 w-full"
+                    style={{ backgroundColor: color }}
+                  />
                   <CardHeader className="flex-row items-center justify-between gap-2 pb-2">
                     <CardTitle className="text-sm font-bold">
                       {item.title}
                     </CardTitle>
-                    <Badge variant="secondary" className="text-[10px]">
+                    <Badge variant="secondary" className="text-[0.625rem]">
                       {item.badge}
                     </Badge>
                   </CardHeader>
                   <Separator />
                   <CardContent className="flex items-center gap-3.5 pt-4">
-                    <Avatar className="size-13 shrink-0 ring-2 ring-background">
+                    <Avatar
+                      className="size-16 shrink-0 border-2 ring-2 ring-background"
+                      style={{ borderColor: color }}
+                    >
                       <AvatarImage
                         src={item.player.headshot}
                         alt={playerFullName(item.player)}
@@ -568,14 +551,11 @@ export function EdgeHubClient({
                     </Avatar>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        {logo && (
-                          <Image
-                            src={logo}
-                            alt=""
-                            width={14}
-                            height={14}
-                            unoptimized
-                            className="size-3.5 object-contain"
+                        {abbrev && (
+                          <TeamLogoBadge
+                            abbrev={abbrev}
+                            logoUrl={logo}
+                            size="xs"
                           />
                         )}
                         <span className="font-semibold">{abbrev}</span>
@@ -583,7 +563,7 @@ export function EdgeHubClient({
                           <span>#{item.player.sweaterNumber}</span>
                         )}
                       </div>
-                      <div className="truncate text-sm font-bold text-foreground group-hover:text-primary">
+                      <div className="mt-0.5 truncate text-base font-bold text-foreground group-hover:text-primary">
                         {playerFullName(item.player)}
                       </div>
                     </div>

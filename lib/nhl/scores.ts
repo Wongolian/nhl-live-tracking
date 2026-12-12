@@ -1,7 +1,7 @@
 import { cacheLife } from "next/cache";
 import { DATE_REGEX } from "@/lib/cacheKeys";
 import { isGameFinished } from "@/lib/gameStatus";
-import { NHL_SCORE_BASE, NhlApiError } from "./client";
+import { fetchWithTimeout, NHL_SCORE_BASE, NhlApiError } from "./client";
 import type { NhlScoreboardResponse } from "./types";
 
 export function areAllScoreboardGamesFinished(
@@ -25,7 +25,7 @@ export async function fetchNhlScores(
     ? `${NHL_SCORE_BASE}/${date}`
     : `${NHL_SCORE_BASE}/now`;
 
-  const res = await fetch(targetUrl);
+  const res = await fetchWithTimeout(targetUrl);
   if (!res.ok) {
     throw new NhlApiError("Failed to fetch NHL scores upstream", res.status);
   }

@@ -1,7 +1,7 @@
 import { cacheLife } from "next/cache";
 import { GAME_ID_REGEX } from "@/lib/cacheKeys";
 import { isGameFinished } from "@/lib/gameStatus";
-import { NHL_GAMECENTER_BASE, NhlApiError } from "./client";
+import { fetchWithTimeout, NHL_GAMECENTER_BASE, NhlApiError } from "./client";
 import type {
   NhlBoxscoreResponse,
   NhlGameDetailsPayload,
@@ -9,6 +9,7 @@ import type {
   NhlRightRailResponse,
 } from "./types";
 
+/** Returns true when either boxscore or landing reports a finished game state (`OFF` / `FINAL`). */
 export function isGameDetailsFinished(
   data: NhlGameDetailsPayload | null | undefined
 ): boolean {
@@ -17,6 +18,11 @@ export function isGameDetailsFinished(
   return isGameFinished(gameState);
 }
 
+/**
+ * Fetches boxscore, landing, and right-rail payloads for a 10-digit NHL game ID in parallel.
+ * Uses a long `"completed"` cache profile once finished, or `"gameDetails"` while live/upcoming.
+ * Right-rail failures degrade to `null` because secondary series/team-stat cards are optional.
+ */
 export async function fetchNhlGameDetails(
   gameId: string
 ): Promise<NhlGameDetailsPayload | null> {
@@ -30,9 +36,11 @@ export async function fetchNhlGameDetails(
   }
 
   const [boxscoreRes, landingRes, rightRailRes] = await Promise.all([
-    fetch(`${NHL_GAMECENTER_BASE}/${gameId}/boxscore`),
-    fetch(`${NHL_GAMECENTER_BASE}/${gameId}/landing`),
-    fetch(`${NHL_GAMECENTER_BASE}/${gameId}/right-rail`).catch(() => null),
+    fetchWithTimeout(`${NHL_GAMECENTER_BASE}/${gameId}/boxscore`),
+    fetchWithTimeout(`${NHL_GAMECENTER_BASE}/${gameId}/landing`),
+    fetchWithTimeout(`${NHL_GAMECENTER_BASE}/${gameId}/right-rail`).catch(
+      () => null
+    ),
   ]);
 
   if (boxscoreRes.status === 404 && landingRes.status === 404) {

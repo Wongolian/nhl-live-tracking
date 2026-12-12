@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import useSWR from "swr";
@@ -28,6 +27,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import { PLAYER_ID_REGEX } from "@/lib/cacheKeys";
 import { jsonFetcher } from "@/lib/fetcher";
 import {
@@ -48,8 +48,14 @@ import type {
 import {
   NHL_REGULAR_SEASON_GAMES,
   projectSeasonPace,
+  shouldShowPlayerPace,
 } from "@/lib/schedule-strength";
-import { getTeamByAbbrev, getTeamLogoUrl, getTeamPrimaryColor } from "@/lib/teams";
+import {
+  getDistinctTeamBarColors,
+  getTeamBarColor,
+  getTeamByAbbrev,
+  getTeamLogoUrl,
+} from "@/lib/teams";
 import { setStoredUnitSystem, useUnitSystem } from "@/lib/units";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
@@ -180,13 +186,13 @@ function PlayerPickerPopover({
                       hit.id === selectedId && "bg-primary/10"
                     )}
                   >
-                    <Avatar className="size-7 shrink-0">
+                    <Avatar className="size-9 shrink-0 border border-border/60">
                       <AvatarImage
                         src={hit.headshot}
                         alt={hit.name}
                         className="object-cover"
                       />
-                      <AvatarFallback className="text-[10px]">
+                      <AvatarFallback className="text-[0.625rem]">
                         {hit.teamAbbrev ?? "NHL"}
                       </AvatarFallback>
                     </Avatar>
@@ -194,7 +200,7 @@ function PlayerPickerPopover({
                       <div className="truncate text-xs font-semibold text-foreground">
                         {hit.name}
                       </div>
-                      <div className="text-[11px] text-muted-foreground">
+                      <div className="text-[0.6875rem] text-muted-foreground">
                         {[
                           hit.teamAbbrev,
                           hit.position,
@@ -217,7 +223,7 @@ function PlayerPickerPopover({
             </div>
           ) : (
             <div className="space-y-1.5">
-              <div className="text-[11px] font-medium text-muted-foreground">
+              <div className="text-[0.6875rem] font-medium text-muted-foreground">
                 Quick pick ({preferGoalies ? "Goalies" : "Skaters"})
               </div>
               <div className="grid grid-cols-1 gap-1">
@@ -235,7 +241,7 @@ function PlayerPickerPopover({
                     )}
                   >
                     <span className="truncate text-foreground">{p.name}</span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground">
+                    <span className="shrink-0 text-[0.6875rem] text-muted-foreground">
                       {p.team} • {p.pos}
                     </span>
                   </button>
@@ -303,7 +309,7 @@ function PlayerSlotCard({
     player.lastName?.default ?? ""
   }`.trim();
   const teamAbbrev = player.currentTeamAbbrev;
-  const teamColor = getTeamPrimaryColor(teamAbbrev, "#334155");
+  const teamColor = getTeamBarColor(teamAbbrev, isDark, "#334155");
   const teamLogo = teamAbbrev
     ? getTeamLogoUrl(teamAbbrev, isDark ? "dark" : "light")
     : null;
@@ -330,13 +336,13 @@ function PlayerSlotCard({
         backgroundImage: `linear-gradient(115deg, ${teamColor}22 0%, transparent 60%)`,
       }}
     >
+      <div className="h-1 w-full" style={{ backgroundColor: teamColor }} />
       <div className="flex flex-col gap-3 p-4 sm:p-5">
         <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-3.5">
+          <div className="flex min-w-0 items-center gap-4">
             <Avatar
-              className="size-16 shrink-0 ring-2"
+              className="size-20 shrink-0 border-2 ring-2 ring-background sm:size-24"
               style={{
-                // subtle team border accent
                 borderColor: teamColor,
               }}
             >
@@ -350,33 +356,28 @@ function PlayerSlotCard({
               </AvatarFallback>
             </Avatar>
 
-            <div className="min-w-0 space-y-1">
+            <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 {player.sweaterNumber != null && (
-                  <Badge variant="default" className="h-5 px-1.5 text-[11px] tabular-nums">
+                  <Badge variant="default" className="h-5 px-1.5 text-[0.6875rem] tabular-nums">
                     #{player.sweaterNumber}
                   </Badge>
                 )}
                 {player.position && (
-                  <Badge variant="secondary" className="h-5 px-1.5 text-[11px]">
+                  <Badge variant="secondary" className="h-5 px-1.5 text-[0.6875rem]">
                     {player.position}
                   </Badge>
                 )}
                 {teamAbbrev && (
                   <Link
                     href={`/teams/${teamAbbrev}`}
-                    className="inline-flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-[11px] font-semibold text-foreground hover:border-primary/40 hover:text-primary"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-0.5 text-xs font-semibold text-foreground hover:border-primary/40 hover:text-primary"
                   >
-                    {teamLogo && (
-                      <Image
-                        src={teamLogo}
-                        alt=""
-                        width={13}
-                        height={13}
-                        unoptimized
-                        className="size-3.5 object-contain"
-                      />
-                    )}
+                    <TeamLogoBadge
+                      abbrev={teamAbbrev}
+                      logoUrl={teamLogo ?? undefined}
+                      size="xs"
+                    />
                     {teamAbbrev}
                   </Link>
                 )}
@@ -406,12 +407,20 @@ function PlayerSlotCard({
               {(() => {
                 const cur = player.featuredStats?.regularSeason?.subSeason;
                 const curGp = cur?.gamesPlayed ?? 0;
-                if (curGp <= 0 || curGp >= NHL_REGULAR_SEASON_GAMES) return null;
+                if (
+                  !shouldShowPlayerPace(
+                    player.isActive,
+                    player.featuredStats?.season,
+                    curGp
+                  )
+                ) {
+                  return null;
+                }
                 if (player.position === "G") {
                   const pW = projectSeasonPace(cur?.wins, curGp);
                   const pSo = projectSeasonPace(cur?.shutouts, curGp);
                   return (
-                    <p className="text-[11px] font-semibold text-primary tabular-nums">
+                    <p className="text-[0.6875rem] font-semibold text-primary tabular-nums">
                       On pace ({NHL_REGULAR_SEASON_GAMES} GP): {pW ?? 0} W •{" "}
                       {pSo ?? 0} SO
                     </p>
@@ -421,7 +430,7 @@ function PlayerSlotCard({
                 const pA = projectSeasonPace(cur?.assists, curGp);
                 const pPts = projectSeasonPace(cur?.points, curGp);
                 return (
-                  <p className="text-[11px] font-semibold text-primary tabular-nums">
+                  <p className="text-[0.6875rem] font-semibold text-primary tabular-nums">
                     On pace ({NHL_REGULAR_SEASON_GAMES} GP): {pG ?? 0} G •{" "}
                     {pA ?? 0} A • {pPts ?? 0} PTS
                   </p>
@@ -532,7 +541,7 @@ function ComparisonMetricRow({
             {aDisplay}
           </span>
           {aSub && (
-            <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground tabular-nums">
+            <span className="rounded bg-muted px-1.5 py-0.5 text-[0.625rem] font-medium text-muted-foreground tabular-nums">
               {aSub}
             </span>
           )}
@@ -544,7 +553,7 @@ function ComparisonMetricRow({
 
         <div className="flex items-baseline justify-end gap-1.5">
           {bSub && (
-            <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground tabular-nums">
+            <span className="rounded bg-muted px-1.5 py-0.5 text-[0.625rem] font-medium text-muted-foreground tabular-nums">
               {bSub}
             </span>
           )}
@@ -649,11 +658,13 @@ export function PlayerCompareClient() {
   const bothReady = Boolean(playerA && playerB);
   const positionMismatch = bothReady && isGoalieA !== isGoalieB;
 
-  const aColor = getTeamPrimaryColor(playerA?.currentTeamAbbrev, "#2563eb");
-  const bColorRaw = getTeamPrimaryColor(playerB?.currentTeamAbbrev, "#e11d48");
-  // Ensure distinct colors if comparing two teammates (e.g., McDavid vs Draisaitl)
-  const bColor =
-    bColorRaw.toLowerCase() === aColor.toLowerCase() ? "#0ea5e9" : bColorRaw;
+  const [aColor, bColor] = getDistinctTeamBarColors(
+    playerA?.currentTeamAbbrev,
+    playerB?.currentTeamAbbrev,
+    isDark,
+    "#2563eb",
+    "#e11d48"
+  );
 
   const skaterAdvA = dataA?.advancedStats?.skaterSeasons?.[0] ?? null;
   const skaterAdvB = dataB?.advancedStats?.skaterSeasons?.[0] ?? null;
@@ -1241,7 +1252,7 @@ export function PlayerCompareClient() {
   const activeSections = isGoalieA && isGoalieB ? goalieMetrics : skaterMetrics;
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-6 px-3 sm:px-5 lg:px-6">
+    <div className="mx-auto w-full max-w-360 space-y-6 px-3 sm:px-5 lg:px-6">
       {/* Header & Controls */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
@@ -1450,7 +1461,7 @@ export function PlayerCompareClient() {
               <CardTitle className="flex items-center gap-2 text-base">
                 <Gauge className="size-4 text-primary" />
                 NHL EDGE Tracking
-                <span className="ml-auto text-[11px] font-normal text-muted-foreground">
+                <span className="ml-auto text-[0.6875rem] font-normal text-muted-foreground">
                   Badges show league percentile
                 </span>
               </CardTitle>

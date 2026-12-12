@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +15,9 @@ import {
 } from "@/components/ui/table";
 import type { NhlStandingsTeam } from "@/lib/nhl";
 import { calculatePointsPace } from "@/lib/schedule-strength";
-import { getTeamLogoUrl } from "@/lib/teams";
+import { StatHeaderTooltip } from "@/components/ui/stat-tooltip";
+import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
+import { getTeamBarColor, getTeamLogoUrl } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
 
@@ -120,7 +121,7 @@ export function StandingsTable({
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="w-8 pl-4 pr-1 text-center">#</TableHead>
-              <TableHead className="sticky left-0 z-10 min-w-[168px] bg-card/95 pr-3 backdrop-blur-xs">
+              <TableHead className="sticky left-0 z-10 min-w-42 bg-card/95 pr-3 backdrop-blur-xs">
                 Team
               </TableHead>
               {SORTABLE_COLS.map((col) => {
@@ -151,7 +152,7 @@ export function StandingsTable({
                             : "hover:text-foreground"
                         )}
                       >
-                        <span>{col.label}</span>
+                        <StatHeaderTooltip abbr={col.label} />
                         {isActive &&
                           (sortDir === "desc" ? (
                             <ArrowDown className="size-3" />
@@ -160,14 +161,16 @@ export function StandingsTable({
                           ))}
                       </button>
                     ) : (
-                      col.label
+                      <StatHeaderTooltip abbr={col.label} />
                     )}
                   </TableHead>
                 );
               })}
               <TableHead className="px-2 text-right">HOME</TableHead>
               <TableHead className="px-2 text-right">AWAY</TableHead>
-              <TableHead className="px-2 text-right">L10</TableHead>
+              <TableHead className="px-2 text-right">
+                <StatHeaderTooltip abbr="L10" />
+              </TableHead>
               <TableHead className="pl-2 pr-4 text-right">STRK</TableHead>
             </TableRow>
           </TableHeader>
@@ -179,6 +182,7 @@ export function StandingsTable({
               const logo =
                 getTeamLogoUrl(abbrev, isDark ? "dark" : "light") ||
                 (isDark ? team.teamLogoDark : team.teamLogo);
+              const barColor = getTeamBarColor(abbrev, isDark);
               const showCutline =
                 sortKey === "default" &&
                 cutlineAfterIndex != null &&
@@ -204,18 +208,13 @@ export function StandingsTable({
                   <TableCell className="sticky left-0 z-10 bg-card/95 pr-3 backdrop-blur-xs">
                     <Link
                       href={`/teams/${abbrev}`}
-                      className="group inline-flex max-w-[200px] items-center gap-2 font-semibold text-foreground hover:text-primary"
+                      className="group inline-flex max-w-52 items-center gap-2.5 font-semibold text-foreground hover:text-primary"
                     >
-                      {logo && (
-                        <Image
-                          src={logo}
-                          alt={abbrev}
-                          width={20}
-                          height={20}
-                          unoptimized
-                          className="size-5 shrink-0 object-contain"
-                        />
-                      )}
+                      <span
+                        className="h-5 w-1 shrink-0 rounded-full"
+                        style={{ backgroundColor: barColor }}
+                      />
+                      <TeamLogoBadge abbrev={abbrev} logoUrl={logo} size="sm" />
                       <span className="truncate">
                         {team.teamCommonName?.default ??
                           team.teamName.default ??
@@ -224,7 +223,7 @@ export function StandingsTable({
                       {team.clinchIndicator && (
                         <Badge
                           variant="outline"
-                          className="px-1 py-0 text-[10px] uppercase"
+                          className="px-1 py-0 text-[0.625rem] uppercase"
                         >
                           {team.clinchIndicator}
                         </Badge>
@@ -299,7 +298,7 @@ export function StandingsTable({
                             ? "live"
                             : "secondary"
                       }
-                      className="px-1.5 py-0 text-[10px]"
+                      className="px-1.5 py-0 text-[0.625rem]"
                     >
                       {streak}
                     </Badge>
@@ -311,7 +310,7 @@ export function StandingsTable({
         </Table>
 
         {sortKey === "default" && cutlineAfterIndex != null && (
-          <div className="mt-1.5 flex items-center gap-2 px-4 text-[11px] text-muted-foreground">
+          <div className="mt-1.5 flex items-center gap-2 px-4 text-[0.6875rem] text-muted-foreground">
             <span className="inline-block h-0 w-5 border-t-2 border-dashed border-primary/60" />
             <span>{cutlineLabel}</span>
           </div>

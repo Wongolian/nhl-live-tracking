@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import useSWR from "swr";
 import { ArrowRight, X } from "lucide-react";
@@ -13,8 +12,10 @@ import {
   TEST_GOAL_ALERT_EVENT,
   useGoalAlertsConfig,
 } from "@/lib/goal-alerts";
+import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
+import { getGoalTeamAbbrev } from "@/lib/game-helpers";
 import type { NhlGoal, NhlScoreboardGame, NhlScoreboardResponse } from "@/lib/nhl";
-import { getTeamLogoUrl, getTeamPrimaryColor } from "@/lib/teams";
+import { getContrastTextColor, getTeamBarColor } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 
 interface GoalAlertToast {
@@ -32,10 +33,9 @@ interface GoalAlertToast {
   isTest?: boolean;
 }
 
-function getGoalTeamAbbrev(goal: NhlGoal): string {
-  if (!goal.teamAbbrev) return "";
-  if (typeof goal.teamAbbrev === "string") return goal.teamAbbrev.toUpperCase();
-  return (goal.teamAbbrev.default ?? "").toUpperCase();
+function buildGoalKey(goal: NhlGoal, fallbackIdx: number): string {
+  const period = goal.periodDescriptor?.number ?? goal.period ?? "";
+  return `${goal.eventId ?? ""}-${period}-${goal.timeInPeriod ?? ""}-${getGoalTeamAbbrev(goal)}-${goal.playerId ?? fallbackIdx}`;
 }
 
 function getScorerName(goal: NhlGoal | undefined, fallbackTeam: string): string {
@@ -80,18 +80,37 @@ export function GoalAlertWatcher() {
   const prevScoresRef = useRef<Map<number, { away: number; home: number }>>(
     new Map()
   );
+  const seenGoalsRef = useRef<Map<number, Set<string>>>(new Map());
   const initializedRef = useRef(false);
+  const timersRef = useRef<Map<string, number>>(new Map());
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const handle of timers.values()) {
+        window.clearTimeout(handle);
+      }
+      timers.clear();
+    };
+  }, []);
 
   const dismissToast = useCallback((uid: string) => {
+    const handle = timersRef.current.get(uid);
+    if (handle != null) {
+      window.clearTimeout(handle);
+      timersRef.current.delete(uid);
+    }
     setToasts((prev) => prev.filter((t) => t.uid !== uid));
   }, []);
 
   const pushToast = useCallback(
     (toast: GoalAlertToast) => {
       setToasts((prev) => [toast, ...prev].slice(0, 3));
-      window.setTimeout(() => {
+      const handle = window.setTimeout(() => {
+        timersRef.current.delete(toast.uid);
         setToasts((prev) => prev.filter((t) => t.uid !== toast.uid));
       }, 12000);
+      timersRef.current.set(toast.uid, handle);
 
       if (
         !toast.isTest &&
@@ -148,6 +167,7 @@ export function GoalAlertWatcher() {
   useEffect(() => {
     if (!config.enabled) {
       prevScoresRef.current.clear();
+      seenGoalsRef.current.clear();
       initializedRef.current = false;
     }
   }, [config.enabled]);
@@ -172,18 +192,25 @@ export function GoalAlertWatcher() {
 
     if (!initializedRef.current) {
       const initialMap = new Map<number, { away: number; home: number }>();
+      const initialSeen = new Map<number, Set<string>>();
       for (const game of data.games) {
         initialMap.set(game.id, {
           away: game.awayTeam.score ?? 0,
           home: game.homeTeam.score ?? 0,
         });
+        initialSeen.set(
+          game.id,
+          new Set((game.goals ?? []).map((g, idx) => buildGoalKey(g, idx)))
+        );
       }
       prevScoresRef.current = initialMap;
+      seenGoalsRef.current = initialSeen;
       initializedRef.current = true;
       return;
     }
 
     const nextMap = new Map(prevScoresRef.current);
+    const nextSeen = new Map(seenGoalsRef.current);
 
     for (const game of data.games) {
       const awayScore = game.awayTeam.score ?? 0;
@@ -191,11 +218,23 @@ export function GoalAlertWatcher() {
       const prev = prevScoresRef.current.get(game.id);
       nextMap.set(game.id, { away: awayScore, home: homeScore });
 
+      const prevGoalSet = nextSeen.get(game.id) ?? new Set<string>();
+      const updatedGoalSet = new Set(prevGoalSet);
+      const newGoals: NhlGoal[] = [];
+      (game.goals ?? []).forEach((g, idx) => {
+        const key = buildGoalKey(g, idx);
+        if (!prevGoalSet.has(key)) {
+          updatedGoalSet.add(key);
+          newGoals.push(g);
+        }
+      });
+      nextSeen.set(game.id, updatedGoalSet);
+
       if (!prev) continue;
 
       const awayIncreased = awayScore > prev.away;
       const homeIncreased = homeScore > prev.home;
-      if (!awayIncreased && !homeIncreased) continue;
+      if (!awayIncreased && !homeIncreased && newGoals.length === 0) continue;
 
       const awayAbbrev = game.awayTeam.abbrev.toUpperCase();
       const homeAbbrev = game.homeTeam.abbrev.toUpperCase();
@@ -207,31 +246,53 @@ export function GoalAlertWatcher() {
         continue;
       }
 
-      const scoringTeamAbbrev = awayIncreased ? awayAbbrev : homeAbbrev;
-      const matchingGoal = [...(game.goals ?? [])]
-        .reverse()
-        .find((g) => getGoalTeamAbbrev(g) === scoringTeamAbbrev);
+      if (newGoals.length > 0) {
+        newGoals.forEach((goal, idx) => {
+          const scoringTeamAbbrev = getGoalTeamAbbrev(goal) || (awayIncreased ? awayAbbrev : homeAbbrev);
+          const rawStrength = goal.strength?.toUpperCase();
+          const strength =
+            rawStrength && rawStrength !== "EV" ? rawStrength : null;
 
-      const rawStrength = matchingGoal?.strength?.toUpperCase();
-      const strength =
-        rawStrength && rawStrength !== "EV" ? rawStrength : null;
+          pushToast({
+            uid: `${game.id}-${goal.eventId ?? idx}-${awayScore}-${homeScore}-${Date.now()}`,
+            gameId: game.id,
+            scoringTeamAbbrev,
+            awayAbbrev,
+            homeAbbrev,
+            awayScore,
+            homeScore,
+            scorerName: getScorerName(goal, scoringTeamAbbrev),
+            assistsText: getAssistsText(goal),
+            periodClock: formatPeriodClock(goal, game),
+            strength,
+          });
+        });
+      } else {
+        const sides = [
+          awayIncreased ? awayAbbrev : null,
+          homeIncreased ? homeAbbrev : null,
+        ].filter((s): s is string => Boolean(s));
 
-      pushToast({
-        uid: `${game.id}-${awayScore}-${homeScore}-${Date.now()}`,
-        gameId: game.id,
-        scoringTeamAbbrev,
-        awayAbbrev,
-        homeAbbrev,
-        awayScore,
-        homeScore,
-        scorerName: getScorerName(matchingGoal, scoringTeamAbbrev),
-        assistsText: getAssistsText(matchingGoal),
-        periodClock: formatPeriodClock(matchingGoal, game),
-        strength,
-      });
+        for (const scoringTeamAbbrev of sides) {
+          pushToast({
+            uid: `${game.id}-${scoringTeamAbbrev}-${awayScore}-${homeScore}-${Date.now()}`,
+            gameId: game.id,
+            scoringTeamAbbrev,
+            awayAbbrev,
+            homeAbbrev,
+            awayScore,
+            homeScore,
+            scorerName: `${scoringTeamAbbrev} Goal`,
+            assistsText: null,
+            periodClock: formatPeriodClock(undefined, game),
+            strength: null,
+          });
+        }
+      }
     }
 
     prevScoresRef.current = nextMap;
+    seenGoalsRef.current = nextSeen;
   }, [config.enabled, config.teamFilter, data, pushToast]);
 
   if (toasts.length === 0) return null;
@@ -243,10 +304,10 @@ export function GoalAlertWatcher() {
       className="pointer-events-none fixed right-3 bottom-3 z-50 flex w-[calc(100vw-1.5rem)] max-w-sm flex-col gap-2.5 sm:right-5 sm:bottom-5"
     >
       {toasts.map((toast) => {
-        const accent = getTeamPrimaryColor(toast.scoringTeamAbbrev, "#2563eb");
-        const logo = getTeamLogoUrl(
+        const accent = getTeamBarColor(
           toast.scoringTeamAbbrev,
-          isDark ? "dark" : "light"
+          isDark,
+          "#2563eb"
         );
 
         return (
@@ -260,29 +321,29 @@ export function GoalAlertWatcher() {
           >
             <div className="p-3.5">
               <div className="flex items-start justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <Image
-                    src={logo}
-                    alt=""
-                    width={24}
-                    height={24}
-                    unoptimized
-                    className="size-6 shrink-0 object-contain"
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <TeamLogoBadge
+                    abbrev={toast.scoringTeamAbbrev}
+                    size="xs"
+                    alt={toast.scoringTeamAbbrev}
                   />
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge
-                      className="h-5 px-1.5 text-[10px] font-bold uppercase tracking-wide text-white"
-                      style={{ backgroundColor: accent }}
+                      className="h-5 px-1.5 text-[0.625rem] font-bold uppercase tracking-wide"
+                      style={{
+                        backgroundColor: accent,
+                        color: getContrastTextColor(accent),
+                      }}
                     >
                       GOAL • {toast.scoringTeamAbbrev}
                     </Badge>
                     {toast.strength && (
-                      <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                      <Badge variant="secondary" className="h-5 px-1.5 text-[0.625rem]">
                         {toast.strength}
                       </Badge>
                     )}
                     {toast.periodClock && (
-                      <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                      <span className="text-[0.6875rem] font-medium text-muted-foreground tabular-nums">
                         {toast.periodClock}
                       </span>
                     )}
@@ -328,7 +389,7 @@ export function GoalAlertWatcher() {
                     <ArrowRight className="size-3" />
                   </Link>
                 ) : (
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-[0.6875rem] text-muted-foreground">
                     Preview
                   </span>
                 )}

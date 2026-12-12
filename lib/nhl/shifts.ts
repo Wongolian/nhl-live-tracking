@@ -1,6 +1,6 @@
 import { cacheLife } from "next/cache";
 import { GAME_ID_REGEX } from "@/lib/cacheKeys";
-import { NHL_STATS_REST_BASE, NhlApiError } from "./client";
+import { fetchWithTimeout, NHL_STATS_REST_BASE, NhlApiError } from "./client";
 
 export interface NhlShiftEntry {
   id: number;
@@ -32,18 +32,22 @@ export async function fetchNhlShiftCharts(
     throw new NhlApiError("Invalid gameId.", 400);
   }
 
-  cacheLife("gameDetails");
   try {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       `${NHL_STATS_REST_BASE}/shiftcharts?cayenneExp=gameId=${gameId}`
     );
-    if (!res.ok) return { total: 0, data: [] };
+    if (!res.ok) {
+      cacheLife("liveScores");
+      return { total: 0, data: [] };
+    }
     const json = (await res.json()) as NhlShiftChartsResponse;
+    cacheLife("gameDetails");
     return {
       total: json.total ?? 0,
       data: Array.isArray(json.data) ? json.data : [],
     };
   } catch {
+    cacheLife("liveScores");
     return { total: 0, data: [] };
   }
 }

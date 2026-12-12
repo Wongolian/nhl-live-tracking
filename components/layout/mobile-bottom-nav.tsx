@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Gauge, LayoutGrid, Star, Trophy, Tv } from "lucide-react";
+import { LayoutGrid, Newspaper, Star, Trophy, Tv } from "lucide-react";
 import { useWatchlist } from "@/lib/watchlist";
 import { cn } from "@/lib/utils";
 import { CLOSE_QUICK_VIEW_EVENT } from "./score-ticker-bar";
@@ -10,9 +10,9 @@ import { CLOSE_QUICK_VIEW_EVENT } from "./score-ticker-bar";
 const MOBILE_TABS = [
   { label: "Scores", href: "/", exact: true, icon: LayoutGrid },
   { label: "Multi", href: "/multiview", icon: Tv },
-  { label: "Watch", href: "/watchlist", icon: Star },
+  { label: "Fantasy", href: "/fantasy", icon: Star },
   { label: "Standings", href: "/standings", icon: Trophy },
-  { label: "EDGE", href: "/edge", icon: Gauge },
+  { label: "News", href: "/news", icon: Newspaper },
 ];
 
 export function MobileBottomNav() {
@@ -43,7 +43,7 @@ export function MobileBottomNav() {
               }}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex h-full flex-col items-center justify-center gap-0.5 rounded-md text-[10px] font-semibold transition-colors",
+                "relative flex h-full flex-col items-center justify-center gap-0.5 rounded-md text-[0.625rem] font-semibold transition-colors",
                 active
                   ? "text-primary"
                   : "text-muted-foreground hover:text-foreground"
@@ -51,8 +51,8 @@ export function MobileBottomNav() {
             >
               <span className="relative">
                 <Icon className="size-4.5" />
-                {tab.href === "/watchlist" && watchlist.length > 0 && (
-                  <span className="absolute -right-2 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-[9px] font-bold text-primary-foreground tabular-nums">
+                {tab.href === "/fantasy" && watchlist.length > 0 && (
+                  <span className="absolute -right-2 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-[0.5625rem] font-bold text-primary-foreground tabular-nums">
                     {watchlist.length}
                   </span>
                 )}

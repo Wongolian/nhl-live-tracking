@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -11,25 +10,19 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
+import { formatPeriodLabel } from "@/lib/gameStatus";
 import type {
   NhlPenaltyItem,
   NhlPenaltyPeriodBlock,
   NhlPenaltyPlayerRef,
 } from "@/lib/nhl";
-import { getTeamLogoUrl } from "@/lib/teams";
-import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 
 function formatPeriodHeading(
   block: NhlPenaltyPeriodBlock,
   idx: number
 ): string {
-  const type = block.periodDescriptor?.periodType;
-  if (type === "OT") return "Overtime";
-  const num = block.periodDescriptor?.number ?? idx + 1;
-  if (num === 1) return "1st Period";
-  if (num === 2) return "2nd Period";
-  if (num === 3) return "3rd Period";
-  return `Period ${num}`;
+  return formatPeriodLabel(block.periodDescriptor, idx + 1, "long");
 }
 
 function formatPlayerRef(ref?: NhlPenaltyPlayerRef): string {
@@ -57,7 +50,6 @@ export function PenaltiesSummary({
 }: {
   penalties?: NhlPenaltyPeriodBlock[];
 }) {
-  const isDark = useIsDarkTheme();
   const nonEmpty = penalties.filter((p) => (p.penalties?.length ?? 0) > 0);
   if (nonEmpty.length === 0) return null;
 
@@ -90,9 +82,6 @@ export function PenaltiesSummary({
                   <TableBody>
                     {list.map((p, pIdx) => {
                       const abbrev = getPenaltyTeamAbbrev(p);
-                      const logo = abbrev
-                        ? getTeamLogoUrl(abbrev, isDark ? "dark" : "light")
-                        : null;
                       const committer =
                         formatPlayerRef(p.committedByPlayer) ||
                         p.servedBy?.default ||
@@ -104,17 +93,14 @@ export function PenaltiesSummary({
                       return (
                         <TableRow key={`${p.timeInPeriod}-${pIdx}`}>
                           <TableCell className="pl-3">
-                            {logo ? (
-                              <Image
-                                src={logo}
+                            {abbrev ? (
+                              <TeamLogoBadge
+                                abbrev={abbrev}
+                                size="xs"
                                 alt={abbrev}
-                                width={20}
-                                height={20}
-                                unoptimized
-                                className="size-5 object-contain"
                               />
                             ) : (
-                              <span className="font-bold">{abbrev}</span>
+                              <span className="font-bold">—</span>
                             )}
                           </TableCell>
                           <TableCell className="font-medium text-muted-foreground">

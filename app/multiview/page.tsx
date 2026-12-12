@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 function MultiViewFallback() {
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-5 px-3 sm:px-5 lg:px-6">
+    <div className="mx-auto w-full max-w-360 space-y-5 px-3 sm:px-5 lg:px-6">
       <Skeleton className="h-9 w-72" />
       <Skeleton className="h-16 w-full rounded-xl" />
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

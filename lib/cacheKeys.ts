@@ -1,7 +1,10 @@
+/** Canonical route-param and query validation patterns shared across API routes & server fetchers. */
 export const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 export const GAME_ID_REGEX = /^\d{10}$/;
 export const PLAYER_ID_REGEX = /^\d{5,9}$/;
 export const TEAM_ABBREV_REGEX = /^[A-Z]{3}$/;
+export const SEASON_ID_REGEX = /^\d{8}$/;
+export const MONTH_REGEX = /^\d{4}-\d{2}$/;
 
 export const SCORES_API_PREFIX = "/api/scores";
 
@@ -13,6 +16,10 @@ export function scoresKey(date: string | null = null): string {
 
 export function gameDetailsKey(gameId: string | number): string {
   return `/api/game/${gameId}`;
+}
+
+export function gameStoryKey(gameId: string | number): string {
+  return `/api/game/${gameId}/story`;
 }
 
 export function playByPlayKey(gameId: string | number): string {
@@ -36,4 +43,28 @@ export function playerAdvancedKey(
   return `/api/player/${playerId}/advanced?gameType=${gameType}`;
 }
 
+export function playerEdgeDeepKey(
+  playerId: string | number,
+  position: "skater" | "goalie"
+): string {
+  return `/api/player/${playerId}/edge-deep?position=${position}`;
+}
+
+export function teamArchiveKey(
+  abbrev: string,
+  season: string,
+  gameType: 2 | 3
+): string {
+  return `/api/teams/${abbrev}/archive?season=${season}&gameType=${gameType}`;
+}
+
+export function teamMonthScheduleKey(abbrev: string, month: string): string {
+  return `/api/teams/${abbrev}/schedule?month=${encodeURIComponent(month)}`;
+}
+
+export function teamEdgeDeepKey(abbrev: string): string {
+  return `/api/teams/${abbrev}/edge-deep`;
+}
+
+export const GLOSSARY_KEY = "/api/glossary";
 export const SEARCH_INDEX_KEY = "/api/search";

@@ -1,5 +1,5 @@
 import { cacheLife } from "next/cache";
-import { NHL_API_BASE } from "./client";
+import { fetchWithTimeout, NHL_API_BASE } from "./client";
 import type { NhlLocalizedString } from "./types";
 
 export interface EdgeTopPlayerRef {
@@ -77,21 +77,23 @@ export function extractEdgePlayerId(player: EdgeTopPlayerRef): number | null {
   return null;
 }
 
-async function safeJson<T>(url: string, fallback: T): Promise<T> {
+async function safeJson<T>(
+  url: string,
+  fallback: T
+): Promise<{ data: T; ok: boolean }> {
   try {
-    const res = await fetch(url);
-    if (!res.ok) return fallback;
-    return (await res.json()) as T;
+    const res = await fetchWithTimeout(url);
+    if (!res.ok) return { data: fallback, ok: false };
+    return { data: (await res.json()) as T, ok: true };
   } catch {
-    return fallback;
+    return { data: fallback, ok: false };
   }
 }
 
 export async function fetchEdgeLeagueHub(): Promise<EdgeLeagueHubPayload> {
   "use cache";
-  cacheLife("leagueData");
 
-  const [speedTop10, shotSpeedTop10, distanceTop10, zoneTimeTop10, goalieLanding] =
+  const [speedRes, shotSpeedRes, distanceRes, zoneTimeRes, goalieRes] =
     await Promise.all([
       safeJson<EdgeSpeedLeaderEntry[]>(
         `${NHL_API_BASE}/edge/skater-speed-top-10/all/max/now`,
@@ -115,11 +117,23 @@ export async function fetchEdgeLeagueHub(): Promise<EdgeLeagueHubPayload> {
       ),
     ]);
 
+  const anyFailed =
+    !speedRes.ok ||
+    !shotSpeedRes.ok ||
+    !distanceRes.ok ||
+    !zoneTimeRes.ok ||
+    !goalieRes.ok;
+  if (anyFailed) {
+    cacheLife("liveScores");
+  } else {
+    cacheLife("leagueData");
+  }
+
   return {
-    speedTop10: Array.isArray(speedTop10) ? speedTop10 : [],
-    shotSpeedTop10: Array.isArray(shotSpeedTop10) ? shotSpeedTop10 : [],
-    distanceTop10: Array.isArray(distanceTop10) ? distanceTop10 : [],
-    zoneTimeTop10: Array.isArray(zoneTimeTop10) ? zoneTimeTop10 : [],
-    goalieLeaders: goalieLanding?.leaders ?? null,
+    speedTop10: Array.isArray(speedRes.data) ? speedRes.data : [],
+    shotSpeedTop10: Array.isArray(shotSpeedRes.data) ? shotSpeedRes.data : [],
+    distanceTop10: Array.isArray(distanceRes.data) ? distanceRes.data : [],
+    zoneTimeTop10: Array.isArray(zoneTimeRes.data) ? zoneTimeRes.data : [],
+    goalieLeaders: goalieRes.data?.leaders ?? null,
   };
 }

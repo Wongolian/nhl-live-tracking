@@ -1,6 +1,11 @@
 import { cacheLife } from "next/cache";
 import { PLAYER_ID_REGEX } from "@/lib/cacheKeys";
-import { NHL_API_BASE, NHL_STATS_REST_BASE, NhlApiError } from "./client";
+import {
+  fetchWithTimeout,
+  NHL_API_BASE,
+  NHL_STATS_REST_BASE,
+  NhlApiError,
+} from "./client";
 
 /* -------------------------------------------------------------------------- */
 /* Types for NHL Stats REST + NHL EDGE Tracking                               */
@@ -231,7 +236,7 @@ async function fetchStatsReport(
   );
   const url = `${NHL_STATS_REST_BASE}/${role}/${report}?limit=-1&sort=seasonId&dir=DESC&cayenneExp=${cayenne}`;
   try {
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(url);
     if (!res.ok) return [];
     const json = (await res.json()) as { data?: RawRow[] };
     return Array.isArray(json.data) ? json.data : [];
@@ -342,7 +347,8 @@ export async function fetchPlayerAdvancedStats(
     };
   }
 
-  // Skater: fetch all key reports in parallel
+  // Skater: NHL Stats REST spreads advanced metrics across 10 separate report endpoints;
+  // fetch all reports in parallel and join by 8-digit seasonId.
   const [
     summary,
     realtime,
@@ -490,16 +496,27 @@ export async function fetchEdgeSkaterDetail(
   "use cache";
 
   const cleanId = String(playerId).trim();
-  if (!PLAYER_ID_REGEX.test(cleanId)) return null;
+  if (!PLAYER_ID_REGEX.test(cleanId)) {
+    cacheLife("leagueData");
+    return null;
+  }
 
-  cacheLife("leagueData");
   try {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       `${NHL_API_BASE}/edge/skater-detail/${cleanId}/now`
     );
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (res.status === 404) {
+        cacheLife("leagueData");
+      } else {
+        cacheLife("liveScores");
+      }
+      return null;
+    }
+    cacheLife("leagueData");
     return (await res.json()) as EdgeSkaterDetail;
   } catch {
+    cacheLife("liveScores");
     return null;
   }
 }
@@ -510,16 +527,27 @@ export async function fetchEdgeGoalieDetail(
   "use cache";
 
   const cleanId = String(playerId).trim();
-  if (!PLAYER_ID_REGEX.test(cleanId)) return null;
+  if (!PLAYER_ID_REGEX.test(cleanId)) {
+    cacheLife("leagueData");
+    return null;
+  }
 
-  cacheLife("leagueData");
   try {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       `${NHL_API_BASE}/edge/goalie-detail/${cleanId}/now`
     );
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (res.status === 404) {
+        cacheLife("leagueData");
+      } else {
+        cacheLife("liveScores");
+      }
+      return null;
+    }
+    cacheLife("leagueData");
     return (await res.json()) as EdgeGoalieDetail;
   } catch {
+    cacheLife("liveScores");
     return null;
   }
 }

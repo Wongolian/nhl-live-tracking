@@ -10,6 +10,15 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -20,9 +29,8 @@ import {
   useGoalAlertsConfig,
 } from "@/lib/goal-alerts";
 import { getAllTeams } from "@/lib/teams";
-import { cn } from "@/lib/utils";
 
-const ALL_TEAMS = getAllTeams().sort((a, b) =>
+const ALL_TEAMS = [...getAllTeams()].sort((a, b) =>
   a.fullName.localeCompare(b.fullName)
 );
 
@@ -109,7 +117,7 @@ export function GoalAlertsPopover() {
               Live Goal Alerts
               <Badge
                 variant={config.enabled ? "default" : "secondary"}
-                className="h-4 px-1.5 text-[10px]"
+                className="h-4 px-1.5 text-[0.625rem]"
               >
                 {config.enabled ? "ON" : "OFF"}
               </Badge>
@@ -141,30 +149,31 @@ export function GoalAlertsPopover() {
 
         {/* Team Scope */}
         <div className="space-y-1.5 border-t border-border/60 pt-3">
-          <label
-            htmlFor="goal-alert-team-filter"
-            className="block text-xs font-medium text-foreground"
-          >
+          <span className="block text-xs font-medium text-foreground">
             Games to watch
-          </label>
-          <select
-            id="goal-alert-team-filter"
+          </span>
+          <Select
             value={config.teamFilter ?? "ALL"}
-            onChange={(e) => {
-              const val = e.target.value;
+            onValueChange={(val) =>
               updateGoalAlertsConfig({
                 teamFilter: val === "ALL" ? null : val,
-              });
-            }}
-            className="flex h-8 w-full rounded-md border border-input bg-background px-2.5 text-xs text-foreground shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              })
+            }
           >
-            <option value="ALL">All live NHL games</option>
-            {ALL_TEAMS.map((team) => (
-              <option key={team.abbrev} value={team.abbrev}>
-                {team.fullName} ({team.abbrev}) only
-              </option>
-            ))}
-          </select>
+            <SelectTrigger aria-label="Games to watch">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="ALL">All live NHL games</SelectItem>
+                {ALL_TEAMS.map((team) => (
+                  <SelectItem key={team.abbrev} value={team.abbrev}>
+                    {team.fullName} ({team.abbrev}) only
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
         </div>
 
         {/* Browser Notifications */}
@@ -173,38 +182,26 @@ export function GoalAlertsPopover() {
             <div className="text-xs font-medium text-foreground">
               Browser desktop alerts
             </div>
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-[0.6875rem] text-muted-foreground">
               Notify even when tab is in background
             </div>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={config.browserNotify}
-            onClick={handleToggleBrowserNotify}
-            className={cn(
-              "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors",
-              config.browserNotify ? "bg-primary" : "bg-muted"
-            )}
-          >
-            <span
-              className={cn(
-                "inline-block size-3.5 rounded-full bg-background shadow-xs transition-transform",
-                config.browserNotify ? "translate-x-4.5" : "translate-x-1"
-              )}
-            />
-          </button>
+          <Switch
+            aria-label="Browser desktop alerts"
+            checked={config.browserNotify}
+            onCheckedChange={() => void handleToggleBrowserNotify()}
+          />
         </div>
 
         {permissionNote && (
-          <p className="text-[11px] text-amber-600 dark:text-amber-400">
+          <p className="text-[0.6875rem] text-amber-600 dark:text-amber-400">
             {permissionNote}
           </p>
         )}
 
         {/* Test preview */}
         <div className="flex items-center justify-between border-t border-border/60 pt-2.5">
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-[0.6875rem] text-muted-foreground">
             Preview alert banner
           </span>
           <Button

@@ -1,6 +1,6 @@
 import { cacheLife } from "next/cache";
 import { DATE_REGEX } from "@/lib/cacheKeys";
-import { NHL_API_BASE, NhlApiError } from "./client";
+import { fetchWithTimeout, NHL_API_BASE, NhlApiError } from "./client";
 import type { NhlStandingsResponse } from "./types";
 
 export async function fetchNhlStandings(
@@ -16,7 +16,7 @@ export async function fetchNhlStandings(
     ? `${NHL_API_BASE}/standings/${date}`
     : `${NHL_API_BASE}/standings/now`;
 
-  const res = await fetch(targetUrl);
+  const res = await fetchWithTimeout(targetUrl);
   if (!res.ok) {
     throw new NhlApiError("Failed to fetch NHL standings upstream", res.status);
   }

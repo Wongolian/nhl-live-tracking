@@ -13,14 +13,15 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { PERIOD_NAMES } from "@/lib/gameStatus";
+import { formatPeriodLabel } from "@/lib/gameStatus";
 import type {
   NhlPlayByPlayResponse,
   NhlPlayEvent,
   NhlRosterSpot,
 } from "@/lib/nhl";
-import { getTeamBarColor, getTeamLogoUrl } from "@/lib/teams";
+import { getDistinctTeamBarColors, getTeamLogoUrl } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
+import { NhlRinkSvg } from "./nhl-rink-svg";
 
 type ShotCategory = "goal" | "shot-on-goal" | "missed-shot" | "blocked-shot";
 
@@ -59,11 +60,7 @@ function formatShotType(raw?: string): string {
 }
 
 function getPeriodShortLabel(play: NhlPlayEvent): string {
-  const type = play.periodDescriptor?.periodType;
-  if (type === "SO") return "SO";
-  if (type === "OT") return "OT";
-  const num = play.periodDescriptor?.number ?? 1;
-  return PERIOD_NAMES[num] ?? `P${num}`;
+  return formatPeriodLabel(play.periodDescriptor, 1, "short");
 }
 
 export function RinkShotMap({
@@ -79,8 +76,13 @@ export function RinkShotMap({
 
   const awayTeam = playByPlay.awayTeam;
   const homeTeam = playByPlay.homeTeam;
-  const awayColor = getTeamBarColor(awayTeam.abbrev, isDark, "#3b82f6");
-  const homeColor = getTeamBarColor(homeTeam.abbrev, isDark, "#ef4444");
+  const [awayColor, homeColor] = getDistinctTeamBarColors(
+    awayTeam.abbrev,
+    homeTeam.abbrev,
+    isDark,
+    "#3b82f6",
+    "#ef4444"
+  );
   const homeCenterLogo =
     getTeamLogoUrl(homeTeam.abbrev, isDark ? "dark" : "light") || homeTeam.logo;
 
@@ -113,6 +115,7 @@ export function RinkShotMap({
       const isAway = ownerTeamId === awayTeam.id;
       const teamAbbrev = isAway ? awayTeam.abbrev : homeTeam.abbrev;
 
+      // NHL PBP coordinates span x ∈ [-100, 100] and y ∈ [-42.5, 42.5] in rink feet.
       // Standardized layout:
       // - LEFT net (x = 11) is defended by AWAY team (home team attacks LEFT)
       // - RIGHT net (x = 189) is defended by HOME team (away team attacks RIGHT)
@@ -127,6 +130,7 @@ export function RinkShotMap({
         normX = -normX;
         normY = -normY;
       } else if (!homeDefendsRight) {
+        // Older/incomplete feeds omit homeTeamDefendingSide: infer side by pushing Away +x and Home -x
         if (isAway && normX < 0) {
           normX = -normX;
           normY = -normY;
@@ -146,6 +150,7 @@ export function RinkShotMap({
         period,
         periodLabel: getPeriodShortLabel(play),
         timeInPeriod: play.timeInPeriod ?? "",
+        // Shift origin from center ice (0, 0) to top-left (0, 0) of the 200x85 SVG; invert y for SVG downward axis
         svgX: Math.max(4, Math.min(196, normX + 100)),
         svgY: Math.max(4, Math.min(81, 42.5 - normY)),
         teamId: ownerTeamId,
@@ -261,13 +266,6 @@ export function RinkShotMap({
       }`.trim()
     : null;
 
-  const endZoneCircles: [number, number][] = [
-    [31, 20.5],
-    [31, 64.5],
-    [169, 20.5],
-    [169, 64.5],
-  ];
-
   return (
     <Card>
       <CardHeader className="gap-3 pb-3">
@@ -350,7 +348,7 @@ export function RinkShotMap({
                   variant={periodFilter === String(p) ? "secondary" : "ghost"}
                   onClick={() => setPeriodFilter(String(p))}
                 >
-                  {PERIOD_NAMES[p] ?? `P${p}`}
+                  {formatPeriodLabel(null, p, "short")}
                 </Button>
               ))}
             </div>
@@ -362,7 +360,7 @@ export function RinkShotMap({
 
       <CardContent className="space-y-3.5 pt-4">
         {/* Attack direction strip */}
-        <div className="flex items-center justify-between text-[11px] font-semibold tracking-tight text-muted-foreground">
+        <div className="flex items-center justify-between text-[0.6875rem] font-semibold tracking-tight text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
@@ -385,297 +383,15 @@ export function RinkShotMap({
 
         {/* Official 200x85 ft NHL Rulebook Ice Rink SVG */}
         <div className="relative w-full overflow-hidden rounded-2xl border border-border bg-muted/35 p-1.5 sm:p-2.5">
-          <svg
-            viewBox="0 0 200 85"
-            role="img"
-            aria-label={`Shot map for ${awayTeam.abbrev} at ${homeTeam.abbrev}`}
-            className="h-auto w-full select-none"
+          <NhlRinkSvg
+            ariaLabel={`Shot map for ${awayTeam.abbrev} at ${homeTeam.abbrev}`}
+            centerLogo={homeCenterLogo}
+            centerLogoOpacity={0.32}
+            leftBoardLabel={awayTeam.abbrev}
+            rightBoardLabel={homeTeam.abbrev}
           >
-            <defs>
-              <clipPath id="nhl-rink-clip">
-                <rect x="0.75" y="0.75" width="198.5" height="83.5" rx="28" />
-              </clipPath>
-            </defs>
-
-            {/* Ice surface & outer boards */}
-            <rect
-              x="0.75"
-              y="0.75"
-              width="198.5"
-              height="83.5"
-              rx="28"
-              className="fill-card stroke-border"
-              strokeWidth="1.25"
-            />
-
-            <g clipPath="url(#nhl-rink-clip)">
-              {/* Goal lines (11 ft from each end board) */}
-              <line
-                x1="11"
-                y1="0"
-                x2="11"
-                y2="85"
-                stroke="#ef4444"
-                strokeOpacity="0.45"
-                strokeWidth="0.65"
-              />
-              <line
-                x1="189"
-                y1="0"
-                x2="189"
-                y2="85"
-                stroke="#ef4444"
-                strokeOpacity="0.45"
-                strokeWidth="0.65"
-              />
-
-              {/* Goalie Restricted Area Trapezoids (18 ft at goal line -> 28 ft at end boards) */}
-              <g
-                stroke="#ef4444"
-                strokeOpacity="0.42"
-                strokeWidth="0.55"
-                fill="none"
-              >
-                <line x1="11" y1="33.5" x2="0.75" y2="28.5" />
-                <line x1="11" y1="51.5" x2="0.75" y2="56.5" />
-                <line x1="189" y1="33.5" x2="199.25" y2="28.5" />
-                <line x1="189" y1="51.5" x2="199.25" y2="56.5" />
-              </g>
-
-              {/* Blue lines (25 ft from center red line) */}
-              <line
-                x1="75"
-                y1="0"
-                x2="75"
-                y2="85"
-                stroke="#2563eb"
-                strokeOpacity="0.48"
-                strokeWidth="1.5"
-              />
-              <line
-                x1="125"
-                y1="0"
-                x2="125"
-                y2="85"
-                stroke="#2563eb"
-                strokeOpacity="0.48"
-                strokeWidth="1.5"
-              />
-
-              {/* Center red line (classic NHL dashed stripe) */}
-              <line
-                x1="100"
-                y1="0"
-                x2="100"
-                y2="85"
-                stroke="#ef4444"
-                strokeOpacity="0.48"
-                strokeWidth="1.35"
-                strokeDasharray="3 1.75"
-              />
-
-              {/* Referee's crease (10 ft semicircle at bottom center boards) */}
-              <path
-                d="M 90 84.25 A 10 10 0 0 1 110 84.25"
-                fill="none"
-                stroke="#ef4444"
-                strokeOpacity="0.38"
-                strokeWidth="0.55"
-              />
-
-              {/* Center ice faceoff circle */}
-              <circle
-                cx="100"
-                cy="42.5"
-                r="15"
-                fill="none"
-                stroke="#2563eb"
-                strokeOpacity="0.38"
-                strokeWidth="0.7"
-              />
-              <circle
-                cx="100"
-                cy="42.5"
-                r="1.15"
-                fill="#2563eb"
-                fillOpacity="0.55"
-              />
-
-              {/* Center ice home team logo watermark */}
-              {homeCenterLogo && (
-                <image
-                  href={homeCenterLogo}
-                  x="87"
-                  y="29.5"
-                  width="26"
-                  height="26"
-                  opacity="0.32"
-                  preserveAspectRatio="xMidYMid meet"
-                />
-              )}
-
-              {/* End-zone faceoff circles + hash marks + L-shaped restraining lines */}
-              {endZoneCircles.map(([cx, cy]) => (
-                <g key={`${cx}-${cy}`}>
-                  <circle
-                    cx={cx}
-                    cy={cy}
-                    r="15"
-                    fill="none"
-                    stroke="#ef4444"
-                    strokeOpacity="0.32"
-                    strokeWidth="0.6"
-                  />
-                  {/* Outer circle hash marks (top & bottom) */}
-                  <g stroke="#ef4444" strokeOpacity="0.35" strokeWidth="0.55">
-                    <line x1={cx - 2.8} y1={cy - 15} x2={cx - 2.8} y2={cy - 17} />
-                    <line x1={cx + 2.8} y1={cy - 15} x2={cx + 2.8} y2={cy - 17} />
-                    <line x1={cx - 2.8} y1={cy + 15} x2={cx - 2.8} y2={cy + 17} />
-                    <line x1={cx + 2.8} y1={cy + 15} x2={cx + 2.8} y2={cy + 17} />
-                  </g>
-                  {/* Inner faceoff dot L-brackets */}
-                  <g
-                    stroke="#ef4444"
-                    strokeOpacity="0.38"
-                    strokeWidth="0.5"
-                    fill="none"
-                  >
-                    <path
-                      d={`M ${cx - 4.5} ${cy - 1.5} H ${cx - 2} V ${cy - 3.5}`}
-                    />
-                    <path
-                      d={`M ${cx + 4.5} ${cy - 1.5} H ${cx + 2} V ${cy - 3.5}`}
-                    />
-                    <path
-                      d={`M ${cx - 4.5} ${cy + 1.5} H ${cx - 2} V ${cy + 3.5}`}
-                    />
-                    <path
-                      d={`M ${cx + 4.5} ${cy + 1.5} H ${cx + 2} V ${cy + 3.5}`}
-                    />
-                  </g>
-                  {/* Faceoff dot */}
-                  <circle
-                    cx={cx}
-                    cy={cy}
-                    r="1.05"
-                    fill="#ef4444"
-                    fillOpacity="0.5"
-                  />
-                </g>
-              ))}
-
-              {/* Neutral zone faceoff dots */}
-              {[
-                [80, 20.5],
-                [80, 64.5],
-                [120, 20.5],
-                [120, 64.5],
-              ].map(([cx, cy]) => (
-                <circle
-                  key={`${cx}-${cy}`}
-                  cx={cx}
-                  cy={cy}
-                  r="1"
-                  fill="#ef4444"
-                  fillOpacity="0.48"
-                />
-              ))}
-
-              {/* Authentic NHL Goal Creases (Rule 1.7: 6ft radius arc truncated flat at ±4ft) */}
-              <g>
-                <path
-                  d="M 11 38.5 L 15.47 38.5 A 6 6 0 0 1 15.47 46.5 L 11 46.5 Z"
-                  fill="#38bdf8"
-                  fillOpacity="0.22"
-                  stroke="#ef4444"
-                  strokeOpacity="0.55"
-                  strokeWidth="0.55"
-                />
-                {/* Left crease interior L-ticks */}
-                <line
-                  x1="15"
-                  y1="38.5"
-                  x2="15"
-                  y2="39.3"
-                  stroke="#ef4444"
-                  strokeOpacity="0.55"
-                  strokeWidth="0.45"
-                />
-                <line
-                  x1="15"
-                  y1="46.5"
-                  x2="15"
-                  y2="45.7"
-                  stroke="#ef4444"
-                  strokeOpacity="0.55"
-                  strokeWidth="0.45"
-                />
-
-                <path
-                  d="M 189 38.5 L 184.53 38.5 A 6 6 0 0 0 184.53 46.5 L 189 46.5 Z"
-                  fill="#38bdf8"
-                  fillOpacity="0.22"
-                  stroke="#ef4444"
-                  strokeOpacity="0.55"
-                  strokeWidth="0.55"
-                />
-                {/* Right crease interior L-ticks */}
-                <line
-                  x1="185"
-                  y1="38.5"
-                  x2="185"
-                  y2="39.3"
-                  stroke="#ef4444"
-                  strokeOpacity="0.55"
-                  strokeWidth="0.45"
-                />
-                <line
-                  x1="185"
-                  y1="46.5"
-                  x2="185"
-                  y2="45.7"
-                  stroke="#ef4444"
-                  strokeOpacity="0.55"
-                  strokeWidth="0.45"
-                />
-              </g>
-
-              {/* Authentic NHL Goal Nets (6ft mouth, rounded back) */}
-              <g
-                fill="currentColor"
-                fillOpacity="0.08"
-                stroke="currentColor"
-                strokeOpacity="0.5"
-                strokeWidth="0.6"
-              >
-                <path d="M 11 39.5 L 8.1 40.2 Q 7.4 42.5 8.1 44.8 L 11 45.5 Z" />
-                <path d="M 189 39.5 L 191.9 40.2 Q 192.6 42.5 191.9 44.8 L 189 45.5 Z" />
-              </g>
-
-              {/* End-board defending team labels: Away defends LEFT, Home defends RIGHT */}
-              <text
-                x="4.5"
-                y="42.5"
-                textAnchor="middle"
-                dominantBaseline="central"
-                transform="rotate(-90 4.5 42.5)"
-                className="fill-muted-foreground/50 text-[4.5px] font-black tracking-widest"
-              >
-                {awayTeam.abbrev}
-              </text>
-              <text
-                x="195.5"
-                y="42.5"
-                textAnchor="middle"
-                dominantBaseline="central"
-                transform="rotate(90 195.5 42.5)"
-                className="fill-muted-foreground/50 text-[4.5px] font-black tracking-widest"
-              >
-                {homeTeam.abbrev}
-              </text>
-
-              {/* Render non-goals first, goals on top */}
-              {[...filteredShots]
+            {/* Render non-goals first, goals on top */}
+            {[...filteredShots]
                 .sort((a, b) =>
                   a.type === "goal" ? 1 : b.type === "goal" ? -1 : 0
                 )
@@ -778,12 +494,11 @@ export function RinkShotMap({
                     </g>
                   );
                 })}
-            </g>
-          </svg>
+          </NhlRinkSvg>
         </div>
 
         {/* Legend */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[0.6875rem] text-muted-foreground">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1.5">
               <span className="size-3 rounded-full border-2 border-white bg-primary shadow-2xs" />
@@ -826,7 +541,7 @@ export function RinkShotMap({
                     variant={
                       selectedShot.type === "goal" ? "live-solid" : "secondary"
                     }
-                    className="px-1.5 text-[10px]"
+                    className="px-1.5 text-[0.625rem]"
                   >
                     {selectedShot.type === "goal"
                       ? "GOAL"
@@ -856,7 +571,7 @@ export function RinkShotMap({
                   )}
                 </div>
 
-                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
                   <span>{formatShotType(selectedShot.shotType)}</span>
                   {goalieName && (
                     <>
@@ -882,7 +597,7 @@ export function RinkShotMap({
               </div>
               {selectedShot.awayScore != null &&
                 selectedShot.homeScore != null && (
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-[0.6875rem] text-muted-foreground">
                     {awayTeam.abbrev} {selectedShot.awayScore}–
                     {selectedShot.homeScore} {homeTeam.abbrev}
                   </div>

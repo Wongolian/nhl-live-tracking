@@ -1,7 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import Image from "next/image";
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Star,
+} from "lucide-react";
 import { preload } from "swr";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,8 +23,9 @@ import { scoresKey } from "@/lib/cacheKeys";
 import { jsonFetcher } from "@/lib/fetcher";
 import { formatShortDay, formatSlateHeading } from "@/lib/game-helpers";
 import type { NhlGameWeekDay } from "@/lib/nhl";
+import { getTeamLogoUrl } from "@/lib/teams";
+import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
-import { FavoriteTeamPicker } from "./favorite-team-picker";
 
 export type ScoreboardStatusFilter = "all" | "live" | "upcoming" | "final";
 
@@ -30,10 +38,8 @@ interface ScoreboardToolbarProps {
   onSelectDate: (date: string) => void;
   onResetToToday: () => void;
   favoriteTeam: string | null;
-  onSelectFavorite: (abbrev: string | null) => void;
   onlyFavorite: boolean;
   onToggleOnlyFavorite: () => void;
-  onClearFavorite: () => void;
   gameCount: number;
   liveCount: number;
   upcomingCount: number;
@@ -53,10 +59,8 @@ export function ScoreboardToolbar({
   onSelectDate,
   onResetToToday,
   favoriteTeam,
-  onSelectFavorite,
   onlyFavorite,
   onToggleOnlyFavorite,
-  onClearFavorite,
   gameCount,
   liveCount,
   upcomingCount,
@@ -66,6 +70,7 @@ export function ScoreboardToolbar({
   allFinished,
   isValidating,
 }: ScoreboardToolbarProps) {
+  const isDark = useIsDarkTheme();
   const [calendarOpen, setCalendarOpen] = useState(false);
 
   const activeDate = selectedDate ?? currentDate ?? null;
@@ -126,13 +131,38 @@ export function ScoreboardToolbar({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 md:justify-end">
-          <FavoriteTeamPicker
-            favoriteTeam={favoriteTeam}
-            onlyFavorite={onlyFavorite}
-            onSelectFavorite={onSelectFavorite}
-            onToggleOnlyFavorite={onToggleOnlyFavorite}
-            onClearFavorite={onClearFavorite}
-          />
+          {favoriteTeam && (
+            <Button
+              type="button"
+              size="sm"
+              variant={onlyFavorite ? "default" : "outline"}
+              onClick={onToggleOnlyFavorite}
+              aria-pressed={onlyFavorite}
+              title={
+                onlyFavorite
+                  ? `Showing ${favoriteTeam} only — click to show all games`
+                  : `Filter to ${favoriteTeam} only`
+              }
+              className="h-8 gap-1.5 px-2.5 text-xs font-bold"
+            >
+              <Star
+                className={cn(
+                  "size-3.5",
+                  onlyFavorite
+                    ? "fill-current"
+                    : "fill-amber-400 text-amber-500"
+                )}
+              />
+              <Image
+                src={getTeamLogoUrl(favoriteTeam, isDark ? "dark" : "light")}
+                alt={favoriteTeam}
+                width={16}
+                height={16}
+                className="size-4 object-contain"
+              />
+              <span>{favoriteTeam}</span>
+            </Button>
+          )}
 
           <div className="flex shrink-0 items-center gap-1.5">
             {selectedDate && (
@@ -245,7 +275,7 @@ export function ScoreboardToolbar({
                     </span>
                     <span
                       className={cn(
-                        "rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none",
+                        "rounded px-1.5 py-0.5 text-[0.625rem] font-semibold leading-none",
                         isSelected
                           ? "bg-primary-foreground/20 text-primary-foreground"
                           : "bg-secondary text-muted-foreground"

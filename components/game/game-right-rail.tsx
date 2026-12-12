@@ -1,10 +1,11 @@
 "use client";
 
-import Image from "next/image";
+import { useState } from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Table,
   TableBody,
@@ -30,7 +31,7 @@ import type {
   NhlTeamBoxscoreStats,
   NhlTeamSummary,
 } from "@/lib/nhl";
-import { getTeamBarColor, getTeamLogoUrl } from "@/lib/teams";
+import { getDistinctTeamBarColors, getTeamBarColor } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
 
@@ -182,14 +183,11 @@ export function GameStatsBarCard({
   homeStats?: NhlTeamBoxscoreStats;
 }) {
   const isDark = useIsDarkTheme();
-  const awayColor = getTeamBarColor(awayTeam?.abbrev, isDark);
-  const homeColor = getTeamBarColor(homeTeam?.abbrev, isDark);
-  const awayLogo =
-    getTeamLogoUrl(awayTeam?.abbrev, isDark ? "dark" : "light") ||
-    awayTeam?.logo;
-  const homeLogo =
-    getTeamLogoUrl(homeTeam?.abbrev, isDark ? "dark" : "light") ||
-    homeTeam?.logo;
+  const [awayColor, homeColor] = getDistinctTeamBarColors(
+    awayTeam?.abbrev,
+    homeTeam?.abbrev,
+    isDark
+  );
 
   const rows = buildGameStatRows(
     teamGameStats,
@@ -204,38 +202,28 @@ export function GameStatsBarCard({
     <Card>
       <CardHeader className="pb-2.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            {awayLogo && (
-              <Image
-                src={awayLogo}
-                alt={awayTeam?.abbrev ?? "Away"}
-                width={22}
-                height={22}
-                unoptimized
-                className="size-5.5 object-contain"
-              />
-            )}
-            <span className="text-xs font-bold text-foreground">
+          <div className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="h-3.5 w-1 shrink-0 rounded-full"
+              style={{ backgroundColor: awayColor }}
+            />
+            <span className="text-xs font-extrabold tracking-tight text-foreground">
               {awayTeam?.abbrev}
             </span>
           </div>
 
           <CardTitle className="text-sm font-bold">Game Stats</CardTitle>
 
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-bold text-foreground">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-extrabold tracking-tight text-foreground">
               {homeTeam?.abbrev}
             </span>
-            {homeLogo && (
-              <Image
-                src={homeLogo}
-                alt={homeTeam?.abbrev ?? "Home"}
-                width={22}
-                height={22}
-                unoptimized
-                className="size-5.5 object-contain"
-              />
-            )}
+            <span
+              aria-hidden="true"
+              className="h-3.5 w-1 shrink-0 rounded-full"
+              style={{ backgroundColor: homeColor }}
+            />
           </div>
         </div>
       </CardHeader>
@@ -261,7 +249,7 @@ export function GameStatsBarCard({
                 >
                   {row.awayDisplay}
                 </span>
-                <span className="text-center text-[11px] font-medium text-muted-foreground">
+                <span className="text-center text-[0.6875rem] font-medium text-muted-foreground">
                   {row.label}
                 </span>
                 <span
@@ -296,7 +284,7 @@ export function GameStatsBarCard({
               </div>
 
               {(row.awaySub || row.homeSub) && (
-                <div className="flex items-center justify-between text-[10px] font-medium tabular-nums text-muted-foreground">
+                <div className="flex items-center justify-between text-[0.625rem] font-medium tabular-nums text-muted-foreground">
                   <span>{row.awaySub ?? ""}</span>
                   <span>{row.homeSub ?? ""}</span>
                 </div>
@@ -327,12 +315,12 @@ export function GameRightRail({
   isUpcoming: boolean;
 }) {
   const isDark = useIsDarkTheme();
-  const awayLogo =
-    getTeamLogoUrl(awayTeam?.abbrev, isDark ? "dark" : "light") ||
-    awayTeam?.logo;
-  const homeLogo =
-    getTeamLogoUrl(homeTeam?.abbrev, isDark ? "dark" : "light") ||
-    homeTeam?.logo;
+  const [periodView, setPeriodView] = useState<"goals" | "shots">("goals");
+  const [awayColor, homeColor] = getDistinctTeamBarColors(
+    awayTeam?.abbrev,
+    homeTeam?.abbrev,
+    isDark
+  );
 
   const linescorePeriods =
     rightRail?.linescore?.byPeriod ?? landing?.summary?.linescore?.byPeriod ?? [];
@@ -390,128 +378,122 @@ export function GameRightRail({
   const homeCoach = rightRail?.gameInfo?.homeTeam?.headCoach?.default;
 
   return (
-    <aside className="space-y-4 lg:sticky lg:top-[146px]">
-      {/* 1. Linescore */}
-      {!isUpcoming && linescorePeriods.length > 0 && (
-        <Card className="overflow-hidden">
-          <CardHeader className="px-4 pt-3.5 pb-2">
-            <CardTitle className="text-sm font-bold">Linescore</CardTitle>
-          </CardHeader>
-          <CardContent className="px-0 pt-0 pb-2">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="pl-4">Team</TableHead>
-                  {linescorePeriods.map((p, idx) => (
-                    <TableHead key={idx} className="text-center">
-                      {periodLabel(p, idx)}
-                    </TableHead>
-                  ))}
-                  <TableHead className="pr-4 text-right font-bold text-foreground">
-                    T
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {[
-                  {
-                    team: awayTeam,
-                    logo: awayLogo,
-                    total: awayTotalGoals,
-                    side: "away" as const,
-                  },
-                  {
-                    team: homeTeam,
-                    logo: homeLogo,
-                    total: homeTotalGoals,
-                    side: "home" as const,
-                  },
-                ].map(({ team, logo, total, side }) => (
-                  <TableRow key={side}>
-                    <TableCell className="pl-4">
-                      <Link
-                        href={team?.abbrev ? `/teams/${team.abbrev}` : "/teams"}
-                        className="inline-flex items-center gap-2 font-bold text-foreground hover:text-primary"
-                      >
-                        {logo && (
-                          <Image
-                            src={logo}
-                            alt=""
-                            width={18}
-                            height={18}
-                            unoptimized
-                            className="size-4.5 object-contain"
-                          />
-                        )}
-                        <span>{team?.abbrev}</span>
-                      </Link>
-                    </TableCell>
-                    {linescorePeriods.map((p, idx) => (
-                      <TableCell
-                        key={idx}
-                        className="text-center text-muted-foreground"
-                      >
-                        {p[side] ?? "—"}
-                      </TableCell>
-                    ))}
-                    <TableCell className="pr-4 text-right text-sm font-extrabold text-foreground">
-                      {total}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      )}
+    <aside className="space-y-4 lg:sticky lg:top-36.5">
+      {/* 1. Combined Linescore & Shots On Goal by Period */}
+      {!isUpcoming &&
+        (linescorePeriods.length > 0 || shotsByPeriod.length > 0) &&
+        (() => {
+          const activeView =
+            periodView === "shots" && shotsByPeriod.length > 0
+              ? "shots"
+              : linescorePeriods.length > 0
+                ? "goals"
+                : "shots";
+          const periods =
+            activeView === "shots" ? shotsByPeriod : linescorePeriods;
+          const awayTotal =
+            activeView === "shots" ? totalAwayShots : awayTotalGoals;
+          const homeTotal =
+            activeView === "shots" ? totalHomeShots : homeTotalGoals;
 
-      {/* 2. Shots On Goal by Period (NHL.com style) */}
-      {!isUpcoming && shotsByPeriod.length > 0 && (
-        <Card className="overflow-hidden">
-          <CardHeader className="px-4 pt-3.5 pb-2">
-            <CardTitle className="text-sm font-bold">Shots On Goal</CardTitle>
-          </CardHeader>
-          <CardContent className="px-0 pt-0 pb-2">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="pl-4">Period</TableHead>
-                  <TableHead className="text-center font-bold text-foreground">
-                    {awayTeam?.abbrev}
-                  </TableHead>
-                  <TableHead className="pr-4 text-center font-bold text-foreground">
-                    {homeTeam?.abbrev}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {shotsByPeriod.map((p, idx) => (
-                  <TableRow key={idx}>
-                    <TableCell className="pl-4 font-semibold text-muted-foreground">
-                      {periodLabel(p, idx)}
-                    </TableCell>
-                    <TableCell className="text-center text-foreground">
-                      {p.away ?? "—"}
-                    </TableCell>
-                    <TableCell className="pr-4 text-center text-foreground">
-                      {p.home ?? "—"}
-                    </TableCell>
-                  </TableRow>
-                ))}
-                <TableRow className="bg-muted/40 font-bold hover:bg-muted/40">
-                  <TableCell className="pl-4 text-foreground">Total</TableCell>
-                  <TableCell className="text-center text-foreground">
-                    {totalAwayShots}
-                  </TableCell>
-                  <TableCell className="pr-4 text-center text-foreground">
-                    {totalHomeShots}
-                  </TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      )}
+          return (
+            <Card className="overflow-hidden">
+              <CardHeader className="flex flex-row items-center justify-between gap-2 px-4 pt-3 pb-2">
+                <CardTitle className="text-sm font-bold">
+                  {activeView === "shots" ? "Shots On Goal" : "Linescore"}
+                </CardTitle>
+                {linescorePeriods.length > 0 && shotsByPeriod.length > 0 && (
+                  <ToggleGroup
+                    type="single"
+                    variant="outline"
+                    size="sm"
+                    value={activeView}
+                    onValueChange={(val) => {
+                      if (val === "goals" || val === "shots") {
+                        setPeriodView(val);
+                      }
+                    }}
+                  >
+                    <ToggleGroupItem
+                      value="goals"
+                      className="h-6 px-2 text-[0.6875rem] font-semibold"
+                    >
+                      Goals
+                    </ToggleGroupItem>
+                    <ToggleGroupItem
+                      value="shots"
+                      className="h-6 px-2 text-[0.6875rem] font-semibold"
+                    >
+                      Shots
+                    </ToggleGroupItem>
+                  </ToggleGroup>
+                )}
+              </CardHeader>
+              <CardContent className="px-0 pt-0 pb-2">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="pl-4">Team</TableHead>
+                      {periods.map((p, idx) => (
+                        <TableHead key={idx} className="text-center">
+                          {periodLabel(p, idx)}
+                        </TableHead>
+                      ))}
+                      <TableHead className="pr-4 text-right font-bold text-foreground">
+                        T
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {[
+                      {
+                        team: awayTeam,
+                        color: awayColor,
+                        total: awayTotal,
+                        side: "away" as const,
+                      },
+                      {
+                        team: homeTeam,
+                        color: homeColor,
+                        total: homeTotal,
+                        side: "home" as const,
+                      },
+                    ].map(({ team, color, total, side }) => (
+                      <TableRow key={side}>
+                        <TableCell className="pl-4">
+                          <Link
+                            href={
+                              team?.abbrev ? `/teams/${team.abbrev}` : "/teams"
+                            }
+                            className="inline-flex items-center gap-2 font-bold text-foreground hover:text-primary"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="h-3.5 w-1 shrink-0 rounded-full"
+                              style={{ backgroundColor: color }}
+                            />
+                            <span>{team?.abbrev}</span>
+                          </Link>
+                        </TableCell>
+                        {periods.map((p, idx) => (
+                          <TableCell
+                            key={idx}
+                            className="text-center tabular-nums text-muted-foreground"
+                          >
+                            {p[side] ?? "—"}
+                          </TableCell>
+                        ))}
+                        <TableCell className="pr-4 text-right text-sm font-extrabold tabular-nums text-foreground">
+                          {total}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          );
+        })()}
 
       {/* 3. Full Game Stats Comparison (SOG, FO%, PP%, PIM, Hits, Blocks, GV, TK) */}
       {!isUpcoming && (
@@ -575,56 +557,42 @@ export function GameRightRail({
               const live = isGameLive(g);
               const hasScore =
                 g.awayTeam?.score != null && g.homeTeam?.score != null;
-              const aLogo = g.awayTeam?.abbrev
-                ? getTeamLogoUrl(g.awayTeam.abbrev, isDark ? "dark" : "light")
-                : null;
-              const hLogo = g.homeTeam?.abbrev
-                ? getTeamLogoUrl(g.homeTeam.abbrev, isDark ? "dark" : "light")
-                : null;
+              const aColor = getTeamBarColor(g.awayTeam?.abbrev, isDark);
+              const hColor = getTeamBarColor(g.homeTeam?.abbrev, isDark);
 
               const inner = (
                 <div className="space-y-1.5 rounded-xl border border-border bg-muted/30 p-2.5 transition-colors hover:border-primary/40 hover:bg-accent/55">
-                  <div className="flex items-center justify-between font-semibold text-foreground">
+                  <div className="flex items-center justify-between font-bold text-foreground">
                     <span className="inline-flex items-center gap-1.5">
-                      {aLogo && (
-                        <Image
-                          src={aLogo}
-                          alt=""
-                          width={14}
-                          height={14}
-                          unoptimized
-                          className="size-3.5 object-contain"
-                        />
-                      )}
+                      <span
+                        aria-hidden="true"
+                        className="h-3 w-1 shrink-0 rounded-full"
+                        style={{ backgroundColor: aColor }}
+                      />
                       {g.awayTeam?.abbrev}
                     </span>
                     {hasScore && (
                       <span className="tabular-nums">{g.awayTeam?.score}</span>
                     )}
                   </div>
-                  <div className="flex items-center justify-between font-semibold text-foreground">
+                  <div className="flex items-center justify-between font-bold text-foreground">
                     <span className="inline-flex items-center gap-1.5">
-                      {hLogo && (
-                        <Image
-                          src={hLogo}
-                          alt=""
-                          width={14}
-                          height={14}
-                          unoptimized
-                          className="size-3.5 object-contain"
-                        />
-                      )}
+                      <span
+                        aria-hidden="true"
+                        className="h-3 w-1 shrink-0 rounded-full"
+                        style={{ backgroundColor: hColor }}
+                      />
                       {g.homeTeam?.abbrev}
                     </span>
                     {hasScore && (
                       <span className="tabular-nums">{g.homeTeam?.score}</span>
                     )}
                   </div>
-                  <div className="flex items-center justify-between pt-0.5 text-[10px] tabular-nums text-muted-foreground">
+                  <div className="flex items-center justify-between pt-0.5 text-[0.625rem] tabular-nums text-muted-foreground">
                     {live ? (
                       <Badge
                         variant="success-solid"
-                        className="px-1 py-0 text-[9px]"
+                        className="px-1 py-0 text-[0.5625rem]"
                       >
                         LIVE
                       </Badge>

@@ -1,5 +1,5 @@
 import { cacheLife } from "next/cache";
-import { NHL_API_BASE } from "./client";
+import { fetchWithTimeout, NHL_API_BASE } from "./client";
 import type { NhlLocalizedString } from "./types";
 
 export interface EdgeTeamMeasurement {
@@ -121,15 +121,18 @@ export interface EdgeTeamTop10Hub {
   zoneTimeTop10: EdgeTeamZoneTopRow[];
 }
 
-async function safeFetchJson<T>(url: string, fallback: T): Promise<T> {
+async function safeFetchJson<T>(
+  url: string,
+  fallback: T
+): Promise<{ data: T; ok: boolean }> {
   try {
-    const res = await fetch(url);
-    if (!res.ok) return fallback;
+    const res = await fetchWithTimeout(url);
+    if (!res.ok) return { data: fallback, ok: false };
     const ct = res.headers.get("content-type") ?? "";
-    if (!ct.includes("json")) return fallback;
-    return (await res.json()) as T;
+    if (!ct.includes("json")) return { data: fallback, ok: false };
+    return { data: (await res.json()) as T, ok: true };
   } catch {
-    return fallback;
+    return { data: fallback, ok: false };
   }
 }
 
@@ -142,18 +145,22 @@ export async function fetchEdgeTeamDetail(
     return null;
   }
 
-  const data = await safeFetchJson<EdgeTeamDetail | null>(
+  const { data, ok } = await safeFetchJson<EdgeTeamDetail | null>(
     `${NHL_API_BASE}/edge/team-detail/${teamId}/now`,
     null
   );
-  cacheLife("leagueData");
+  if (ok) {
+    cacheLife("leagueData");
+  } else {
+    cacheLife("liveScores");
+  }
   return data;
 }
 
 export async function fetchEdgeTeamTop10Hub(): Promise<EdgeTeamTop10Hub> {
   "use cache";
 
-  const [speedTop10, shotSpeedTop10, distanceTop10, zoneTimeTop10] =
+  const [speedRes, shotSpeedRes, distanceRes, zoneTimeRes] =
     await Promise.all([
       safeFetchJson<EdgeTeamSpeedTopRow[]>(
         `${NHL_API_BASE}/edge/team-skating-speed-top-10/all/max/now`,
@@ -173,11 +180,17 @@ export async function fetchEdgeTeamTop10Hub(): Promise<EdgeTeamTop10Hub> {
       ),
     ]);
 
-  cacheLife("leagueData");
+  const anyFailed =
+    !speedRes.ok || !shotSpeedRes.ok || !distanceRes.ok || !zoneTimeRes.ok;
+  if (anyFailed) {
+    cacheLife("liveScores");
+  } else {
+    cacheLife("leagueData");
+  }
   return {
-    speedTop10: Array.isArray(speedTop10) ? speedTop10 : [],
-    shotSpeedTop10: Array.isArray(shotSpeedTop10) ? shotSpeedTop10 : [],
-    distanceTop10: Array.isArray(distanceTop10) ? distanceTop10 : [],
-    zoneTimeTop10: Array.isArray(zoneTimeTop10) ? zoneTimeTop10 : [],
+    speedTop10: Array.isArray(speedRes.data) ? speedRes.data : [],
+    shotSpeedTop10: Array.isArray(shotSpeedRes.data) ? shotSpeedRes.data : [],
+    distanceTop10: Array.isArray(distanceRes.data) ? distanceRes.data : [],
+    zoneTimeTop10: Array.isArray(zoneTimeRes.data) ? zoneTimeRes.data : [],
   };
 }

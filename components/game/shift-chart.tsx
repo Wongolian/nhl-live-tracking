@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { formatSecondsToToi, parseToiSeconds } from "@/lib/formatters";
-import { PERIOD_NAMES } from "@/lib/gameStatus";
+import { formatPeriodLabel } from "@/lib/gameStatus";
 import type {
   NhlPlayByPlayResponse,
   NhlShiftEntry,
@@ -48,7 +48,7 @@ export function ShiftChart({
   const periods = useMemo(() => {
     const set = new Set<number>();
     for (const s of shifts) {
-      if (s.period > 0 && s.period <= 5) set.add(s.period);
+      if (s.period > 0) set.add(s.period);
     }
     return Array.from(set).sort((a, b) => a - b);
   }, [shifts]);
@@ -66,11 +66,27 @@ export function ShiftChart({
     getTeamLogoUrl(homeTeam?.abbrev, isDark ? "dark" : "light") ||
     homeTeam?.logo;
 
-  const periodLengthSec = effectivePeriod >= 4 ? 300 : 1200;
+  const periodLengthSec = useMemo(() => {
+    if (effectivePeriod <= 3) return 1200;
+    let maxEnd = 0;
+    for (const s of shifts) {
+      if (s.period === effectivePeriod) {
+        const end = parseToiSeconds(s.endTime);
+        if (end > maxEnd) maxEnd = end;
+      }
+    }
+    // Regular-season OT caps at 5:00 (300s); playoff OT periods run 20:00 (1200s)
+    const isPlayoff = playByPlay?.gameType === 3;
+    if (isPlayoff || maxEnd > 300) {
+      return Math.max(1200, maxEnd);
+    }
+    return 300;
+  }, [effectivePeriod, shifts, playByPlay?.gameType]);
 
   const playerRows = useMemo<PlayerShiftRow[]>(() => {
     const map = new Map<number, PlayerShiftRow>();
     for (const s of shifts) {
+      // NHL shiftcharts endpoint mixes goal/event rows into shifts[]; typeCode 517 marks actual ice-time shifts
       if (s.typeCode !== 517) continue; // 517 = standard shift
       if (s.period !== effectivePeriod) continue;
       if (activeTeam?.id && s.teamId !== activeTeam.id) continue;
@@ -140,7 +156,7 @@ export function ShiftChart({
           <div
             role="group"
             aria-label="Select team shifts"
-            className="inline-grid w-full grid-cols-2 rounded-xl border border-border bg-muted/60 p-1 sm:w-auto sm:min-w-[260px]"
+            className="inline-grid w-full grid-cols-2 rounded-xl border border-border bg-muted/60 p-1 sm:w-auto sm:min-w-65"
           >
             {[
               { side: "away" as const, team: awayTeam, logo: awayLogo },
@@ -181,20 +197,26 @@ export function ShiftChart({
         {/* Period selector */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
-            {periods.map((p) => (
-              <Button
-                key={p}
-                type="button"
-                size="xs"
-                variant={effectivePeriod === p ? "default" : "outline"}
-                onClick={() => setSelectedPeriod(p)}
-              >
-                {PERIOD_NAMES[p] ?? `P${p}`} Period
-              </Button>
-            ))}
+            {periods.map((p) => {
+              const label =
+                p <= 3
+                  ? formatPeriodLabel(null, p, "long")
+                  : formatPeriodLabel({ number: p, periodType: "OT" }, p, "short");
+              return (
+                <Button
+                  key={p}
+                  type="button"
+                  size="xs"
+                  variant={effectivePeriod === p ? "default" : "outline"}
+                  onClick={() => setSelectedPeriod(p)}
+                >
+                  {label}
+                </Button>
+              );
+            })}
           </div>
 
-          <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-3 text-[0.6875rem] text-muted-foreground">
             <span className="inline-flex items-center gap-1">
               <span className="h-3 w-0.5 bg-success" />
               Goal for
@@ -211,16 +233,16 @@ export function ShiftChart({
 
       <CardContent className="p-0">
         <div className="overflow-x-auto">
-          <div className="min-w-[540px] divide-y divide-border/60">
+          <div className="min-w-135 divide-y divide-border/60">
             {/* Time axis header */}
-            <div className="grid grid-cols-[150px_1fr_76px] items-center gap-3 bg-muted/35 px-4 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="grid grid-cols-[150px_1fr_76px] items-center gap-3 bg-muted/35 px-4 py-1.5 text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
               <span>Player</span>
               <div className="flex items-center justify-between tabular-nums">
                 <span>0:00</span>
-                <span>{effectivePeriod >= 4 ? "1:15" : "5:00"}</span>
-                <span>{effectivePeriod >= 4 ? "2:30" : "10:00"}</span>
-                <span>{effectivePeriod >= 4 ? "3:45" : "15:00"}</span>
-                <span>{effectivePeriod >= 4 ? "5:00" : "20:00"}</span>
+                <span>{formatSecondsToToi(Math.round(periodLengthSec * 0.25))}</span>
+                <span>{formatSecondsToToi(Math.round(periodLengthSec * 0.5))}</span>
+                <span>{formatSecondsToToi(Math.round(periodLengthSec * 0.75))}</span>
+                <span>{formatSecondsToToi(periodLengthSec)}</span>
               </div>
               <span className="text-right">TOI / SHF</span>
             </div>
@@ -285,7 +307,7 @@ export function ShiftChart({
                   })}
                 </div>
 
-                <div className="text-right text-[11px] tabular-nums text-muted-foreground">
+                <div className="text-right text-[0.6875rem] tabular-nums text-muted-foreground">
                   <span className="font-semibold text-foreground">
                     {formatSecondsToToi(row.totalSec)}
                   </span>{" "}

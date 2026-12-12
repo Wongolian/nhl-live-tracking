@@ -2,24 +2,46 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronUp, Pause, Play, RotateCcw } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  Loader2,
+  Pause,
+  Play,
+  RotateCcw,
+  Upload,
+  X,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { parseToiSeconds } from "@/lib/formatters";
 import {
   isShiftOnIceAtGoal,
   normalizeRinkCoordinates,
   parseSituationCode,
 } from "@/lib/goal-replay-utils";
+import {
+  buildNhlSpriteUrl,
+  parseSpriteReplayJson,
+  sampleSpriteReplay,
+  type ParsedSpriteReplay,
+} from "@/lib/sprite-replay";
 import type {
   NhlGoal,
   NhlPlayByPlayResponse,
   NhlRosterSpot,
   NhlShiftEntry,
 } from "@/lib/nhl";
-import { getTeamBarColor, getTeamLogoUrl } from "@/lib/teams";
+import { getDistinctTeamBarColors, getTeamLogoUrl } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
+import { NhlRinkSvg } from "./nhl-rink-svg";
 
 /* -------------------------------------------------------------------------- */
 /* Types & Math Helpers                                                       */
@@ -69,21 +91,8 @@ interface GoalReplayModel {
   strengthLabel: string | null;
   shotTypeLabel: string | null;
   homeCenterLogo: string | null;
+  nhlReplayUrl: string | null;
 }
-
-const END_ZONE_CIRCLES: [number, number][] = [
-  [31, 20.5],
-  [31, 64.5],
-  [169, 20.5],
-  [169, 64.5],
-];
-
-const NEUTRAL_DOTS: [number, number][] = [
-  [80, 20.5],
-  [80, 64.5],
-  [120, 20.5],
-  [120, 64.5],
-];
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -135,13 +144,13 @@ function formatShotType(raw?: string): string | null {
     .replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
-/** Deterministic pseudo-random offset in [-1, 1] from playerId so layout never jitters */
+/** Deterministic pseudo-random offset in [-1, 1] used to spread synthetic skater lanes without hydration drift. */
 function stableHash(seed: number): number {
   const s = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
   return (s - Math.floor(s)) * 2 - 1;
 }
 
-/** Pick a realistic offensive-zone passing origin for an assister given shot location & position */
+/** Synthesizes plausible offensive-zone passing origins when no optical sprite JSON is loaded. */
 function computeAssistOrigin(
   shotX: number,
   shotY: number,
@@ -153,7 +162,6 @@ function computeAssistOrigin(
   const jitter = stableHash(seed) * 4;
 
   if (position === "D") {
-    // Point pass from the offensive blue line
     return {
       x: clamp(131 + stableHash(seed + 3) * 5, 127, 142),
       y: clamp(topSide ? 24 + jitter : 61 + jitter, 14, 71),
@@ -161,7 +169,6 @@ function computeAssistOrigin(
   }
 
   if (isPrimary) {
-    // Primary assist: cross-ice royal-road feed or behind-the-net setup if shot is in low slot
     if (shotX >= 170 && Math.abs(shotY - 42.5) < 14) {
       return {
         x: clamp(183 + stableHash(seed + 1) * 4, 172, 191),
@@ -174,7 +181,6 @@ function computeAssistOrigin(
     };
   }
 
-  // Secondary assist: breakout / high-wall transition feed
   return {
     x: clamp(118 + stableHash(seed + 5) * 14, 96, 140),
     y: clamp(topSide ? 22 + jitter : 63 + jitter, 12, 73),
@@ -186,6 +192,7 @@ function computeAssistOrigin(
 /* -------------------------------------------------------------------------- */
 
 function buildGoalReplayModel(
+  gameId: string | number | undefined,
   goal: NhlGoal,
   playByPlay: NhlPlayByPlayResponse | null | undefined,
   shifts: NhlShiftEntry[],
@@ -210,12 +217,13 @@ function buildGoalReplayModel(
     ? playByPlay.homeTeam
     : playByPlay.awayTeam;
 
-  const scoringColor = getTeamBarColor(scoringTeam.abbrev, isDark, "#2563eb");
-  const rawOppColor = getTeamBarColor(defendingTeam.abbrev, isDark, "#dc2626");
-  const oppColor =
-    rawOppColor.toLowerCase() === scoringColor.toLowerCase()
-      ? "#f59e0b"
-      : rawOppColor;
+  const [scoringColor, oppColor] = getDistinctTeamBarColors(
+    scoringTeam.abbrev,
+    defendingTeam.abbrev,
+    isDark,
+    "#2563eb",
+    "#dc2626"
+  );
 
   const rosterMap = new Map<number, NhlRosterSpot>();
   for (const spot of playByPlay.rosterSpots ?? []) {
@@ -296,10 +304,7 @@ function buildGoalReplayModel(
 
   if (leadEvents.length === 0) return null;
 
-  // 2. Collect ALL on-ice players for both teams at the exact goal moment.
-  //    In NHL shiftcharts, post-goal faceoff shifts start at `start === goalSec`
-  //    while the players who were actually on the ice for the goal satisfy:
-  //    `start < goalSec && goalSec <= end` (or `start === 0` if goalSec === 0).
+  // 2. Collect ALL on-ice players for both teams at the exact goal moment
   const onIceMap = new Map<
     number,
     {
@@ -361,8 +366,7 @@ function buildGoalReplayModel(
     if (sh.typeCode !== 517 || sh.period !== goalPeriod) continue;
     const start = parseToiSeconds(sh.startTime);
     const end = parseToiSeconds(sh.endTime);
-    const isOnIce = isShiftOnIceAtGoal(start, end, goalSec);
-    if (isOnIce) {
+    if (isShiftOnIceAtGoal(start, end, goalSec)) {
       matchedShiftPlayers += 1;
       registerPlayer(
         sh.playerId,
@@ -375,7 +379,6 @@ function buildGoalReplayModel(
     }
   }
 
-  // Always guarantee scorer, assisters, and defending goalie are present
   if (scorerId) {
     registerPlayer(
       scorerId,
@@ -388,7 +391,6 @@ function buildGoalReplayModel(
   if (assist2Id) registerPlayer(assist2Id, true);
   if (defendingGoalieId) registerPlayer(defendingGoalieId, false);
 
-  // Only fall back to lead-up event actors if shiftcharts had no data for this goal
   if (matchedShiftPlayers === 0) {
     for (const ev of leadEvents) {
       if (ev.primaryPlayerId) {
@@ -408,10 +410,7 @@ function buildGoalReplayModel(
     }
   }
 
-  // Parse NHL 4-digit situationCode: [awayGoalies][awaySkaters][homeSkaters][homeGoalies]
-  // e.g. "1551" = 5v5 with both goalies, "1541" = 5v4, "0651" = away 6v5 pulled goalie
   const parsedSit = parseSituationCode(goalPlay.situationCode);
-
   const maxScoringSkaters = parsedSit
     ? isAwayScoring
       ? parsedSit.awaySkaters
@@ -433,8 +432,6 @@ function buildGoalReplayModel(
       : parsedSit.awayGoalies
     : 1;
 
-  // Enforce exact legal on-ice counts so a mid-play line-change overlap can never
-  // put extra skaters on the ice (keeps scorer/assisters first, then active shifts).
   const trimTeam = (
     isScoring: boolean,
     maxSkaters: number,
@@ -480,14 +477,18 @@ function buildGoalReplayModel(
   trimTeam(false, maxDefendingSkaters, maxDefendingGoalies);
 
   // 3. Build Puck Timeline Keyframes (t ∈ [0, 1])
-  //    [0.00 .. 0.76] build-up + passing sequence -> [0.76 .. 0.87] shot flight -> [0.87 .. 1.00] celebration
   const SHOT_T = 0.76;
   const GOAL_T = 0.87;
 
   const puckFrames: PuckKeyframe[] = [];
   const anchoredPlayerWaypoints = new Map<number, Waypoint[]>();
 
-  const addPlayerAnchor = (pid: number | null, t: number, x: number, y: number) => {
+  const addPlayerAnchor = (
+    pid: number | null,
+    t: number,
+    x: number,
+    y: number
+  ) => {
     if (!pid) return;
     if (!anchoredPlayerWaypoints.has(pid)) {
       anchoredPlayerWaypoints.set(pid, []);
@@ -495,13 +496,12 @@ function buildGoalReplayModel(
     anchoredPlayerWaypoints.get(pid)!.push({ t, x, y });
   };
 
-  const preGoalEvents = leadEvents.slice(0, -1).slice(-5); // up to 5 lead-up events
+  const preGoalEvents = leadEvents.slice(0, -1).slice(-5);
   const assist1Obj = assist1Id ? onIceMap.get(assist1Id) : undefined;
   const assist2Obj = assist2Id ? onIceMap.get(assist2Id) : undefined;
   const hasA2 = Boolean(assist2Obj);
   const hasA1 = Boolean(assist1Obj);
 
-  // Reserve clean passing window before SHOT_T for assisters
   const passingStartT = hasA2 ? 0.36 : hasA1 ? 0.48 : 0.54;
   const preEndT = preGoalEvents.length > 0 ? passingStartT - 0.08 : 0.0;
 
@@ -510,7 +510,8 @@ function buildGoalReplayModel(
       const frac =
         preGoalEvents.length === 1
           ? 0.08
-          : 0.04 + (idx / Math.max(1, preGoalEvents.length - 1)) * (preEndT - 0.04);
+          : 0.04 +
+            (idx / Math.max(1, preGoalEvents.length - 1)) * (preEndT - 0.04);
       const t = clamp(frac, 0.02, preEndT);
       puckFrames.push({
         t,
@@ -532,15 +533,44 @@ function buildGoalReplayModel(
     });
   }
 
-  // Insert Secondary Assist -> Primary Assist -> Scorer passing chain
+  // Classify play archetype so breakaways & rushes keep trailing skaters in D/neutral zones
+  const firstPreEvent = preGoalEvents[0];
+  const hasRecentOzoneCycle = preGoalEvents.some(
+    (ev) =>
+      ev.x >= 125 &&
+      (ev.typeDescKey === "shot-on-goal" ||
+        ev.typeDescKey === "missed-shot" ||
+        ev.typeDescKey === "blocked-shot" ||
+        ev.typeDescKey === "faceoff")
+  );
+  const startsOutsideOzone = Boolean(firstPreEvent && firstPreEvent.x < 120);
+  const isBreakaway =
+    !hasA1 &&
+    !hasA2 &&
+    !hasRecentOzoneCycle &&
+    (preGoalEvents.length === 0 || startsOutsideOzone);
+  const isRush = !isBreakaway && startsOutsideOzone;
+
   if (assist2Obj) {
-    const a2Pos = computeAssistOrigin(
+    const baseA2 = computeAssistOrigin(
       shotX,
       shotY,
       assist2Obj.position,
       false,
       assist2Obj.id
     );
+    const a2Pos = isRush
+      ? {
+          x: clamp(
+            firstPreEvent
+              ? firstPreEvent.x + 18
+              : 74 + stableHash(assist2Obj.id) * 14,
+            44,
+            106
+          ),
+          y: baseA2.y,
+        }
+      : baseA2;
     const tA2 = preGoalEvents.length > 0 ? 0.38 : 0.14;
     puckFrames.push({
       t: tA2,
@@ -562,11 +592,7 @@ function buildGoalReplayModel(
       true,
       assist1Obj.id
     );
-    const tA1 = hasA2
-      ? 0.56
-      : preGoalEvents.length > 0
-        ? 0.5
-        : 0.24;
+    const tA1 = hasA2 ? 0.56 : preGoalEvents.length > 0 ? 0.5 : 0.24;
     puckFrames.push({
       t: tA1,
       x: a1Pos.x,
@@ -579,26 +605,23 @@ function buildGoalReplayModel(
     addPlayerAnchor(assist1Obj.id, tA1, a1Pos.x, a1Pos.y);
   }
 
-  // If unassisted & no lead-up events, create a smooth skate-in drive by the scorer!
   if (puckFrames.length === 0 && scorerId) {
-    const startX = clamp(shotX - 38, 84, 152);
-    const startY = clamp(shotY + (shotY > 42.5 ? 10 : -10), 12, 73);
+    const startX = clamp(shotX - 62, 88, 122);
+    const startY = clamp(shotY + (shotY > 42.5 ? 8 : -8), 14, 71);
     puckFrames.push({
       t: 0.08,
       x: startX,
       y: startY,
       carrierId: scorerId,
-      label: "Zone Entry",
+      label: isBreakaway ? "Breakaway" : "Zone Entry",
       time: goalPlay.timeInPeriod ?? "",
     });
     addPlayerAnchor(scorerId, 0.08, startX, startY);
   }
 
-  // Shot release keyframe (EXACT NHL play-by-play goal coordinates!)
   const scorerObj = scorerId ? onIceMap.get(scorerId) : undefined;
   const shotLabel = formatShotType(goalDetails?.shotType ?? goal.shotType);
 
-  // Brief carry into shot spot so scorer clearly receives pass before shooting
   if (puckFrames.length > 0) {
     const prev = puckFrames[puckFrames.length - 1];
     if (prev.carrierId !== scorerId) {
@@ -630,7 +653,6 @@ function buildGoalReplayModel(
   });
   addPlayerAnchor(scorerId, SHOT_T, shotX, shotY);
 
-  // Puck crosses goal line into the back of the net!
   puckFrames.push({
     t: GOAL_T,
     x: 191.2,
@@ -641,7 +663,6 @@ function buildGoalReplayModel(
     isGoal: true,
   });
 
-  // Hold puck in net during celebration
   puckFrames.push({
     t: 1.0,
     x: 191.2,
@@ -654,7 +675,7 @@ function buildGoalReplayModel(
 
   puckFrames.sort((a, b) => a.t - b.t);
 
-  // 4. Generate smooth, realistic hockey formations & gliding paths for EVERY player on the ice!
+  // 4. Zone-aware formations & gliding paths for every player on the ice
   const allPlayers = Array.from(onIceMap.values());
   const attackSkaters = allPlayers.filter(
     (p) => p.isScoringTeam && p.role !== "goalie"
@@ -663,7 +684,6 @@ function buildGoalReplayModel(
     (p) => !p.isScoringTeam && p.role !== "goalie"
   );
 
-  // Assign slot roles for non-anchored supporting attackers & defenders
   const attackNonPrimary = attackSkaters.filter((p) => p.role === "skater");
   const attackForwards = attackNonPrimary.filter((p) => p.position !== "D");
   const attackD = attackNonPrimary.filter((p) => p.position === "D");
@@ -671,40 +691,93 @@ function buildGoalReplayModel(
   const defendForwards = defendSkaters.filter((p) => p.position !== "D");
   const defendD = defendSkaters.filter((p) => p.position === "D");
 
-  // Offensive support slots (net-front, weak-side circle, high slot, left point, right point)
-  const attackForwardSlots: [number, number][] = [
-    [179, shotY < 42.5 ? 47 : 38], // net-front screen / backdoor
-    [164, shotY < 42.5 ? 64 : 21], // weak-side wing
-    [152, 42.5], // high slot bumper
-    [146, shotY < 42.5 ? 20 : 65], // strong-side wall
-  ];
-  const attackDSlots: [number, number][] = [
-    [131, 25], // left point
-    [131, 60], // right point
-    [135, 42.5], // center point
-  ];
+  const attackForwardSlots: [number, number][] = isBreakaway
+    ? [
+        [114, shotY < 42.5 ? 58 : 27],
+        [98, shotY < 42.5 ? 24 : 61],
+        [86, 42.5],
+        [78, shotY < 42.5 ? 64 : 21],
+      ]
+    : isRush
+      ? [
+          [156, shotY < 42.5 ? 60 : 25],
+          [134, 42.5],
+          [116, shotY < 42.5 ? 22 : 63],
+          [104, 42.5],
+        ]
+      : [
+          [179, shotY < 42.5 ? 47 : 38],
+          [164, shotY < 42.5 ? 64 : 21],
+          [152, 42.5],
+          [146, shotY < 42.5 ? 20 : 65],
+        ];
 
-  // Defensive box/coverage slots
-  const defendDSlots: [number, number][] = [
-    [176, shotY < 42.5 ? 36 : 49], // strong-side D angling shooter
-    [179, shotY < 42.5 ? 50 : 35], // net-front weak-side D
-    [168, 42.5], // slot D
-  ];
-  const defendForwardSlots: [number, number][] = [
-    [158, shotY < 42.5 ? 31 : 54], // center collapsing into slot
-    [144, 24], // high wing covering point
-    [144, 61], // weak-side wing covering point
-    [162, 42.5], // extra backchecker
-  ];
+  const attackDSlots: [number, number][] = isBreakaway
+    ? [
+        [74, 28],
+        [66, 57],
+        [70, 42.5],
+      ]
+    : isRush
+      ? [
+          [114, 26],
+          [102, 59],
+          [108, 42.5],
+        ]
+      : [
+          [131, 25],
+          [131, 60],
+          [135, 42.5],
+        ];
+
+  const defendDSlots: [number, number][] = isBreakaway
+    ? [
+        [
+          clamp(shotX - 24, 118, 146),
+          clamp(shotY + (shotY < 42.5 ? 6 : -6), 16, 69),
+        ],
+        [clamp(shotX - 36, 106, 134), shotY < 42.5 ? 56 : 29],
+        [118, 42.5],
+      ]
+    : isRush
+      ? [
+          [clamp(shotX - 8, 148, 174), shotY < 42.5 ? 36 : 49],
+          [154, shotY < 42.5 ? 54 : 31],
+          [146, 42.5],
+        ]
+      : [
+          [176, shotY < 42.5 ? 36 : 49],
+          [179, shotY < 42.5 ? 50 : 35],
+          [168, 42.5],
+        ];
+
+  const defendForwardSlots: [number, number][] = isBreakaway
+    ? [
+        [108, 42.5],
+        [92, 24],
+        [86, 61],
+        [78, 42.5],
+      ]
+    : isRush
+      ? [
+          [136, shotY < 42.5 ? 32 : 53],
+          [118, 24],
+          [112, 61],
+          [104, 42.5],
+        ]
+      : [
+          [158, shotY < 42.5 ? 31 : 54],
+          [144, 24],
+          [144, 61],
+          [162, 42.5],
+        ];
 
   const firstPuck = puckFrames[0];
-  const shiftFromStartX = clamp(firstPuck.x - 155, -75, 0);
+  const shiftFromStartX = clamp(firstPuck.x - 155, -100, 0);
 
   const simulatedPlayers: SimulatedPlayer[] = allPlayers.map((p) => {
-    // Goalies
     if (p.role === "goalie") {
       if (p.isScoringTeam) {
-        // Attacking team's goalie sits in opposite left crease
         return {
           ...p,
           waypoints: [
@@ -715,29 +788,31 @@ function buildGoalReplayModel(
         };
       }
 
-      // Defending goalie actively squares up to puck across the timeline!
-      const goalieWaypoints: Waypoint[] = [0, 0.25, 0.5, SHOT_T, GOAL_T, 1].map(
-        (tSample) => {
-          const pk = samplePath(puckFrames, tSample, true);
-          const angleY = clamp(42.5 + (pk.y - 42.5) * 0.14, 39.2, 45.8);
-          const depthX =
-            tSample >= GOAL_T
-              ? 186.8
-              : clamp(185.5 - (190 - pk.x) * 0.03, 183.0, 186.2);
-          return { t: tSample, x: depthX, y: angleY };
-        }
-      );
+      const goalieWaypoints: Waypoint[] = [
+        0,
+        0.25,
+        0.5,
+        SHOT_T,
+        GOAL_T,
+        1,
+      ].map((tSample) => {
+        const pk = samplePath(puckFrames, tSample, true);
+        const angleY = clamp(42.5 + (pk.y - 42.5) * 0.14, 39.2, 45.8);
+        const depthX =
+          tSample >= GOAL_T
+            ? 186.8
+            : clamp(185.5 - (190 - pk.x) * 0.03, 183.0, 186.2);
+        return { t: tSample, x: depthX, y: angleY };
+      });
       return { ...p, waypoints: goalieWaypoints };
     }
 
-    // Skaters: start from any real recorded play-by-play anchors
     const anchors = [...(anchoredPlayerWaypoints.get(p.id) ?? [])].sort(
       (a, b) => a.t - b.t
     );
     const jitterX = stableHash(p.id * 3) * 3.5;
     const jitterY = stableHash(p.id * 7) * 3.5;
 
-    // Determine target offensive/defensive zone slot at shot time (t = SHOT_T)
     let endX = 155;
     let endY = 42.5;
 
@@ -747,36 +822,40 @@ function buildGoalReplayModel(
         endY = shotY;
       } else if (p.role === "assist1" || p.role === "assist2") {
         const lastAnchor = anchors[anchors.length - 1];
+        const minAssistX = isRush ? 55 : 128;
         endX = lastAnchor
-          ? clamp(lastAnchor.x + 6, 128, 186)
-          : clamp(shotX - 14, 130, 184);
+          ? clamp(lastAnchor.x + (isRush ? 14 : 6), minAssistX, 186)
+          : clamp(shotX - 14, minAssistX, 184);
         endY = lastAnchor
           ? clamp(lastAnchor.y + (42.5 - lastAnchor.y) * 0.22, 12, 73)
           : clamp(85 - shotY, 14, 71);
       } else if (p.position === "D") {
         const idx = attackD.findIndex((d) => d.id === p.id);
         const slot = attackDSlots[Math.max(0, idx) % attackDSlots.length];
-        endX = clamp(slot[0] + jitterX, 126, 144);
+        endX = clamp(slot[0] + jitterX, isBreakaway || isRush ? 45 : 126, 144);
         endY = clamp(slot[1] + jitterY, 12, 73);
       } else {
         const idx = attackForwards.findIndex((f) => f.id === p.id);
         const slot =
           attackForwardSlots[Math.max(0, idx) % attackForwardSlots.length];
-        endX = clamp(slot[0] + jitterX, 140, 184);
+        endX = clamp(slot[0] + jitterX, isBreakaway || isRush ? 60 : 140, 184);
         endY = clamp(slot[1] + jitterY, 12, 73);
       }
     } else {
       if (p.position === "D") {
         const idx = defendD.findIndex((d) => d.id === p.id);
         const slot = defendDSlots[Math.max(0, idx) % defendDSlots.length];
-        // Blend slightly toward shooter on strong-side D
         endX = clamp(
-          idx === 0 ? (slot[0] + shotX + 10) / 2 : slot[0] + jitterX,
-          156,
+          !isBreakaway && idx === 0
+            ? (slot[0] + shotX + 10) / 2
+            : slot[0] + jitterX,
+          isBreakaway ? 98 : isRush ? 136 : 156,
           184
         );
         endY = clamp(
-          idx === 0 ? (slot[1] + shotY) / 2 : slot[1] + jitterY,
+          !isBreakaway && idx === 0
+            ? (slot[1] + shotY) / 2
+            : slot[1] + jitterY,
           14,
           71
         );
@@ -784,29 +863,33 @@ function buildGoalReplayModel(
         const idx = defendForwards.findIndex((f) => f.id === p.id);
         const slot =
           defendForwardSlots[Math.max(0, idx) % defendForwardSlots.length];
-        endX = clamp(slot[0] + jitterX, 134, 174);
+        endX = clamp(
+          slot[0] + jitterX,
+          isBreakaway ? 68 : isRush ? 96 : 134,
+          174
+        );
         endY = clamp(slot[1] + jitterY, 12, 73);
       }
     }
 
     const waypoints: Waypoint[] = [];
 
-    // Ensure t = 0 start position (gliding in smoothly with the play's starting zone!)
     if (anchors.length === 0 || anchors[0].t > 0.05) {
       const firstRefX = anchors.length > 0 ? anchors[0].x : endX;
       const firstRefY = anchors.length > 0 ? anchors[0].y : endY;
+      const travelBack = isBreakaway ? 34 : isRush ? 38 : 16;
       const startX = clamp(
-        firstRefX + shiftFromStartX * 0.65 - (p.isScoringTeam ? 16 : 10),
-        48,
+        firstRefX +
+          shiftFromStartX * (isBreakaway || isRush ? 0.35 : 0.65) -
+          (p.isScoringTeam ? travelBack : travelBack * 0.75),
+        26,
         184
       );
       const startY = clamp(firstRefY + jitterY * 1.4, 10, 75);
       waypoints.push({ t: 0, x: startX, y: startY });
     }
 
-    // Add every exact recorded play-by-play anchor
     for (const a of anchors) {
-      // Avoid duplicate t collisions
       if (
         waypoints.length > 0 &&
         Math.abs(waypoints[waypoints.length - 1].t - a.t) < 0.02
@@ -817,32 +900,29 @@ function buildGoalReplayModel(
       }
     }
 
-    // Add mid-sequence glide point if player has no anchors near middle
     const hasMid = waypoints.some((w) => w.t >= 0.3 && w.t <= 0.65);
     if (!hasMid) {
       const first = waypoints[0];
       waypoints.push({
         t: 0.44,
-        x: clamp((first.x + endX) / 2 + jitterX * 0.6, 55, 184),
+        x: clamp((first.x + endX) / 2 + jitterX * 0.6, 28, 184),
         y: clamp((first.y + endY) / 2 - jitterY * 0.7, 10, 75),
       });
     }
 
-    // Ensure target slot at shot release (t = SHOT_T)
     const hasShotAnchor = waypoints.some((w) => Math.abs(w.t - SHOT_T) < 0.03);
     if (!hasShotAnchor) {
       waypoints.push({ t: SHOT_T, x: endX, y: endY });
     }
 
-    // Post-shot follow-through / celebration glide (t = 1.0)
-    const shotPt = waypoints[waypoints.length - 1];
+    // Sort before locating shotPt so inserting t=0.44 after SHOT_T never mis-anchors celebrations.
+    waypoints.sort((a, b) => a.t - b.t);
+    const shotPt =
+      waypoints.find((w) => Math.abs(w.t - SHOT_T) < 0.03) ??
+      waypoints[waypoints.length - 1];
     const celebX = p.isScoringTeam
-      ? clamp(
-          shotPt.x + (p.role === "scorer" ? 6 : 4),
-          125,
-          185
-        )
-      : clamp(shotPt.x + 2, 130, 185);
+      ? clamp(shotPt.x + (p.role === "scorer" ? 6 : 5), 28, 185)
+      : clamp(shotPt.x + 3, 28, 185);
     const celebY = p.isScoringTeam
       ? clamp(shotPt.y + (42.5 - shotPt.y) * 0.14, 10, 75)
       : clamp(shotPt.y, 10, 75);
@@ -853,7 +933,6 @@ function buildGoalReplayModel(
     return { ...p, waypoints };
   });
 
-  // Sort render order so goalies & supporting skaters draw first, assisters & scorer draw on top!
   const roleOrder: Record<PlayerRole, number> = {
     goalie: 0,
     skater: 1,
@@ -863,7 +942,6 @@ function buildGoalReplayModel(
   };
   simulatedPlayers.sort((a, b) => roleOrder[a.role] - roleOrder[b.role]);
 
-  // Strength badge (prefer official situationCode counts)
   const atkCount = parsedSit ? maxScoringSkaters : attackSkaters.length;
   const defCount = parsedSit ? maxDefendingSkaters : defendSkaters.length;
   const rawStr = goal.strength?.toUpperCase();
@@ -881,6 +959,11 @@ function buildGoalReplayModel(
     playByPlay.homeTeam.logo ||
     null;
 
+  const resolvedGameId = gameId ?? playByPlay.id;
+  const nhlReplayUrl = resolvedGameId
+    ? `https://www.nhl.com/ppt-replay/goal/${resolvedGameId}/${goal.eventId}`
+    : null;
+
   return {
     players: simulatedPlayers,
     puckFrames,
@@ -894,6 +977,7 @@ function buildGoalReplayModel(
     strengthLabel,
     shotTypeLabel: shotLabel,
     homeCenterLogo,
+    nhlReplayUrl,
   };
 }
 
@@ -905,10 +989,12 @@ const BASE_DURATION_MS = 5600;
 const SPEED_OPTIONS = [0.5, 1, 1.5] as const;
 
 export function GoalSequenceVisualizer({
+  gameId,
   goal,
   playByPlay,
   shifts = [],
 }: {
+  gameId?: string | number;
   goal: NhlGoal;
   playByPlay?: NhlPlayByPlayResponse | null;
   shifts?: NhlShiftEntry[];
@@ -920,16 +1006,138 @@ export function GoalSequenceVisualizer({
   const [speed, setSpeed] = useState<(typeof SPEED_OPTIONS)[number]>(1);
   const [progress, setProgress] = useState(0);
   const [hoveredPlayerId, setHoveredPlayerId] = useState<number | null>(null);
+  const [spriteReplay, setSpriteReplay] = useState<ParsedSpriteReplay | null>(
+    null
+  );
+  const [spriteDismissed, setSpriteDismissed] = useState(false);
+  const [spriteLoading, setSpriteLoading] = useState(false);
+  const [spritePopoverOpen, setSpritePopoverOpen] = useState(false);
+  const [spritePaste, setSpritePaste] = useState("");
+  const [spriteError, setSpriteError] = useState<string | null>(null);
 
   const rafRef = useRef<number | null>(null);
   const lastFrameRef = useRef<number | null>(null);
 
   const model = useMemo(
-    () => buildGoalReplayModel(goal, playByPlay, shifts, isDark),
-    [goal, playByPlay, shifts, isDark]
+    () => buildGoalReplayModel(gameId, goal, playByPlay, shifts, isDark),
+    [gameId, goal, playByPlay, shifts, isDark]
   );
 
-  // Smooth 60fps animation loop
+  const rawSpriteUrl = useMemo(
+    () => buildNhlSpriteUrl(gameId, goal.eventId),
+    [gameId, goal.eventId]
+  );
+
+  // Reset loaded sprite data when the underlying goal/game changes
+  const [prevSpriteUrl, setPrevSpriteUrl] = useState(rawSpriteUrl);
+  if (rawSpriteUrl !== prevSpriteUrl) {
+    setPrevSpriteUrl(rawSpriteUrl);
+    setSpriteReplay(null);
+    setSpriteDismissed(false);
+    setSpriteError(null);
+    setSpriteLoading(false);
+  }
+
+  // Automatically load live optical-tracking sprite JSON when expanded
+  useEffect(() => {
+    if (!expanded || !rawSpriteUrl || spriteReplay || spriteDismissed) return;
+
+    const controller = new AbortController();
+    let cancelled = false;
+
+    async function fetchSprite() {
+      setSpriteLoading(true);
+      setSpriteError(null);
+
+      try {
+        const res = await fetch(
+          `/api/nhle-sprite?url=${encodeURIComponent(rawSpriteUrl!)}`,
+          { signal: controller.signal }
+        );
+        const json: unknown = await res.json();
+
+        if (cancelled) return;
+
+        if (!res.ok) {
+          const msg =
+            typeof json === "object" && json !== null && "error" in json
+              ? String((json as { error: unknown }).error)
+              : `HTTP ${res.status}`;
+          throw new Error(msg);
+        }
+
+        const parsed = parseSpriteReplayJson(json);
+        if (!parsed) {
+          throw new Error("Unrecognized sprite JSON format.");
+        }
+
+        setSpriteReplay(parsed);
+        setProgress(0);
+        setPlaying(true);
+      } catch (err) {
+        if (cancelled || controller.signal.aborted) return;
+        setSpriteError(
+          err instanceof Error
+            ? err.message
+            : "Could not load sprite tracking JSON."
+        );
+      } finally {
+        if (!cancelled && !controller.signal.aborted) {
+          setSpriteLoading(false);
+        }
+      }
+    }
+
+    fetchSprite();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [expanded, rawSpriteUrl, spriteReplay, spriteDismissed]);
+
+  const rosterLookup = useMemo(() => {
+    const map = new Map<number, NhlRosterSpot>();
+    for (const r of playByPlay?.rosterSpots ?? []) {
+      map.set(r.playerId, r);
+    }
+    return map;
+  }, [playByPlay?.rosterSpots]);
+
+  const handleParseSpriteText = (text: string) => {
+    setSpriteError(null);
+    try {
+      const json: unknown = JSON.parse(text);
+      const parsed = parseSpriteReplayJson(json);
+      if (!parsed) {
+        setSpriteError("Unrecognized sprite JSON format.");
+        return;
+      }
+      setSpriteReplay(parsed);
+      setProgress(0);
+      setPlaying(true);
+      setSpritePaste("");
+      setSpritePopoverOpen(false);
+    } catch {
+      setSpriteError("Invalid JSON — please upload or paste the full sprite file.");
+    }
+  };
+
+  const handleSpriteFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        handleParseSpriteText(reader.result);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  const durationMs = spriteReplay ? spriteReplay.durationMs : BASE_DURATION_MS;
+
   useEffect(() => {
     if (!expanded || !playing || !model) {
       lastFrameRef.current = null;
@@ -944,7 +1152,7 @@ export function GoalSequenceVisualizer({
       lastFrameRef.current = now;
 
       setProgress((prev) => {
-        const next = prev + (dt * speed) / BASE_DURATION_MS;
+        const next = prev + (dt * speed) / durationMs;
         return next >= 1 ? next - 1 : next;
       });
 
@@ -956,49 +1164,97 @@ export function GoalSequenceVisualizer({
       if (rafRef.current != null) window.cancelAnimationFrame(rafRef.current);
       lastFrameRef.current = null;
     };
-  }, [expanded, playing, speed, model]);
+  }, [expanded, playing, speed, model, durationMs]);
 
   if (!model) return null;
 
-  // Sample current puck position + fading trail
-  const puck = samplePath(model.puckFrames, progress, true);
+  const spriteSample = spriteReplay
+    ? sampleSpriteReplay(spriteReplay, progress)
+    : null;
+
+  const puck = spriteSample
+    ? spriteSample.puck
+    : samplePath(model.puckFrames, progress, true);
   const trailPoints: string[] = [];
-  const trailSteps = 12;
-  const trailSpan = progress >= model.shotT ? 0.14 : 0.12;
-  for (let i = 0; i <= trailSteps; i++) {
-    const tTrail = clamp(
-      progress - trailSpan + (i / trailSteps) * trailSpan,
-      0,
-      progress
-    );
-    const pt = samplePath(model.puckFrames, tTrail, true);
-    trailPoints.push(`${pt.x.toFixed(1)},${pt.y.toFixed(1)}`);
+  if (spriteSample) {
+    trailPoints.push(...spriteSample.trailPoints);
+  } else {
+    const trailSteps = 12;
+    const trailSpan = progress >= model.shotT ? 0.14 : 0.12;
+    for (let i = 0; i <= trailSteps; i++) {
+      const tTrail = clamp(
+        progress - trailSpan + (i / trailSteps) * trailSpan,
+        0,
+        progress
+      );
+      const pt = samplePath(model.puckFrames, tTrail, true);
+      trailPoints.push(`${pt.x.toFixed(1)},${pt.y.toFixed(1)}`);
+    }
   }
 
-  // Active phase label & puck carrier
   let activeFrame = model.puckFrames[0];
   for (const frame of model.puckFrames) {
     if (progress >= frame.t) activeFrame = frame;
     else break;
   }
-  const activeCarrierId =
-    progress < model.shotT + 0.01 ? activeFrame.carrierId : null;
-  const isShotInFlight = progress >= model.shotT && progress < model.goalT;
-  const isGoalScored = progress >= model.goalT;
+  const activeCarrierId = spriteSample
+    ? null
+    : progress < model.shotT + 0.01
+      ? activeFrame.carrierId
+      : null;
+  const isShotInFlight = spriteSample
+    ? false
+    : progress >= model.shotT && progress < model.goalT;
+  const effectiveGoalT = spriteReplay ? spriteReplay.goalT : model.goalT;
+  const isGoalScored = spriteSample
+    ? spriteSample.isGoalScored
+    : progress >= model.goalT;
   const goalPulse = isGoalScored
-    ? clamp((progress - model.goalT) / (1 - model.goalT), 0, 1)
+    ? clamp((progress - effectiveGoalT) / Math.max(0.02, 1 - effectiveGoalT), 0, 1)
     : 0;
 
-  // Completed pass lines (show faint tactical lines between completed puck keyframes)
-  const completedPasses = model.puckFrames.filter(
-    (f) => f.t <= progress && !f.isGoal
-  );
+  const completedPasses = spriteSample
+    ? []
+    : model.puckFrames.filter((f) => f.t <= progress && !f.isGoal);
 
-  // Sample all on-ice player positions at current progress
-  const renderedPlayers = model.players.map((p) => {
-    const pos = samplePath(p.waypoints, progress, false);
-    return { ...p, x: pos.x, y: pos.y };
-  });
+  const assist1Id = goal.assists?.[0]?.playerId;
+  const assist2Id = goal.assists?.[1]?.playerId;
+
+  const renderedPlayers = spriteSample
+    ? spriteSample.players.map((sp) => {
+        const spot = rosterLookup.get(sp.playerId);
+        const first = spot?.firstName?.default ?? "";
+        const last = spot?.lastName?.default ?? "";
+        const shortName = last
+          ? `${first ? `${first[0]}. ` : ""}${last}`
+          : `#${sp.sweaterNumber}`;
+        const position = spot?.positionCode ?? "";
+        const role: PlayerRole =
+          sp.playerId === goal.playerId
+            ? "scorer"
+            : sp.playerId === assist1Id
+              ? "assist1"
+              : sp.playerId === assist2Id
+                ? "assist2"
+                : position === "G"
+                  ? "goalie"
+                  : "skater";
+        return {
+          id: sp.playerId,
+          name: `${first} ${last}`.trim() || shortName,
+          shortName,
+          sweaterNumber: sp.sweaterNumber,
+          position,
+          isScoringTeam: sp.teamAbbrev === model.scoringAbbrev,
+          role,
+          x: sp.x,
+          y: sp.y,
+        };
+      })
+    : model.players.map((p) => {
+        const pos = samplePath(p.waypoints, progress, false);
+        return { ...p, x: pos.x, y: pos.y };
+      });
 
   const focusedPlayer =
     (hoveredPlayerId != null
@@ -1010,8 +1266,39 @@ export function GoalSequenceVisualizer({
     renderedPlayers.find((p) => p.role === "scorer") ??
     null;
 
-  const scoringTeamPlayers = model.players.filter((p) => p.isScoringTeam);
-  const defendingTeamPlayers = model.players.filter((p) => !p.isScoringTeam);
+  const rosterPlayersForBar = spriteReplay
+    ? spriteReplay.playerRoster.map((sp) => {
+        const spot = rosterLookup.get(sp.playerId);
+        const first = spot?.firstName?.default ?? "";
+        const last = spot?.lastName?.default ?? "";
+        const shortName = last
+          ? `${first ? `${first[0]}. ` : ""}${last}`
+          : `#${sp.sweaterNumber}`;
+        const position = spot?.positionCode ?? "";
+        const role: PlayerRole =
+          sp.playerId === goal.playerId
+            ? "scorer"
+            : sp.playerId === assist1Id
+              ? "assist1"
+              : sp.playerId === assist2Id
+                ? "assist2"
+                : position === "G"
+                  ? "goalie"
+                  : "skater";
+        return {
+          id: sp.playerId,
+          shortName,
+          sweaterNumber: sp.sweaterNumber,
+          isScoringTeam: sp.teamAbbrev === model.scoringAbbrev,
+          role,
+        };
+      })
+    : model.players;
+
+  const scoringTeamPlayers = rosterPlayersForBar.filter((p) => p.isScoringTeam);
+  const defendingTeamPlayers = rosterPlayersForBar.filter(
+    (p) => !p.isScoringTeam
+  );
 
   return (
     <div className="mt-2 border-t border-border/60 pt-2">
@@ -1022,11 +1309,11 @@ export function GoalSequenceVisualizer({
           setProgress(0);
           setPlaying(true);
         }}
-        className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md py-1 text-[11px] font-semibold text-primary transition-colors hover:bg-primary/8"
+        className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md py-1 text-[0.6875rem] font-semibold text-primary transition-colors hover:bg-primary/8"
       >
         <span>2D Goal Replay</span>
         {model.strengthLabel && (
-          <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">
+          <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[0.625rem] font-bold text-primary">
             {model.strengthLabel}
           </span>
         )}
@@ -1040,8 +1327,8 @@ export function GoalSequenceVisualizer({
       {expanded && (
         <div className="mt-2.5 space-y-3 rounded-xl border border-border bg-muted/30 p-3">
           {/* Top Broadcast Control Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[0.6875rem]">
+            <div className="flex flex-wrap items-center gap-1.5">
               <Button
                 type="button"
                 variant="outline"
@@ -1075,7 +1362,7 @@ export function GoalSequenceVisualizer({
                     type="button"
                     onClick={() => setSpeed(opt)}
                     className={cn(
-                      "cursor-pointer rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums transition-colors",
+                      "cursor-pointer rounded px-1.5 py-0.5 text-[0.625rem] font-semibold tabular-nums transition-colors",
                       speed === opt
                         ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:text-foreground"
@@ -1087,56 +1374,173 @@ export function GoalSequenceVisualizer({
               </div>
             </div>
 
-            <Badge
-              variant={isGoalScored ? "destructive" : "secondary"}
-              className="max-w-full truncate tabular-nums"
-            >
-              {isGoalScored
-                ? `GOAL! ${model.scoringAbbrev} • ${goal.timeInPeriod ?? ""}${model.shotTypeLabel ? ` • ${model.shotTypeLabel}` : ""}`
-                : isShotInFlight
-                  ? `Shot Released • ${model.shotTypeLabel ?? "Shot"}`
-                  : `${activeFrame.time ? `${activeFrame.time} • ` : ""}${activeFrame.label}`}
-            </Badge>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge
+                variant={isGoalScored ? "destructive" : "secondary"}
+                className="max-w-full truncate tabular-nums"
+              >
+                {isGoalScored
+                  ? `GOAL! ${model.scoringAbbrev} • ${goal.timeInPeriod ?? ""}${model.shotTypeLabel ? ` • ${model.shotTypeLabel}` : ""}`
+                  : isShotInFlight
+                    ? `Shot Released • ${model.shotTypeLabel ?? "Shot"}`
+                    : `${activeFrame.time ? `${activeFrame.time} • ` : ""}${activeFrame.label}`}
+              </Badge>
+
+              {spriteLoading ? (
+                <div className="inline-flex items-center gap-1 rounded-md border border-border bg-background/80 px-2 py-0.5 text-[0.625rem] font-medium text-muted-foreground">
+                  <Loader2 className="size-3 animate-spin" />
+                  <span>Loading Tracking…</span>
+                </div>
+              ) : spriteReplay ? (
+                <div className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[0.625rem] font-semibold text-emerald-600 dark:text-emerald-400">
+                  <span>Optical Tracking</span>
+                  <button
+                    type="button"
+                    aria-label="Clear loaded sprite JSON"
+                    onClick={() => {
+                      setSpriteDismissed(true);
+                      setSpriteReplay(null);
+                      setProgress(0);
+                    }}
+                    className="ml-0.5 cursor-pointer rounded hover:bg-emerald-500/20"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </div>
+              ) : (
+                <Popover
+                  open={spritePopoverOpen}
+                  onOpenChange={(open) => {
+                    setSpritePopoverOpen(open);
+                    if (!open) setSpriteError(null);
+                  }}
+                >
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      className="gap-1 text-[0.625rem]"
+                    >
+                      <Upload className="size-3" />
+                      {spriteError ? "Retry / Upload JSON" : "Load Sprite JSON"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-80 space-y-2.5 p-3">
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-semibold text-foreground">
+                        NHL Optical-Tracking JSON
+                      </p>
+                      <p className="text-[0.6875rem] leading-snug text-muted-foreground">
+                        {spriteError
+                          ? `Auto-fetch error: ${spriteError}. You can still upload or paste an ev*.json file below.`
+                          : "Upload or paste an NHL ev*.json sprite file to play back real 10fps player & puck tracking at 60fps."}
+                      </p>
+                    </div>
+
+                    {spriteDismissed && rawSpriteUrl && (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="secondary"
+                        className="w-full"
+                        onClick={() => {
+                          setSpriteDismissed(false);
+                          setSpriteError(null);
+                          setSpritePopoverOpen(false);
+                        }}
+                      >
+                        Load Live Tracking
+                      </Button>
+                    )}
+
+                    {rawSpriteUrl && (
+                      <a
+                        href={rawSpriteUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[0.6875rem] font-medium text-primary hover:underline"
+                      >
+                        Open raw sprite JSON in browser
+                        <ExternalLink className="size-3" />
+                      </a>
+                    )}
+
+                    <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-md border border-dashed border-border bg-muted/40 px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted">
+                      <Upload className="size-3.5 text-primary" />
+                      <span>Choose .json file</span>
+                      <input
+                        type="file"
+                        accept=".json,application/json"
+                        onChange={handleSpriteFile}
+                        className="sr-only"
+                      />
+                    </label>
+
+                    <div className="space-y-1.5">
+                      <textarea
+                        rows={3}
+                        value={spritePaste}
+                        onChange={(e) => setSpritePaste(e.target.value)}
+                        placeholder="Or paste sprite JSON array here..."
+                        className="w-full rounded-md border border-border bg-background px-2 py-1.5 font-mono text-[0.6875rem] text-foreground outline-none focus:ring-2 focus:ring-ring"
+                      />
+                      {spriteError && (
+                        <p className="text-[0.6875rem] text-destructive">
+                          {spriteError}
+                        </p>
+                      )}
+                      <Button
+                        type="button"
+                        size="xs"
+                        className="w-full"
+                        disabled={!spritePaste.trim()}
+                        onClick={() => handleParseSpriteText(spritePaste)}
+                      >
+                        Play Optical Tracking
+                      </Button>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              )}
+
+              {model.nhlReplayUrl && (
+                <Button
+                  asChild
+                  variant="outline"
+                  size="xs"
+                  className="gap-1 text-[0.625rem]"
+                >
+                  <a
+                    href={model.nhlReplayUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    NHL.com 2D
+                    <ExternalLink className="size-3" />
+                  </a>
+                </Button>
+              )}
+            </div>
           </div>
 
           {/* Authentic 200x85 NHL Rulebook Rink with Full On-Ice Players */}
           <div className="relative overflow-hidden rounded-xl border border-border bg-card">
-            <svg
-              viewBox="0 0 200 85"
-              className="block h-auto w-full select-none"
-              role="img"
-              aria-label={`2D animated goal replay for ${model.scoringAbbrev} vs ${model.defendingAbbrev}`}
-            >
-              <defs>
-                <clipPath id={`goal-rink-${clipUid}`}>
-                  <rect
-                    x="0.75"
-                    y="0.75"
-                    width="198.5"
-                    height="83.5"
-                    rx="28"
-                  />
-                </clipPath>
+            <NhlRinkSvg
+              ariaLabel={`2D animated goal replay for ${model.scoringAbbrev} vs ${model.defendingAbbrev}`}
+              centerLogo={model.homeCenterLogo}
+              centerLogoOpacity={0.22}
+              leftBoardLabel={model.scoringAbbrev}
+              rightBoardLabel={model.defendingAbbrev}
+              rightGoalHighlight={isGoalScored}
+              defsExtra={
                 <radialGradient id={`goal-light-${clipUid}`}>
                   <stop offset="0%" stopColor="#ef4444" stopOpacity="0.95" />
                   <stop offset="55%" stopColor="#ef4444" stopOpacity="0.35" />
                   <stop offset="100%" stopColor="#ef4444" stopOpacity="0" />
                 </radialGradient>
-              </defs>
-
-              {/* Ice surface & outer boards */}
-              <rect
-                x="0.75"
-                y="0.75"
-                width="198.5"
-                height="83.5"
-                rx="28"
-                className="fill-card stroke-border"
-                strokeWidth="1.2"
-              />
-
-              <g clipPath={`url(#goal-rink-${clipUid})`}>
-                {/* Subtle offensive-zone highlight on the attacked side */}
+              }
+              underlay={
                 <rect
                   x="125"
                   y="0"
@@ -1145,244 +1549,9 @@ export function GoalSequenceVisualizer({
                   fill={model.scoringColor}
                   fillOpacity="0.04"
                 />
-
-                {/* Goal lines */}
-                <line
-                  x1="11"
-                  y1="0"
-                  x2="11"
-                  y2="85"
-                  stroke="#ef4444"
-                  strokeOpacity="0.38"
-                  strokeWidth="0.6"
-                />
-                <line
-                  x1="189"
-                  y1="0"
-                  x2="189"
-                  y2="85"
-                  stroke="#ef4444"
-                  strokeOpacity="0.52"
-                  strokeWidth="0.7"
-                />
-
-                {/* Goalie Restricted Area Trapezoids */}
-                <g
-                  stroke="#ef4444"
-                  strokeOpacity="0.36"
-                  strokeWidth="0.5"
-                  fill="none"
-                >
-                  <line x1="11" y1="33.5" x2="0.75" y2="28.5" />
-                  <line x1="11" y1="51.5" x2="0.75" y2="56.5" />
-                  <line x1="189" y1="33.5" x2="199.25" y2="28.5" />
-                  <line x1="189" y1="51.5" x2="199.25" y2="56.5" />
-                </g>
-
-                {/* Blue lines */}
-                <line
-                  x1="75"
-                  y1="0"
-                  x2="75"
-                  y2="85"
-                  stroke="#2563eb"
-                  strokeOpacity="0.45"
-                  strokeWidth="1.4"
-                />
-                <line
-                  x1="125"
-                  y1="0"
-                  x2="125"
-                  y2="85"
-                  stroke="#2563eb"
-                  strokeOpacity="0.48"
-                  strokeWidth="1.4"
-                />
-
-                {/* Center red line */}
-                <line
-                  x1="100"
-                  y1="0"
-                  x2="100"
-                  y2="85"
-                  stroke="#ef4444"
-                  strokeOpacity="0.44"
-                  strokeWidth="1.25"
-                  strokeDasharray="3 1.75"
-                />
-
-                {/* Center faceoff circle & home logo watermark */}
-                <circle
-                  cx="100"
-                  cy="42.5"
-                  r="15"
-                  fill="none"
-                  stroke="#2563eb"
-                  strokeOpacity="0.34"
-                  strokeWidth="0.65"
-                />
-                {model.homeCenterLogo && (
-                  <image
-                    href={model.homeCenterLogo}
-                    x="88"
-                    y="30.5"
-                    width="24"
-                    height="24"
-                    opacity="0.22"
-                    preserveAspectRatio="xMidYMid meet"
-                  />
-                )}
-                <circle
-                  cx="100"
-                  cy="42.5"
-                  r="1.05"
-                  fill="#2563eb"
-                  fillOpacity="0.5"
-                />
-
-                {/* All 4 End-Zone Faceoff Circles + Hash Marks + L-Restraints */}
-                {END_ZONE_CIRCLES.map(([cx, cy]) => (
-                  <g key={`${cx}-${cy}`}>
-                    <circle
-                      cx={cx}
-                      cy={cy}
-                      r="15"
-                      fill="none"
-                      stroke="#ef4444"
-                      strokeOpacity="0.28"
-                      strokeWidth="0.55"
-                    />
-                    <g
-                      stroke="#ef4444"
-                      strokeOpacity="0.32"
-                      strokeWidth="0.5"
-                    >
-                      <line
-                        x1={cx - 2.8}
-                        y1={cy - 15}
-                        x2={cx - 2.8}
-                        y2={cy - 17}
-                      />
-                      <line
-                        x1={cx + 2.8}
-                        y1={cy - 15}
-                        x2={cx + 2.8}
-                        y2={cy - 17}
-                      />
-                      <line
-                        x1={cx - 2.8}
-                        y1={cy + 15}
-                        x2={cx - 2.8}
-                        y2={cy + 17}
-                      />
-                      <line
-                        x1={cx + 2.8}
-                        y1={cy + 15}
-                        x2={cx + 2.8}
-                        y2={cy + 17}
-                      />
-                    </g>
-                    <g
-                      stroke="#ef4444"
-                      strokeOpacity="0.32"
-                      strokeWidth="0.45"
-                      fill="none"
-                    >
-                      <path
-                        d={`M ${cx - 4.5} ${cy - 1.5} H ${cx - 2} V ${cy - 3.5}`}
-                      />
-                      <path
-                        d={`M ${cx + 4.5} ${cy - 1.5} H ${cx + 2} V ${cy - 3.5}`}
-                      />
-                      <path
-                        d={`M ${cx - 4.5} ${cy + 1.5} H ${cx - 2} V ${cy + 3.5}`}
-                      />
-                      <path
-                        d={`M ${cx + 4.5} ${cy + 1.5} H ${cx + 2} V ${cy + 3.5}`}
-                      />
-                    </g>
-                    <circle
-                      cx={cx}
-                      cy={cy}
-                      r="0.95"
-                      fill="#ef4444"
-                      fillOpacity="0.5"
-                    />
-                  </g>
-                ))}
-
-                {/* Neutral zone dots */}
-                {NEUTRAL_DOTS.map(([nx, ny]) => (
-                  <circle
-                    key={`nd-${nx}-${ny}`}
-                    cx={nx}
-                    cy={ny}
-                    r="0.95"
-                    fill="#ef4444"
-                    fillOpacity="0.45"
-                  />
-                ))}
-
-                {/* Left flat-sided NHL crease & net (scoring team defending) */}
-                <path
-                  d="M 11 38.5 L 15.47 38.5 A 6 6 0 0 1 15.47 46.5 L 11 46.5 Z"
-                  fill="#38bdf8"
-                  fillOpacity="0.2"
-                  stroke="#ef4444"
-                  strokeOpacity="0.45"
-                  strokeWidth="0.5"
-                />
-                <path
-                  d="M 11 39.5 L 8.1 40.2 Q 7.4 42.5 8.1 44.8 L 11 45.5 Z"
-                  fill="currentColor"
-                  fillOpacity="0.08"
-                  stroke="currentColor"
-                  strokeOpacity="0.4"
-                  strokeWidth="0.55"
-                />
-
-                {/* Right flat-sided NHL crease & net (attacked net!) */}
-                <path
-                  d="M 189 38.5 L 184.53 38.5 A 6 6 0 0 0 184.53 46.5 L 189 46.5 Z"
-                  fill="#38bdf8"
-                  fillOpacity="0.24"
-                  stroke="#ef4444"
-                  strokeOpacity="0.6"
-                  strokeWidth="0.55"
-                />
-                <path
-                  d="M 189 39.5 L 191.9 40.2 Q 192.6 42.5 191.9 44.8 L 189 45.5 Z"
-                  fill={isGoalScored ? "#ef4444" : "currentColor"}
-                  fillOpacity={isGoalScored ? 0.3 : 0.1}
-                  stroke={isGoalScored ? "#ef4444" : "currentColor"}
-                  strokeOpacity={isGoalScored ? 0.9 : 0.55}
-                  strokeWidth="0.65"
-                />
-
-                {/* End-board team labels (defending net labels) */}
-                <text
-                  x="5.8"
-                  y="42.5"
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  transform="rotate(-90 5.8 42.5)"
-                  className="fill-muted-foreground/45 text-[4px] font-bold tracking-widest"
-                >
-                  {model.scoringAbbrev}
-                </text>
-                <text
-                  x="194.2"
-                  y="42.5"
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  transform="rotate(90 194.2 42.5)"
-                  className="fill-muted-foreground/45 text-[4px] font-bold tracking-widest"
-                >
-                  {model.defendingAbbrev}
-                </text>
-
-                {/* Completed passing trajectory */}
-                {completedPasses.length > 1 && (
+              }
+            >
+              {completedPasses.length > 1 && (
                   <polyline
                     points={completedPasses
                       .map((f) => `${f.x.toFixed(1)},${f.y.toFixed(1)}`)
@@ -1395,7 +1564,6 @@ export function GoalSequenceVisualizer({
                   />
                 )}
 
-                {/* Live puck comet trail */}
                 {trailPoints.length > 1 && (
                   <polyline
                     points={trailPoints.join(" ")}
@@ -1411,8 +1579,7 @@ export function GoalSequenceVisualizer({
                   />
                 )}
 
-                {/* Shot release origin marker & shot vector */}
-                {progress >= model.shotT && (
+                {!spriteSample && progress >= model.shotT && (
                   <>
                     <circle
                       cx={model.shotOrigin.x}
@@ -1435,7 +1602,6 @@ export function GoalSequenceVisualizer({
                   </>
                 )}
 
-                {/* Goal Light Flash + Ripple when puck enters the net */}
                 {isGoalScored && (
                   <g>
                     <circle
@@ -1476,7 +1642,6 @@ export function GoalSequenceVisualizer({
                       onMouseLeave={() => setHoveredPlayerId(null)}
                       className="cursor-pointer"
                     >
-                      {/* Highlight ring for puck carrier / hovered player / scorer celebration */}
                       {(isCarrier ||
                         isHovered ||
                         (isGoalScored && isScorer)) && (
@@ -1497,7 +1662,6 @@ export function GoalSequenceVisualizer({
                         />
                       )}
 
-                      {/* Player drop shadow */}
                       <circle
                         cx={p.x}
                         cy={p.y + 0.55}
@@ -1506,7 +1670,6 @@ export function GoalSequenceVisualizer({
                         fillOpacity="0.22"
                       />
 
-                      {/* Player jersey circle (goalie gets subtle double-ring) */}
                       <circle
                         cx={p.x}
                         cy={p.y}
@@ -1517,7 +1680,6 @@ export function GoalSequenceVisualizer({
                         strokeDasharray={isGoalie ? "2.4 1.1" : undefined}
                       />
 
-                      {/* Jersey Number */}
                       <text
                         x={p.x}
                         y={p.y + 0.25}
@@ -1532,7 +1694,6 @@ export function GoalSequenceVisualizer({
                   );
                 })}
 
-                {/* Floating Nameplate for Active Carrier / Hovered Player */}
                 {focusedPlayer && (
                   <g className="pointer-events-none">
                     <rect
@@ -1573,7 +1734,6 @@ export function GoalSequenceVisualizer({
                   </g>
                 )}
 
-                {/* Animated Puck */}
                 <circle
                   cx={puck.x}
                   cy={puck.y}
@@ -1582,8 +1742,7 @@ export function GoalSequenceVisualizer({
                   stroke="#ffffff"
                   strokeWidth="0.75"
                 />
-              </g>
-            </svg>
+            </NhlRinkSvg>
           </div>
 
           {/* Interactive Timeline Scrubber */}
@@ -1602,15 +1761,15 @@ export function GoalSequenceVisualizer({
                 className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-muted accent-primary"
               />
             </div>
-            <div className="flex items-center justify-between text-[10px] font-medium text-muted-foreground">
+            <div className="flex items-center justify-between text-[0.625rem] font-medium text-muted-foreground">
               <span>Build-up</span>
               <span>Shot Release</span>
               <span className="text-destructive/90">Goal</span>
             </div>
           </div>
 
-          {/* On-Ice Matchup Bar (Hover any player to highlight them live on the rink!) */}
-          <div className="grid grid-cols-1 gap-2 text-[11px] sm:grid-cols-2">
+          {/* On-Ice Matchup Bar */}
+          <div className="grid grid-cols-1 gap-2 text-[0.6875rem] sm:grid-cols-2">
             <div className="rounded-lg border border-border/60 bg-card p-2.5">
               <div className="mb-1.5 flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 font-bold text-foreground">
@@ -1620,7 +1779,7 @@ export function GoalSequenceVisualizer({
                   />
                   {model.scoringAbbrev} On Ice ({scoringTeamPlayers.length})
                 </span>
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-[0.625rem] text-muted-foreground">
                   Scoring team
                 </span>
               </div>
@@ -1632,7 +1791,7 @@ export function GoalSequenceVisualizer({
                     onMouseEnter={() => setHoveredPlayerId(p.id)}
                     onMouseLeave={() => setHoveredPlayerId(null)}
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium transition-colors",
+                      "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[0.6875rem] font-medium transition-colors",
                       hoveredPlayerId === p.id
                         ? "border-amber-500 bg-amber-500/15 text-foreground"
                         : p.role === "scorer"
@@ -1640,22 +1799,22 @@ export function GoalSequenceVisualizer({
                           : "border-transparent bg-muted text-foreground hover:border-border hover:text-primary"
                     )}
                   >
-                    <span className="text-[10px] font-bold text-muted-foreground tabular-nums">
+                    <span className="text-[0.625rem] font-bold text-muted-foreground tabular-nums">
                       #{p.sweaterNumber}
                     </span>
                     <span>{p.shortName}</span>
                     {p.role === "scorer" && (
-                      <span className="rounded bg-primary px-1 text-[9px] font-bold text-primary-foreground">
+                      <span className="rounded bg-primary px-1 text-[0.5625rem] font-bold text-primary-foreground">
                         G
                       </span>
                     )}
                     {(p.role === "assist1" || p.role === "assist2") && (
-                      <span className="rounded bg-secondary px-1 text-[9px] font-bold text-foreground">
+                      <span className="rounded bg-secondary px-1 text-[0.5625rem] font-bold text-foreground">
                         A
                       </span>
                     )}
                     {p.role === "goalie" && (
-                      <span className="text-[9px] text-muted-foreground">
+                      <span className="text-[0.5625rem] text-muted-foreground">
                         Glt
                       </span>
                     )}
@@ -1673,7 +1832,7 @@ export function GoalSequenceVisualizer({
                   />
                   {model.defendingAbbrev} On Ice ({defendingTeamPlayers.length})
                 </span>
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-[0.625rem] text-muted-foreground">
                   Defending team
                 </span>
               </div>
@@ -1685,18 +1844,18 @@ export function GoalSequenceVisualizer({
                     onMouseEnter={() => setHoveredPlayerId(p.id)}
                     onMouseLeave={() => setHoveredPlayerId(null)}
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium transition-colors",
+                      "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[0.6875rem] font-medium transition-colors",
                       hoveredPlayerId === p.id
                         ? "border-amber-500 bg-amber-500/15 text-foreground"
                         : "border-transparent bg-muted text-muted-foreground hover:border-border hover:text-foreground"
                     )}
                   >
-                    <span className="text-[10px] font-bold tabular-nums">
+                    <span className="text-[0.625rem] font-bold tabular-nums">
                       #{p.sweaterNumber}
                     </span>
                     <span>{p.shortName}</span>
                     {p.role === "goalie" && (
-                      <span className="rounded bg-background/70 px-1 text-[9px] font-semibold">
+                      <span className="rounded bg-background/70 px-1 text-[0.5625rem] font-semibold">
                         G
                       </span>
                     )}
@@ -1706,10 +1865,10 @@ export function GoalSequenceVisualizer({
             </div>
           </div>
 
-          <p className="text-[10px] text-muted-foreground">
-            Uses official NHL play-by-play event coordinates &amp; on-ice shift
-            rosters; off-puck skating lanes are reconstructed. Hover any jersey
-            to highlight.
+          <p className="text-[0.625rem] text-muted-foreground">
+            {spriteReplay
+              ? `Playing real 10fps NHL optical-tracking sprite data (${spriteReplay.frames.length} frames) interpolated smoothly to 60fps. Hover any jersey to highlight.`
+              : "Uses official NHL play-by-play event coordinates & on-ice shift rosters; pass origins & off-puck skating lanes are reconstructed. Hover any jersey to highlight."}
           </p>
         </div>
       )}

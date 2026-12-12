@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import useSWR from "swr";
 import {
@@ -22,6 +21,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import { gameDetailsKey, scoresKey } from "@/lib/cacheKeys";
 import { useFavoriteTeam } from "@/lib/favorites";
 import { jsonFetcher } from "@/lib/fetcher";
@@ -31,6 +31,7 @@ import {
   getLiveSituationBadge,
 } from "@/lib/game-helpers";
 import {
+  formatPeriodLabel,
   getGameSortPriority,
   getGameStatusLabel,
   isGameFinished,
@@ -46,7 +47,6 @@ import type {
 import {
   getTeamBarColor,
   getTeamLogoUrl,
-  getTeamPrimaryColor,
 } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
@@ -168,6 +168,11 @@ function MultiViewGameTile({
 
   return (
     <Card className="flex flex-col overflow-hidden">
+      {/* Broadcast dual-team top accent stripe */}
+      <div className="flex h-1 w-full">
+        <div className="w-1/2" style={{ backgroundColor: awayColor }} />
+        <div className="w-1/2" style={{ backgroundColor: homeColor }} />
+      </div>
       {/* Top Bar: Status + Situation + Controls */}
       <div
         className="flex items-center justify-between gap-2 border-b border-border px-3.5 py-2"
@@ -177,12 +182,12 @@ function MultiViewGameTile({
       >
         <div className="flex min-w-0 items-center gap-1.5">
           {live ? (
-            <Badge variant="live-solid" className="gap-1 px-1.5 text-[10px]">
+            <Badge variant="live-solid" className="gap-1 px-1.5 text-[0.625rem]">
               <span className="size-1.5 rounded-full bg-white animate-pulse" />
               {statusLabel}
             </Badge>
           ) : upcoming && game.startTimeUTC ? (
-            <Badge variant="outline" className="px-1.5 text-[10px] tabular-nums">
+            <Badge variant="outline" className="px-1.5 text-[0.625rem] tabular-nums">
               <LocalDateTime
                 iso={game.startTimeUTC}
                 options={START_TIME_OPTIONS}
@@ -190,7 +195,7 @@ function MultiViewGameTile({
               />
             </Badge>
           ) : (
-            <Badge variant="secondary" className="px-1.5 text-[10px]">
+            <Badge variant="secondary" className="px-1.5 text-[0.625rem]">
               {statusLabel}
             </Badge>
           )}
@@ -198,7 +203,7 @@ function MultiViewGameTile({
           {situationBadge && (
             <Badge
               variant="warning"
-              className="px-1.5 text-[10px] font-bold uppercase"
+              className="px-1.5 text-[0.625rem] font-bold uppercase"
             >
               {situationBadge}
             </Badge>
@@ -210,7 +215,7 @@ function MultiViewGameTile({
             asChild
             variant="ghost"
             size="xs"
-            className="h-6 gap-1 px-2 text-[11px]"
+            className="h-6 gap-1 px-2 text-[0.6875rem]"
           >
             <Link href={`/game/${game.id}`}>
               Center
@@ -241,21 +246,16 @@ function MultiViewGameTile({
               finished && homeLeading && "opacity-60"
             )}
           >
-            {awayLogo && (
-              <Image
-                src={awayLogo}
-                alt={away.abbrev}
-                width={34}
-                height={34}
-                unoptimized
-                className="size-8 shrink-0 object-contain sm:size-9"
-              />
-            )}
+            <TeamLogoBadge
+              abbrev={away.abbrev}
+              logoUrl={awayLogo}
+              size="md"
+            />
             <div className="min-w-0">
               <div className="truncate text-sm font-bold text-foreground group-hover:text-primary">
                 {away.abbrev}
               </div>
-              <div className="text-[11px] text-muted-foreground tabular-nums">
+              <div className="text-[0.6875rem] text-muted-foreground tabular-nums">
                 {upcoming ? (away.record ?? "Away") : `SOG ${away.sog ?? 0}`}
               </div>
             </div>
@@ -296,37 +296,36 @@ function MultiViewGameTile({
               <div className="truncate text-sm font-bold text-foreground group-hover:text-primary">
                 {home.abbrev}
               </div>
-              <div className="text-[11px] text-muted-foreground tabular-nums">
+              <div className="text-[0.6875rem] text-muted-foreground tabular-nums">
                 {upcoming ? (home.record ?? "Home") : `SOG ${home.sog ?? 0}`}
               </div>
             </div>
-            {homeLogo && (
-              <Image
-                src={homeLogo}
-                alt={home.abbrev}
-                width={34}
-                height={34}
-                unoptimized
-                className="size-8 shrink-0 object-contain sm:size-9"
-              />
-            )}
+            <TeamLogoBadge
+              abbrev={home.abbrev}
+              logoUrl={homeLogo}
+              size="md"
+            />
           </Link>
         </div>
 
         {/* Compact Period Linescore */}
         {!upcoming && linescorePeriods.length > 0 && (
-          <div className="overflow-x-auto rounded-lg border border-border/60 bg-muted/25 px-2.5 py-1.5 text-[11px] tabular-nums">
-            <div className="grid grid-cols-[44px_repeat(auto-fit,minmax(24px,1fr))] items-center gap-1 text-center">
+          <div className="overflow-x-auto rounded-lg border border-border/60 bg-muted/25 px-2.5 py-1.5 text-[0.6875rem] tabular-nums">
+            <div
+              className="grid items-center gap-1 text-center"
+              style={{
+                gridTemplateColumns: `44px repeat(${linescorePeriods.length + 1}, minmax(24px, 1fr))`,
+              }}
+            >
               <span className="text-left font-medium text-muted-foreground">
                 Team
               </span>
               {linescorePeriods.map((p, i) => (
                 <span key={i} className="font-medium text-muted-foreground">
-                  {p.periodDescriptor?.periodType === "OT"
-                    ? "OT"
-                    : p.periodDescriptor?.periodType === "SO"
-                      ? "SO"
-                      : `P${p.periodDescriptor?.number ?? i + 1}`}
+                  {p.periodDescriptor?.periodType === "OT" ||
+                  p.periodDescriptor?.periodType === "SO"
+                    ? formatPeriodLabel(p.periodDescriptor, i + 1, "short")
+                    : `P${p.periodDescriptor?.number ?? i + 1}`}
                 </span>
               ))}
               <span className="font-bold text-foreground">T</span>
@@ -361,12 +360,12 @@ function MultiViewGameTile({
               const total = row.aNum + row.hNum;
               const aPct = total > 0 ? Math.round((row.aNum / total) * 100) : 50;
               return (
-                <div key={row.key} className="space-y-0.5 text-[11px]">
+                <div key={row.key} className="space-y-0.5 text-[0.6875rem]">
                   <div className="flex items-center justify-between tabular-nums">
                     <span className="font-semibold text-foreground">
                       {row.aText}
                     </span>
-                    <span className="text-[10px] font-medium text-muted-foreground">
+                    <span className="text-[0.625rem] font-medium text-muted-foreground">
                       {row.label}
                     </span>
                     <span className="font-semibold text-foreground">
@@ -395,7 +394,7 @@ function MultiViewGameTile({
         {/* Recent Goals */}
         {!upcoming ? (
           <div className="mt-auto space-y-1.5 border-t border-border/60 pt-2.5">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
               Latest Scoring
             </div>
             {recentGoals.length === 0 ? (
@@ -407,11 +406,10 @@ function MultiViewGameTile({
                   const scorer = getGoalScorerName(g) ?? "Goal";
                   const pNum = g.periodDescriptor?.number ?? g.period ?? 1;
                   const pLabel =
-                    g.periodDescriptor?.periodType === "OT"
-                      ? "OT"
-                      : g.periodDescriptor?.periodType === "SO"
-                        ? "SO"
-                        : `P${pNum}`;
+                    g.periodDescriptor?.periodType === "OT" ||
+                    g.periodDescriptor?.periodType === "SO"
+                      ? formatPeriodLabel(g.periodDescriptor, pNum, "short")
+                      : `P${pNum}`;
                   return (
                     <div
                       key={g.eventId ?? idx}
@@ -421,7 +419,7 @@ function MultiViewGameTile({
                         <span
                           className="size-2 shrink-0 rounded-full"
                           style={{
-                            backgroundColor: getTeamPrimaryColor(tAbbr),
+                            backgroundColor: getTeamBarColor(tAbbr, isDark),
                           }}
                         />
                         <span className="font-bold text-foreground">
@@ -430,7 +428,7 @@ function MultiViewGameTile({
                         <span className="truncate text-foreground">
                           {scorer}
                         </span>
-                        <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">
+                        <span className="shrink-0 text-[0.625rem] text-muted-foreground tabular-nums">
                           {pLabel} {g.timeInPeriod ?? ""}
                         </span>
                       </div>
@@ -550,19 +548,11 @@ export function MultiViewClient() {
       const liveBonus = isGameLive(game.gameState) ? 1_000_000 : 0;
       (game.goals ?? []).forEach((goal, idx) => {
         const pNum = goal.periodDescriptor?.number ?? goal.period ?? 1;
-        const pType = goal.periodDescriptor?.periodType;
-        const periodLabel =
-          pType === "OT"
-            ? "OT"
-            : pType === "SO"
-              ? "SO"
-              : pNum === 1
-                ? "1st"
-                : pNum === 2
-                  ? "2nd"
-                  : pNum === 3
-                    ? "3rd"
-                    : `P${pNum}`;
+        const periodLabel = formatPeriodLabel(
+          goal.periodDescriptor,
+          pNum,
+          "short"
+        );
         items.push({
           key: `${game.id}-${goal.eventId ?? idx}`,
           game,
@@ -580,7 +570,7 @@ export function MultiViewClient() {
   const liveCount = sortedGames.filter((g) => isGameLive(g.gameState)).length;
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-5 px-3 sm:px-5 lg:px-6">
+    <div className="mx-auto w-full max-w-360 space-y-5 px-3 sm:px-5 lg:px-6">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
@@ -641,7 +631,7 @@ export function MultiViewClient() {
 
       {/* Slate Selector Strip */}
       <Card className="p-2.5">
-        <div className="mb-1.5 flex items-center justify-between px-1 text-[11px] font-medium text-muted-foreground">
+        <div className="mb-1.5 flex items-center justify-between px-1 text-[0.6875rem] font-medium text-muted-foreground">
           <span>
             Today&apos;s Slate — click any matchup to pin ({activePinnedIds.length}
             /{MAX_PINNED})
@@ -757,11 +747,16 @@ export function MultiViewClient() {
         {/* Unified League-Wide Scoring Feed */}
         <Card className="flex h-fit flex-col xl:sticky xl:top-28">
           <CardHeader className="flex-row items-center justify-between gap-2 pb-3">
-            <CardTitle className="flex items-center gap-1.5 text-sm font-bold">
-              <Flame className="size-4 text-primary" />
-              League Scoring Feed
-            </CardTitle>
-            <div className="inline-flex rounded-md border border-border bg-muted/50 p-0.5 text-[10px]">
+            <div>
+              <CardTitle className="flex items-center gap-1.5 text-sm font-bold">
+                <Flame className="size-4 text-primary" />
+                League Scoring Feed
+              </CardTitle>
+              <p className="mt-0.5 text-[0.625rem] text-muted-foreground">
+                Live games first • ordered by period
+              </p>
+            </div>
+            <div className="inline-flex rounded-md border border-border bg-muted/50 p-0.5 text-[0.625rem]">
               <button
                 type="button"
                 onClick={() => setFeedScope("all")}
@@ -799,7 +794,11 @@ export function MultiViewClient() {
               </p>
             ) : (
               leagueGoals.map((item) => {
-                const accent = getTeamPrimaryColor(item.teamAbbrev, "#2563eb");
+                const accent = getTeamBarColor(
+                  item.teamAbbrev,
+                  isDark,
+                  "#2563eb"
+                );
                 const logo = getTeamLogoUrl(
                   item.teamAbbrev,
                   isDark ? "dark" : "light"
@@ -812,16 +811,11 @@ export function MultiViewClient() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-1.5">
-                        {logo && (
-                          <Image
-                            src={logo}
-                            alt=""
-                            width={16}
-                            height={16}
-                            unoptimized
-                            className="size-4 shrink-0 object-contain"
-                          />
-                        )}
+                        <TeamLogoBadge
+                          abbrev={item.teamAbbrev}
+                          logoUrl={logo}
+                          size="xs"
+                        />
                         <span className="font-bold text-foreground">
                           {item.teamAbbrev}
                         </span>
@@ -829,12 +823,12 @@ export function MultiViewClient() {
                           {item.scorer}
                         </span>
                       </div>
-                      <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">
+                      <span className="shrink-0 text-[0.625rem] text-muted-foreground tabular-nums">
                         {item.periodLabel} {item.goal.timeInPeriod ?? ""}
                       </span>
                     </div>
 
-                    <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
+                    <div className="mt-1.5 flex items-center justify-between text-[0.6875rem] text-muted-foreground">
                       <span className="font-semibold text-foreground tabular-nums">
                         {item.game.awayTeam.abbrev}{" "}
                         {item.goal.awayScore ?? item.game.awayTeam.score ?? 0} –{" "}

@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatHeaderTooltip } from "@/components/ui/stat-tooltip";
 import {
   Table,
   TableBody,
@@ -254,7 +255,7 @@ function SkaterDeepDiveTables({
           <CardContent className="px-0 pt-0 pb-1">
             <Table>
               <TableHeader>
-                <TableRow className="border-b-0 bg-muted/35 text-[10px] uppercase tracking-wider hover:bg-muted/35">
+                <TableRow className="border-b-0 bg-muted/35 text-[0.625rem] uppercase tracking-wider hover:bg-muted/35">
                   <TableHead colSpan={2} className="h-6 pl-4" />
                   <TableHead colSpan={6} className="h-6 border-l border-border text-center">
                     Scoring
@@ -801,7 +802,7 @@ function SkaterDeepDiveTables({
         <CardContent className="px-0 pt-0 pb-1">
           <Table>
             <TableHeader>
-              <TableRow className="border-b-0 bg-muted/35 text-[10px] uppercase tracking-wider hover:bg-muted/35">
+              <TableRow className="border-b-0 bg-muted/35 text-[0.625rem] uppercase tracking-wider hover:bg-muted/35">
                 <TableHead colSpan={3} className="h-6 pl-4" />
                 <TableHead colSpan={5} className="h-6 border-l border-border text-center">
                   Corsi (SAT 5v5)
@@ -824,18 +825,32 @@ function SkaterDeepDiveTables({
                 <TableHead className="text-right">GP</TableHead>
                 <TableHead className="border-l border-border text-right">CF</TableHead>
                 <TableHead className="text-right">CA</TableHead>
-                <TableHead className="text-right font-bold text-foreground">CF%</TableHead>
-                <TableHead className="text-right">CF% rel</TableHead>
+                <TableHead className="text-right font-bold text-foreground">
+                  <StatHeaderTooltip abbr="SAT%" label="CF%" />
+                </TableHead>
+                <TableHead className="text-right">
+                  <StatHeaderTooltip abbr="SAT Rel" label="CF% rel" />
+                </TableHead>
                 <TableHead className="text-right">Close%</TableHead>
                 <TableHead className="border-l border-border text-right">FF</TableHead>
                 <TableHead className="text-right">FA</TableHead>
-                <TableHead className="text-right font-bold text-foreground">FF%</TableHead>
-                <TableHead className="text-right">FF% rel</TableHead>
+                <TableHead className="text-right font-bold text-foreground">
+                  <StatHeaderTooltip abbr="USAT%" label="FF%" />
+                </TableHead>
+                <TableHead className="text-right">
+                  <StatHeaderTooltip abbr="USAT Rel" label="FF% rel" />
+                </TableHead>
                 <TableHead className="border-l border-border text-right">oiSH%</TableHead>
                 <TableHead className="text-right">oiSV%</TableHead>
-                <TableHead className="text-right font-bold text-foreground">PDO</TableHead>
-                <TableHead className="border-l border-border text-right">oZS%</TableHead>
-                <TableHead className="pr-4 text-right">dZS%</TableHead>
+                <TableHead className="text-right font-bold text-foreground">
+                  <StatHeaderTooltip abbr="PDO" />
+                </TableHead>
+                <TableHead className="border-l border-border text-right">
+                  <StatHeaderTooltip abbr="OZ%" label="oZS%" />
+                </TableHead>
+                <TableHead className="pr-4 text-right">
+                  <StatHeaderTooltip abbr="DZ%" label="dZS%" />
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -978,18 +993,32 @@ function SkaterDeepDiveTables({
                 </TableHead>
                 <TableHead>Team</TableHead>
                 <TableHead className="text-right">GP</TableHead>
-                <TableHead className="border-l border-border text-right">G/60</TableHead>
-                <TableHead className="text-right">A/60</TableHead>
+                <TableHead className="border-l border-border text-right">
+                  <StatHeaderTooltip abbr="G/60" />
+                </TableHead>
+                <TableHead className="text-right">
+                  <StatHeaderTooltip abbr="A/60" />
+                </TableHead>
                 <TableHead className="text-right">A1/60</TableHead>
                 <TableHead className="text-right">A2/60</TableHead>
-                <TableHead className="text-right font-bold text-foreground">PTS/60</TableHead>
-                <TableHead className="border-l border-border text-right">iSOG/60</TableHead>
+                <TableHead className="text-right font-bold text-foreground">
+                  <StatHeaderTooltip abbr="P/60" label="PTS/60" />
+                </TableHead>
+                <TableHead className="border-l border-border text-right">
+                  <StatHeaderTooltip abbr="S/60" label="iSOG/60" />
+                </TableHead>
                 <TableHead className="text-right">iCF/60</TableHead>
-                <TableHead className="border-l border-border text-right">HIT/60</TableHead>
-                <TableHead className="text-right">BLK/60</TableHead>
+                <TableHead className="border-l border-border text-right">
+                  <StatHeaderTooltip abbr="H/60" label="HIT/60" />
+                </TableHead>
+                <TableHead className="text-right">
+                  <StatHeaderTooltip abbr="B/60" label="BLK/60" />
+                </TableHead>
                 <TableHead className="text-right">TK/60</TableHead>
                 <TableHead className="text-right">GV/60</TableHead>
-                <TableHead className="pr-4 text-right">NetPen/60</TableHead>
+                <TableHead className="pr-4 text-right">
+                  <StatHeaderTooltip abbr="Net Pen/60" label="NetPen/60" />
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -1094,11 +1123,21 @@ function GoalieDeepDiveTables({
                 <TableHead className="text-right">W</TableHead>
                 <TableHead className="text-right">L</TableHead>
                 <TableHead className="text-right">OT</TableHead>
-                <TableHead className="text-right font-bold text-foreground">SV%</TableHead>
-                <TableHead className="text-right font-bold text-foreground">GAA</TableHead>
-                <TableHead className="text-right">SO</TableHead>
-                <TableHead className="border-l border-border text-right">QS</TableHead>
-                <TableHead className="text-right">QS%</TableHead>
+                <TableHead className="text-right font-bold text-foreground">
+                  <StatHeaderTooltip abbr="SV%" />
+                </TableHead>
+                <TableHead className="text-right font-bold text-foreground">
+                  <StatHeaderTooltip abbr="GAA" />
+                </TableHead>
+                <TableHead className="text-right">
+                  <StatHeaderTooltip abbr="SO" />
+                </TableHead>
+                <TableHead className="border-l border-border text-right">
+                  <StatHeaderTooltip abbr="QS" />
+                </TableHead>
+                <TableHead className="text-right">
+                  <StatHeaderTooltip abbr="QS%" />
+                </TableHead>
                 <TableHead className="text-right">SA/60</TableHead>
                 <TableHead className="pr-4 text-right">GFA</TableHead>
               </TableRow>
@@ -1285,7 +1324,7 @@ export function PlayerAdvancedStats({
           )}
         </div>
 
-        <span className="text-[11px] text-muted-foreground">
+        <span className="text-[0.6875rem] text-muted-foreground">
           Official NHL Stats REST API
         </span>
       </div>

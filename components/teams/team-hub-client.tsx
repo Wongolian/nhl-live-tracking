@@ -3,7 +3,17 @@
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDown, ArrowLeft, ArrowUp, Scale, Star } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  CalendarDays,
+  History,
+  List,
+  Scale,
+  Star,
+} from "lucide-react";
+import useSWR from "swr";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,7 +25,15 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { LocalDateTime } from "@/components/ui/local-date-time";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -25,7 +43,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
+import { teamArchiveKey } from "@/lib/cacheKeys";
 import { setStoredFavoriteTeam, useFavoriteTeam } from "@/lib/favorites";
+import { jsonFetcher } from "@/lib/fetcher";
 import {
   calculateAge,
   formatGaa,
@@ -33,6 +54,7 @@ import {
   formatPct,
   formatPlusMinus,
   formatSavePct,
+  formatSeasonLabel,
   formatSecondsToToi,
 } from "@/lib/formatters";
 import {
@@ -40,20 +62,25 @@ import {
   isGameFinished,
   isGameLive,
 } from "@/lib/gameStatus";
+import type { EspnInjuryItem } from "@/lib/espn/nhl";
 import type {
   EdgeTeamDetail,
   NhlClubRosterResponse,
   NhlClubScheduleResponse,
   NhlClubSkaterStat,
   NhlClubStatsResponse,
+  NhlClubStatsSeasonEntry,
   NhlRosterPlayer,
   NhlScheduleGame,
   NhlStandingsTeam,
+  TeamLeagueAnalytics,
 } from "@/lib/nhl";
-import { getTeamLogoUrl, type NhlTeam } from "@/lib/teams";
+import { getTeamBarColor, getTeamLogoUrl, type NhlTeam } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
+import { InjuryReportCard } from "./injury-report-card";
 import { TeamEdgePanel } from "./team-edge-panel";
+import { TeamMonthlyCalendar } from "./team-monthly-calendar";
 
 type ClubSkaterSortKey =
   | "gamesPlayed"
@@ -91,10 +118,12 @@ function RosterGroupCard({
   title,
   players,
   teamAbbrev,
+  teamBarColor,
 }: {
   title: string;
   players: NhlRosterPlayer[];
   teamAbbrev: string;
+  teamBarColor: string;
 }) {
   if (players.length === 0) return null;
 
@@ -146,17 +175,25 @@ function RosterGroupCard({
                   <TableCell className="sticky left-0 z-10 bg-card/95 pr-2 backdrop-blur-xs">
                     <Link
                       href={`/player/${p.id}`}
-                      className="group inline-flex items-center gap-2.5 font-semibold text-foreground hover:text-primary"
+                      className="group inline-flex items-center gap-3 font-semibold text-foreground hover:text-primary"
                     >
-                      <Avatar className="size-7 shrink-0">
+                      <Avatar
+                        className="size-10 shrink-0 border"
+                        style={{
+                          borderColor: `${teamBarColor}55`,
+                          backgroundColor: `${teamBarColor}18`,
+                        }}
+                      >
                         <AvatarImage
                           src={p.headshot}
                           alt={name}
                           className="object-cover"
                         />
-                        <AvatarFallback>{teamAbbrev}</AvatarFallback>
+                        <AvatarFallback className="text-xs font-bold">
+                          {teamAbbrev}
+                        </AvatarFallback>
                       </Avatar>
-                      <span className="truncate">{name}</span>
+                      <span className="truncate text-sm">{name}</span>
                     </Link>
                   </TableCell>
                   <TableCell className="text-center text-muted-foreground">
@@ -190,16 +227,12 @@ function RosterGroupCard({
 function ScheduleGameRow({
   game,
   teamAbbrev,
-  isDark,
 }: {
   game: NhlScheduleGame;
   teamAbbrev: string;
-  isDark: boolean;
 }) {
   const isHome = game.homeTeam.abbrev === teamAbbrev;
   const opponent = isHome ? game.awayTeam : game.homeTeam;
-  const oppLogo =
-    getTeamLogoUrl(opponent.abbrev, isDark ? "dark" : "light") || opponent.logo;
 
   const finished = isGameFinished(game);
   const live = isGameLive(game);
@@ -223,22 +256,18 @@ function ScheduleGameRow({
           {game.gameDate}
         </span>
 
-        <Badge variant="outline" className="w-8 justify-center px-1 text-[10px]">
+        <Badge variant="outline" className="w-8 justify-center px-1 text-[0.625rem]">
           {isHome ? "vs" : "@"}
         </Badge>
 
-        <div className="flex min-w-0 items-center gap-2">
-          {oppLogo && (
-            <Image
-              src={oppLogo}
-              alt={opponent.abbrev}
-              width={20}
-              height={20}
-              unoptimized
-              className="size-5 shrink-0 object-contain"
-            />
-          )}
-          <span className="truncate font-semibold text-foreground group-hover:text-primary">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <TeamLogoBadge
+            abbrev={opponent.abbrev}
+            logoUrl={opponent.logo}
+            size="sm"
+            alt={opponent.abbrev}
+          />
+          <span className="truncate text-sm font-semibold text-foreground group-hover:text-primary">
             {opponent.placeName?.default ?? opponent.abbrev}{" "}
             {opponent.commonName?.default ?? ""}
           </span>
@@ -257,7 +286,7 @@ function ScheduleGameRow({
             <span className="min-w-12 text-right font-bold text-foreground">
               {myScore ?? 0}–{oppScore ?? 0}
             </span>
-            <span className="hidden w-16 text-right text-[11px] text-muted-foreground sm:inline">
+            <span className="hidden w-16 text-right text-[0.6875rem] text-muted-foreground sm:inline">
               {getFinalPeriodLabel(game)}
             </span>
           </>
@@ -284,17 +313,23 @@ export function TeamHubClient({
   standing,
   allStandings = [],
   teamEdge = null,
+  injuries = [],
   clubStats,
   roster,
   schedule,
+  availableSeasons = [],
+  teamAnalytics = null,
 }: {
   team: NhlTeam;
   standing: NhlStandingsTeam | null;
   allStandings?: NhlStandingsTeam[];
   teamEdge?: EdgeTeamDetail | null;
+  injuries?: EspnInjuryItem[];
   clubStats: NhlClubStatsResponse | null;
   roster: NhlClubRosterResponse | null;
   schedule: NhlClubScheduleResponse | null;
+  availableSeasons?: NhlClubStatsSeasonEntry[];
+  teamAnalytics?: TeamLeagueAnalytics | null;
 }) {
   const isDark = useIsDarkTheme();
   const favoriteTeam = useFavoriteTeam();
@@ -302,18 +337,68 @@ export function TeamHubClient({
 
   const [sortKey, setSortKey] = useState<ClubSkaterSortKey>("points");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [selectedSeason, setSelectedSeason] = useState<string>("current");
+  const [selectedGameType, setSelectedGameType] = useState<2 | 3>(2);
+  const [scheduleView, setScheduleView] = useState<"calendar" | "list">(
+    "calendar"
+  );
+
+  const recentSeasons = useMemo(
+    () =>
+      [...availableSeasons]
+        .sort((a, b) => b.season - a.season)
+        .slice(0, 15),
+    [availableSeasons]
+  );
+
+  const isArchiveMode =
+    selectedSeason !== "current" || selectedGameType !== 2;
+  const archiveSeasonId =
+    selectedSeason === "current"
+      ? String(clubStats?.season ?? recentSeasons[0]?.season ?? "")
+      : selectedSeason;
+
+  const { data: archiveData, isLoading: archiveLoading } = useSWR<{
+    season: string;
+    gameType: 2 | 3;
+    clubStats: NhlClubStatsResponse | null;
+    roster: NhlClubRosterResponse | null;
+  }>(
+    isArchiveMode && /^\d{8}$/.test(archiveSeasonId)
+      ? teamArchiveKey(team.abbrev, archiveSeasonId, selectedGameType)
+      : null,
+    jsonFetcher,
+    { revalidateOnFocus: false, dedupingInterval: 60000 }
+  );
+
+  const activeClubStats = isArchiveMode
+    ? (archiveData?.clubStats ?? null)
+    : clubStats;
+  const activeRoster = isArchiveMode
+    ? (archiveData?.roster ?? roster)
+    : roster;
+
+  const activeSeasonEntry = useMemo(
+    () =>
+      recentSeasons.find((s) => String(s.season) === archiveSeasonId) ?? null,
+    [recentSeasons, archiveSeasonId]
+  );
+  const hasPlayoffsForSeason = activeSeasonEntry
+    ? activeSeasonEntry.gameTypes.includes(3)
+    : true;
 
   const logo = getTeamLogoUrl(team.abbrev, isDark ? "dark" : "light");
+  const teamBarColor = getTeamBarColor(team.abbrev, isDark);
 
   const sortedSkaters = useMemo(() => {
-    const list = clubStats?.skaters ?? [];
+    const list = activeClubStats?.skaters ?? [];
     const dir = sortDir === "asc" ? 1 : -1;
     return [...list].sort((a: NhlClubSkaterStat, b: NhlClubSkaterStat) => {
       const diff = Number(a[sortKey] ?? 0) - Number(b[sortKey] ?? 0);
       if (diff !== 0) return diff * dir;
       return (b.points ?? 0) - (a.points ?? 0);
     });
-  }, [clubStats?.skaters, sortKey, sortDir]);
+  }, [activeClubStats?.skaters, sortKey, sortDir]);
 
   const handleSort = (key: ClubSkaterSortKey) => {
     if (sortKey === key) {
@@ -325,6 +410,7 @@ export function TeamHubClient({
   };
 
   const { upcomingGames, recentGames } = useMemo(() => {
+    // Exclude preseason games (gameType === 1) so club schedule cards show regular/postseason slates only.
     const games = (schedule?.games ?? []).filter((g) => g.gameType !== 1);
     const finished = games.filter(isGameFinished).reverse().slice(0, 15);
     const upcoming = games.filter((g) => !isGameFinished(g)).slice(0, 15);
@@ -361,7 +447,7 @@ export function TeamHubClient({
     : [];
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-6 px-3 sm:px-5 lg:px-6">
+    <div className="mx-auto w-full max-w-360 space-y-6 px-3 sm:px-5 lg:px-6">
       <div>
         <Button asChild variant="ghost" size="sm" className="-ml-2 gap-1.5">
           <Link href="/teams">
@@ -374,22 +460,36 @@ export function TeamHubClient({
       {/* Hero Team Banner */}
       <Card
         style={{
-          backgroundImage: `linear-gradient(110deg, ${team.primaryColor}22 0%, transparent 65%)`,
+          backgroundImage: `linear-gradient(115deg, ${teamBarColor}2e 0%, ${teamBarColor}0c 48%, transparent 78%)`,
         }}
-        className="overflow-hidden"
+        className="relative overflow-hidden"
       >
-        <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="flex items-center gap-4">
-            <div className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-background/90 p-2 shadow-xs sm:size-20">
-              <Image
-                src={logo}
-                alt={team.fullName}
-                width={64}
-                height={64}
-                unoptimized
-                className="size-12 object-contain sm:size-15"
-              />
-            </div>
+        <div
+          aria-hidden="true"
+          className="h-1 w-full"
+          style={{
+            background: `linear-gradient(90deg, ${teamBarColor}, ${team.secondaryColor})`,
+          }}
+        />
+        {logo && (
+          <Image
+            src={logo}
+            alt=""
+            width={220}
+            height={220}
+            unoptimized
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-4 top-1/2 hidden size-48 -translate-y-1/2 object-contain opacity-[0.07] sm:block"
+          />
+        )}
+        <div className="relative flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="flex items-center gap-4 sm:gap-5">
+            <TeamLogoBadge
+              abbrev={team.abbrev}
+              size="2xl"
+              shape="circle"
+              alt={team.fullName}
+            />
 
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -430,10 +530,17 @@ export function TeamHubClient({
             <div className="grid grid-cols-3 divide-x divide-y divide-border bg-muted/25 sm:grid-cols-6 sm:divide-y-0">
               {kpis.map((item) => (
                 <div key={item.label} className="px-4 py-3 text-center">
-                  <div className="text-[11px] font-medium text-muted-foreground">
+                  <div className="text-[0.6875rem] font-medium text-muted-foreground">
                     {item.label}
                   </div>
-                  <div className="mt-0.5 text-base font-bold tabular-nums text-foreground">
+                  <div
+                    className="mt-0.5 text-base font-bold tabular-nums text-foreground"
+                    style={
+                      item.label === "Points"
+                        ? { color: teamBarColor }
+                        : undefined
+                    }
+                  >
                     {item.value}
                   </div>
                 </div>
@@ -447,9 +554,16 @@ export function TeamHubClient({
       <Tabs defaultValue="stats" className="space-y-5">
         <TabsList className="w-full sm:w-auto">
           <TabsTrigger value="stats">Season stats</TabsTrigger>
-          <TabsTrigger value="edge">EDGE &amp; Pace</TabsTrigger>
+          <TabsTrigger value="edge">EDGE &amp; Analytics</TabsTrigger>
           <TabsTrigger value="schedule">Schedule</TabsTrigger>
-          <TabsTrigger value="roster">Roster</TabsTrigger>
+          <TabsTrigger value="roster" className="gap-1.5">
+            Roster
+            {injuries.length > 0 && (
+              <span className="rounded-full bg-destructive/15 px-1.5 py-0.5 text-[0.625rem] font-bold text-destructive tabular-nums">
+                {injuries.length} IR
+              </span>
+            )}
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="edge">
@@ -457,13 +571,72 @@ export function TeamHubClient({
             team={team}
             standing={standing}
             teamEdge={teamEdge}
+            teamAnalytics={teamAnalytics}
             scheduleGames={schedule?.games ?? []}
             allStandings={allStandings}
           />
         </TabsContent>
 
         <TabsContent value="stats" className="space-y-5">
-          {sortedSkaters.length > 0 && (
+          {recentSeasons.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2.5">
+              <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                <History className="size-3.5 text-primary" />
+                <span>Club Archive</span>
+                {isArchiveMode && (
+                  <Badge variant="secondary" className="text-[0.625rem]">
+                    Archive
+                  </Badge>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Select
+                  value={selectedSeason}
+                  onValueChange={(val) => {
+                    setSelectedSeason(val);
+                    setSelectedGameType(2);
+                  }}
+                >
+                  <SelectTrigger className="h-8 w-40 text-xs">
+                    <SelectValue placeholder="Season" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="current">Current Season</SelectItem>
+                    {recentSeasons.map((s) => (
+                      <SelectItem key={s.season} value={String(s.season)}>
+                        {formatSeasonLabel(s.season)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-0.5">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant={selectedGameType === 2 ? "secondary" : "ghost"}
+                    onClick={() => setSelectedGameType(2)}
+                  >
+                    Regular
+                  </Button>
+                  <Button
+                    type="button"
+                    size="xs"
+                    disabled={!hasPlayoffsForSeason}
+                    variant={selectedGameType === 3 ? "secondary" : "ghost"}
+                    onClick={() => setSelectedGameType(3)}
+                  >
+                    Playoffs
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {isArchiveMode && archiveLoading ? (
+            <Skeleton className="h-80 w-full rounded-xl" />
+          ) : (
+            <>
+              {sortedSkaters.length > 0 && (
             <Card className="overflow-hidden">
               <CardHeader className="px-4 pt-4 pb-2.5">
                 <CardTitle>Skater stats</CardTitle>
@@ -522,17 +695,25 @@ export function TeamHubClient({
                           <TableCell className="sticky left-0 z-10 bg-card/95 pl-4 pr-2 backdrop-blur-xs">
                             <Link
                               href={`/player/${p.playerId}`}
-                              className="inline-flex items-center gap-2 font-semibold text-foreground hover:text-primary"
+                              className="inline-flex items-center gap-2.5 font-semibold text-foreground hover:text-primary"
                             >
-                              <Avatar className="size-6 shrink-0">
+                              <Avatar
+                                className="size-10 shrink-0 border"
+                                style={{
+                                  borderColor: `${teamBarColor}55`,
+                                  backgroundColor: `${teamBarColor}18`,
+                                }}
+                              >
                                 <AvatarImage
                                   src={p.headshot}
                                   alt={name}
                                   className="object-cover"
                                 />
-                                <AvatarFallback>{team.abbrev}</AvatarFallback>
+                                <AvatarFallback className="text-xs font-bold">
+                                  {team.abbrev}
+                                </AvatarFallback>
                               </Avatar>
-                              <span className="max-w-[140px] truncate">
+                              <span className="max-w-44 truncate text-sm">
                                 {name}
                               </span>
                             </Link>
@@ -582,7 +763,7 @@ export function TeamHubClient({
             </Card>
           )}
 
-          {clubStats?.goalies && clubStats.goalies.length > 0 && (
+          {activeClubStats?.goalies && activeClubStats.goalies.length > 0 && (
             <Card className="overflow-hidden">
               <CardHeader className="px-4 pt-4 pb-2.5">
                 <CardTitle>Goalie stats</CardTitle>
@@ -606,7 +787,7 @@ export function TeamHubClient({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {clubStats.goalies.map((g) => {
+                    {activeClubStats.goalies.map((g) => {
                       const name = `${g.firstName?.default ?? ""} ${
                         g.lastName?.default ?? ""
                       }`.trim();
@@ -615,17 +796,25 @@ export function TeamHubClient({
                           <TableCell className="sticky left-0 z-10 bg-card/95 pl-4 pr-2 backdrop-blur-xs">
                             <Link
                               href={`/player/${g.playerId}`}
-                              className="inline-flex items-center gap-2 font-semibold text-foreground hover:text-primary"
+                              className="inline-flex items-center gap-2.5 font-semibold text-foreground hover:text-primary"
                             >
-                              <Avatar className="size-6 shrink-0">
+                              <Avatar
+                                className="size-10 shrink-0 border"
+                                style={{
+                                  borderColor: `${teamBarColor}55`,
+                                  backgroundColor: `${teamBarColor}18`,
+                                }}
+                              >
                                 <AvatarImage
                                   src={g.headshot}
                                   alt={name}
                                   className="object-cover"
                                 />
-                                <AvatarFallback>{team.abbrev}</AvatarFallback>
+                                <AvatarFallback className="text-xs font-bold">
+                                  {team.abbrev}
+                                </AvatarFallback>
                               </Avatar>
-                              <span>{name}</span>
+                              <span className="text-sm">{name}</span>
                             </Link>
                           </TableCell>
                           <TableCell className="text-right text-muted-foreground">
@@ -663,90 +852,132 @@ export function TeamHubClient({
               </CardContent>
             </Card>
           )}
+            </>
+          )}
         </TabsContent>
 
-        <TabsContent value="schedule">
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <Card className="overflow-hidden">
-              <CardHeader className="pb-3">
-                <CardTitle>Upcoming schedule</CardTitle>
-                <CardDescription>
-                  Next {upcomingGames.length} games
-                </CardDescription>
-              </CardHeader>
-              <Separator />
-              <CardContent className="p-0">
-                {upcomingGames.length === 0 ? (
-                  <p className="py-8 text-center text-xs text-muted-foreground">
-                    No upcoming regular season games scheduled.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-border/70">
-                    {upcomingGames.map((g) => (
-                      <ScheduleGameRow
-                        key={g.id}
-                        game={g}
-                        teamAbbrev={team.abbrev}
-                        isDark={isDark}
-                      />
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card className="overflow-hidden">
-              <CardHeader className="pb-3">
-                <CardTitle>Recent results</CardTitle>
-                <CardDescription>
-                  Last {recentGames.length} completed games
-                </CardDescription>
-              </CardHeader>
-              <Separator />
-              <CardContent className="p-0">
-                {recentGames.length === 0 ? (
-                  <p className="py-8 text-center text-xs text-muted-foreground">
-                    No completed games recorded yet.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-border/70">
-                    {recentGames.map((g) => (
-                      <ScheduleGameRow
-                        key={g.id}
-                        game={g}
-                        teamAbbrev={team.abbrev}
-                        isDark={isDark}
-                      />
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+        <TabsContent value="schedule" className="space-y-4">
+          <div className="flex items-center justify-end gap-1">
+            <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-0.5">
+              <Button
+                type="button"
+                size="xs"
+                variant={scheduleView === "calendar" ? "secondary" : "ghost"}
+                onClick={() => setScheduleView("calendar")}
+                className="gap-1.5"
+              >
+                <CalendarDays className="size-3.5" />
+                Calendar
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                variant={scheduleView === "list" ? "secondary" : "ghost"}
+                onClick={() => setScheduleView("list")}
+                className="gap-1.5"
+              >
+                <List className="size-3.5" />
+                List
+              </Button>
+            </div>
           </div>
+
+          {scheduleView === "calendar" ? (
+            <TeamMonthlyCalendar team={team} />
+          ) : (
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              <Card className="overflow-hidden">
+                <CardHeader className="pb-3">
+                  <CardTitle>Upcoming schedule</CardTitle>
+                  <CardDescription>
+                    Next {upcomingGames.length} games
+                  </CardDescription>
+                </CardHeader>
+                <Separator />
+                <CardContent className="p-0">
+                  {upcomingGames.length === 0 ? (
+                    <p className="py-8 text-center text-xs text-muted-foreground">
+                      No upcoming regular season games scheduled.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-border/70">
+                      {upcomingGames.map((g) => (
+                        <ScheduleGameRow
+                          key={g.id}
+                          game={g}
+                          teamAbbrev={team.abbrev}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="overflow-hidden">
+                <CardHeader className="pb-3">
+                  <CardTitle>Recent results</CardTitle>
+                  <CardDescription>
+                    Last {recentGames.length} completed games
+                  </CardDescription>
+                </CardHeader>
+                <Separator />
+                <CardContent className="p-0">
+                  {recentGames.length === 0 ? (
+                    <p className="py-8 text-center text-xs text-muted-foreground">
+                      No completed games recorded yet.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-border/70">
+                      {recentGames.map((g) => (
+                        <ScheduleGameRow
+                          key={g.id}
+                          game={g}
+                          teamAbbrev={team.abbrev}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="roster" className="space-y-5">
-          {roster ? (
+          {injuries.length > 0 && !isArchiveMode && (
+            <InjuryReportCard
+              title={`${team.commonName} Injury Report`}
+              subtitle="Current NHL injury designations via ESPN"
+              injuries={injuries}
+              teamAbbrev={team.abbrev}
+            />
+          )}
+          {isArchiveMode && archiveLoading ? (
+            <Skeleton className="h-80 w-full rounded-xl" />
+          ) : activeRoster ? (
             <>
               <RosterGroupCard
                 title="Forwards"
-                players={roster.forwards ?? []}
+                players={activeRoster.forwards ?? []}
                 teamAbbrev={team.abbrev}
+                teamBarColor={teamBarColor}
               />
               <RosterGroupCard
                 title="Defensemen"
-                players={roster.defensemen ?? []}
+                players={activeRoster.defensemen ?? []}
                 teamAbbrev={team.abbrev}
+                teamBarColor={teamBarColor}
               />
               <RosterGroupCard
                 title="Goalies"
-                players={roster.goalies ?? []}
+                players={activeRoster.goalies ?? []}
                 teamAbbrev={team.abbrev}
+                teamBarColor={teamBarColor}
               />
             </>
           ) : (
             <Card className="p-8 text-center text-sm text-muted-foreground">
-              Current roster data isn&apos;t available for {team.fullName}.
+              Roster data isn&apos;t available for {team.fullName}.
             </Card>
           )}
         </TabsContent>

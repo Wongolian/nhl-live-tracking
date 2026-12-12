@@ -1,15 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-
-interface RawPlayerSearchHit {
-  playerId?: string | number;
-  name?: string;
-  positionCode?: string;
-  teamAbbrev?: string | null;
-  lastTeamAbbrev?: string | null;
-  lastSeasonId?: string | null;
-  sweaterNumber?: number | null;
-  active?: boolean;
-}
+import { fetchNhlPlayerSearch, NhlApiError } from "@/lib/nhl";
 
 export interface PlayerSearchResultItem {
   id: string;
@@ -28,19 +18,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const url = `https://search.d3.nhle.com/api/v1/search/player?culture=en-us&limit=20&q=${encodeURIComponent(
-      q
-    )}`;
-    const res = await fetch(url, { next: { revalidate: 3600 } });
-    if (!res.ok) {
-      return NextResponse.json(
-        { error: "Upstream player search unavailable", results: [] },
-        { status: res.status }
-      );
-    }
-
-    const raw = (await res.json()) as RawPlayerSearchHit[];
-    const hits = Array.isArray(raw) ? raw : [];
+    const hits = await fetchNhlPlayerSearch(q);
 
     // Prefer active players, then those with a recent season ID
     const sorted = [...hits].sort((a, b) => {
@@ -92,6 +70,12 @@ export async function GET(request: NextRequest) {
       }
     );
   } catch (err) {
+    if (err instanceof NhlApiError) {
+      return NextResponse.json(
+        { error: err.message, results: [] },
+        { status: err.status }
+      );
+    }
     console.error("Error in /api/players/search:", err);
     return NextResponse.json(
       { error: "Failed to search NHL players", results: [] },

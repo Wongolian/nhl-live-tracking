@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { Search, Star, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -9,9 +8,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import { setStoredFavoriteTeam, useFavoriteTeam } from "@/lib/favorites";
 import type { NhlStandingsTeam } from "@/lib/nhl";
-import { getAllTeams, getTeamLogoUrl, type NhlTeam } from "@/lib/teams";
+import { getAllTeams, getTeamBarColor, type NhlTeam } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
 
@@ -76,7 +76,7 @@ export function TeamsDirectoryClient({
   }, [query, conference, standingsMap]);
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-6 px-3 sm:px-5 lg:px-6">
+    <div className="mx-auto w-full max-w-360 space-y-6 px-3 sm:px-5 lg:px-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
@@ -144,7 +144,7 @@ export function TeamsDirectoryClient({
                     {div.name} Division
                   </CardTitle>
                 </div>
-                <Badge variant="secondary" className="text-[10px]">
+                <Badge variant="secondary" className="text-[0.625rem]">
                   {div.conference}
                 </Badge>
               </CardHeader>
@@ -152,7 +152,7 @@ export function TeamsDirectoryClient({
               <Separator />
 
               {/* Compact column labels */}
-              <div className="grid grid-cols-[20px_1fr_auto_auto_28px] items-center gap-2 border-b border-border bg-muted/35 px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="grid grid-cols-[20px_1fr_auto_auto_28px] items-center gap-2 border-b border-border bg-muted/35 px-3.5 py-1.5 text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
                 <span className="text-center">#</span>
                 <span>Team</span>
                 <span className="text-right">W-L-OT</span>
@@ -165,10 +165,7 @@ export function TeamsDirectoryClient({
                   {div.teams.map((team, idx) => {
                     const standing = standingsMap.get(team.abbrev);
                     const isFav = favoriteTeam === team.abbrev;
-                    const logo = getTeamLogoUrl(
-                      team.abbrev,
-                      isDark ? "dark" : "light"
-                    );
+                    const barColor = getTeamBarColor(team.abbrev, isDark);
                     const rank = standing?.divisionSequence ?? idx + 1;
                     const showTop3Cutline = !isSearching && idx === 2;
 
@@ -184,8 +181,8 @@ export function TeamsDirectoryClient({
                       >
                         <span
                           aria-hidden="true"
-                          className="absolute inset-y-0 left-0 w-0.5"
-                          style={{ backgroundColor: team.primaryColor }}
+                          className="absolute inset-y-0 left-0 w-1"
+                          style={{ backgroundColor: barColor }}
                         />
 
                         <span
@@ -203,19 +200,17 @@ export function TeamsDirectoryClient({
                           href={`/teams/${team.abbrev}`}
                           className="flex min-w-0 items-center gap-2.5"
                         >
-                          <Image
-                            src={logo}
+                          <TeamLogoBadge
+                            abbrev={team.abbrev}
+                            size="sm"
                             alt={team.fullName}
-                            width={24}
-                            height={24}
-                            unoptimized
-                            className="size-6 shrink-0 object-contain transition-transform group-hover:scale-105"
+                            className="group-hover:scale-105"
                           />
                           <div className="min-w-0">
-                            <div className="truncate text-xs font-bold leading-tight text-foreground group-hover:text-primary">
+                            <div className="truncate text-sm font-bold leading-tight text-foreground group-hover:text-primary">
                               {team.commonName}
                             </div>
-                            <div className="truncate text-[10px] leading-tight text-muted-foreground">
+                            <div className="truncate text-[0.625rem] leading-tight text-muted-foreground">
                               {team.placeName}
                               {standing && (
                                 <span

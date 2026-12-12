@@ -59,8 +59,9 @@ const BY_ID = new Map<number, NhlTeam>(
   NHL_TEAMS.map((t) => [Number(t.id), t])
 );
 
+/** Returns a shallow copy of all 32 NHL teams so callers can sort safely without mutating `NHL_TEAMS`. */
 export function getAllTeams(): NhlTeam[] {
-  return NHL_TEAMS;
+  return [...NHL_TEAMS];
 }
 
 export function getTeamByAbbrev(abbrev?: string | null): NhlTeam | null {
@@ -87,6 +88,12 @@ export function getTeamSecondaryColor(
   return getTeamByAbbrev(abbrev)?.secondaryColor ?? fallback;
 }
 
+/** Returns high-contrast foreground text (`#0f172a` or `#ffffff`) for a dynamic team background hex. */
+export function getContrastTextColor(hex: string): "#0f172a" | "#ffffff" {
+  return getHexLuminance(hex) > 0.52 ? "#0f172a" : "#ffffff";
+}
+
+/** Relative luminance in `[0, 1]` used to spot near-black team primaries against dark surfaces. */
 function getHexLuminance(hex: string): number {
   const clean = hex.replace("#", "");
   if (clean.length !== 6) return 0.5;
@@ -96,6 +103,10 @@ function getHexLuminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+/**
+ * Returns a contrast-safe team accent color for bars, charts, and rink markers.
+ * In dark mode, promotes brighter secondary colors when primary luminance is too dark (e.g. LAK, SEA).
+ */
 export function getTeamBarColor(
   abbrev?: string | null,
   isDark = false,
@@ -111,6 +122,59 @@ export function getTeamBarColor(
   return team.primaryColor;
 }
 
+/** Parses a 6-digit hex color into `[r, g, b]` in `0..255`. */
+function parseHexRgb(hex: string): [number, number, number] | null {
+  const clean = hex.replace("#", "").trim();
+  if (clean.length !== 6) return null;
+  const r = Number.parseInt(clean.slice(0, 2), 16);
+  const g = Number.parseInt(clean.slice(2, 4), 16);
+  const b = Number.parseInt(clean.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return null;
+  return [r, g, b];
+}
+
+/** Euclidean distance in RGB space (`0..441.67`) to detect visually similar team colors. */
+function getRgbDistance(hexA: string, hexB: string): number {
+  const a = parseHexRgb(hexA);
+  const b = parseHexRgb(hexB);
+  if (!a || !b) return 255;
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+
+/**
+ * Returns a pair of contrast-safe, visually distinct bar/chart colors for two teams or players.
+ * When two teams share close primary hues (e.g. TOR vs TBL), promotes the second team's
+ * contrast-safe secondary color or falls back to amber/cyan.
+ */
+export function getDistinctTeamBarColors(
+  firstAbbrev: string | null | undefined,
+  secondAbbrev: string | null | undefined,
+  isDark = false,
+  firstFallback = "#2563eb",
+  secondFallback = "#dc2626"
+): [string, string] {
+  const c1 = getTeamBarColor(firstAbbrev, isDark, firstFallback);
+  const c2 = getTeamBarColor(secondAbbrev, isDark, secondFallback);
+
+  if (getRgbDistance(c1, c2) >= 95) {
+    return [c1, c2];
+  }
+
+  const secondTeam = getTeamByAbbrev(secondAbbrev);
+  if (secondTeam) {
+    const sec = secondTeam.secondaryColor;
+    const secSafe = !isDark || getHexLuminance(sec) > 0.12;
+    if (secSafe && getRgbDistance(c1, sec) >= 95) {
+      return [c1, sec];
+    }
+  }
+
+  const distinctFallback =
+    getRgbDistance(c1, "#f59e0b") >= 95 ? "#f59e0b" : "#06b6d4";
+  return [c1, distinctFallback];
+}
+
+/** Returns the official NHLe SVG team logo URL for light or dark backgrounds. */
 export function getTeamLogoUrl(
   abbrev?: string | null,
   variant: "light" | "dark" = "light"

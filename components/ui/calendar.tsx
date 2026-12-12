@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"] as const;
 
+/** Parses `YYYY-MM-DD` in local midnight instead of `new Date(iso)` (which parses UTC and shifts back a day in Western timezones). */
 function parseIsoLocal(isoDate?: string | null): Date | null {
   if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
   const [y, m, d] = isoDate.split("-").map(Number);
@@ -50,6 +51,13 @@ export function CompactCalendar({
   const [viewMonth, setViewMonth] = useState<Date>(
     () => startOfMonth(selectedDate ?? todayDate)
   );
+  const [prevSelectedIso, setPrevSelectedIso] = useState(selectedIsoDate);
+  if (selectedIsoDate !== prevSelectedIso) {
+    setPrevSelectedIso(selectedIsoDate);
+    if (selectedDate) {
+      setViewMonth(startOfMonth(selectedDate));
+    }
+  }
 
   const days = useMemo(() => {
     const start = startOfWeek(startOfMonth(viewMonth), { weekStartsOn: 0 });
@@ -58,7 +66,7 @@ export function CompactCalendar({
   }, [viewMonth]);
 
   return (
-    <div className="w-[264px] select-none space-y-2.5">
+    <div className="w-66 select-none space-y-2.5">
       <div className="flex items-center justify-between gap-1">
         <Button
           type="button"
@@ -89,7 +97,7 @@ export function CompactCalendar({
         {WEEKDAYS.map((day) => (
           <div
             key={day}
-            className="py-1 text-[10px] font-medium text-muted-foreground"
+            className="py-1 text-[0.625rem] font-medium text-muted-foreground"
           >
             {day}
           </div>
@@ -129,7 +137,7 @@ export function CompactCalendar({
 
       {onJumpToday && (
         <div className="flex items-center justify-between border-t border-border pt-2">
-          <span className="text-[11px] tabular-nums text-muted-foreground">
+          <span className="text-[0.6875rem] tabular-nums text-muted-foreground">
             {selectedDate ? format(selectedDate, "EEE, MMM d") : "Select date"}
           </span>
           <Button

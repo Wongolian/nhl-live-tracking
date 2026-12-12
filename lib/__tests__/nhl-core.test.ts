@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { normalizeEspnTeamAbbrev } from "@/lib/espn/nhl";
+import {
+  calculateShotExpectedGoal,
+  computeShotGeometry,
+} from "@/lib/expected-goals";
 import { deriveSpecialTeamsAndGwg } from "@/lib/fantasy-scoring";
 import {
   formatGaa,
@@ -9,6 +14,10 @@ import {
   formatSecondsToToi,
   parseToiSeconds,
 } from "@/lib/formatters";
+import {
+  formatPeriodLabel,
+  getGameStatusLabel,
+} from "@/lib/gameStatus";
 import {
   isShiftOnIceAtGoal,
   normalizeRinkCoordinates,
@@ -23,9 +32,18 @@ import {
   calculatePointsPace,
   calculateRemainingScheduleStrength,
   countBackToBacks,
+  getCurrentNhlSeasonId,
+  getDefaultEspnSeasonYear,
+  getDefaultPlayoffYear,
   NHL_REGULAR_SEASON_GAMES,
   projectSeasonPace,
+  shouldShowPlayerPace,
 } from "@/lib/schedule-strength";
+import {
+  getAllTeams,
+  getDistinctTeamBarColors,
+  getTeamBarColor,
+} from "@/lib/teams";
 
 describe("Goal Replay Utilities", () => {
   it("parses valid 4-digit NHL situationCode strings accurately", () => {
@@ -90,6 +108,13 @@ describe("Playoff Pace & Strength of Schedule", () => {
     expect(projectSeasonPace(20, 33)).toBe(51);
     expect(calculatePointsPace(10, 0)).toBeNull();
     expect(calculatePointsPace(null, 30)).toBeNull();
+
+    const dec2026 = new Date("2026-12-11T00:00:00Z");
+    expect(getCurrentNhlSeasonId(dec2026)).toBe(20262027);
+    expect(shouldShowPlayerPace(true, 20262027, 33, dec2026)).toBe(true);
+    expect(shouldShowPlayerPace(false, 20262027, 33, dec2026)).toBe(false);
+    expect(shouldShowPlayerPace(true, 20242025, 50, dec2026)).toBe(false);
+    expect(shouldShowPlayerPace(true, 20262027, 84, dec2026)).toBe(false);
   });
 
   it("counts consecutive calendar day back-to-backs", () => {
@@ -379,5 +404,119 @@ describe("Fantasy Special Teams & GWG Derivation", () => {
 
     const liveMap = deriveSpecialTeamsAndGwg(liveLanding);
     expect(liveMap.get(97)).toBeUndefined();
+  });
+});
+
+describe("Expected Goals (xGF) Model", () => {
+  it("computes shot distance and angle symmetrically for both ends of the ice", () => {
+    const rightEnd = computeShotGeometry(79, 0);
+    const leftEnd = computeShotGeometry(-79, 0);
+    expect(rightEnd.distanceFt).toBeCloseTo(10, 4);
+    expect(rightEnd.angleDeg).toBeCloseTo(0, 4);
+    expect(leftEnd).toEqual(rightEnd);
+  });
+
+  it("ranks high-danger slot rebounds above point slap shots and ignores blocked shots", () => {
+    const blocked = calculateShotExpectedGoal({
+      xCoord: 75,
+      yCoord: 5,
+      shotType: "wrist",
+      typeDescKey: "blocked-shot",
+    });
+    expect(blocked).toBe(0);
+
+    const slotRebound = calculateShotExpectedGoal({
+      xCoord: 80,
+      yCoord: 2,
+      shotType: "tip-in",
+      typeDescKey: "shot-on-goal",
+      isRebound: true,
+    });
+    const pointSlap = calculateShotExpectedGoal({
+      xCoord: 34,
+      yCoord: 20,
+      shotType: "slap",
+      typeDescKey: "shot-on-goal",
+    });
+    const emptyNet = calculateShotExpectedGoal({
+      xCoord: 75,
+      yCoord: 0,
+      shotType: "wrist",
+      typeDescKey: "goal",
+      isEmptyNet: true,
+    });
+
+    expect(slotRebound).toBeGreaterThan(0.25);
+    expect(pointSlap).toBeLessThan(0.05);
+    expect(slotRebound).toBeGreaterThan(pointSlap * 5);
+    expect(emptyNet).toBeGreaterThan(0.7);
+  });
+});
+
+describe("ESPN Team Normalization", () => {
+  it("maps ESPN abbreviations and accented/relocated names to canonical NHL codes", () => {
+    expect(normalizeEspnTeamAbbrev("TB")).toBe("TBL");
+    expect(normalizeEspnTeamAbbrev("LA")).toBe("LAK");
+    expect(normalizeEspnTeamAbbrev("SJ")).toBe("SJS");
+    expect(normalizeEspnTeamAbbrev("NJ")).toBe("NJD");
+    expect(normalizeEspnTeamAbbrev("UTAH")).toBe("UTA");
+    expect(normalizeEspnTeamAbbrev(null, "Montreal Canadiens")).toBe("MTL");
+    expect(normalizeEspnTeamAbbrev(null, "Utah Mammoth")).toBe("UTA");
+    expect(normalizeEspnTeamAbbrev(null, "St. Louis Blues")).toBe("STL");
+  });
+});
+
+describe("Period Labels, Team Colors & Season Helpers", () => {
+  it("formats regular season OT/SO and playoff multi-OT labels accurately", () => {
+    expect(formatPeriodLabel({ number: 4, periodType: "OT" })).toBe("OT");
+    expect(formatPeriodLabel({ number: 5, periodType: "SO" })).toBe("SO");
+    expect(formatPeriodLabel({ number: 5, periodType: "OT" })).toBe("2OT");
+    expect(formatPeriodLabel({ number: 6, periodType: "OT" }, null, "long")).toBe(
+      "3OT"
+    );
+
+    expect(
+      getGameStatusLabel({
+        gameState: "LIVE",
+        period: 5,
+        periodDescriptor: { number: 5, periodType: "OT" },
+        clock: { timeRemaining: "08:15", running: true, inIntermission: false },
+      })
+    ).toBe("08:15 2OT");
+  });
+
+  it("returns a fresh copy from getAllTeams() so sorting does not mutate NHL_TEAMS", () => {
+    const firstOrder = getAllTeams().map((t) => t.abbrev);
+    const sorted = getAllTeams().sort((a, b) =>
+      a.fullName.localeCompare(b.fullName)
+    );
+    expect(sorted[0].abbrev).toBe("ANA");
+    expect(getAllTeams().map((t) => t.abbrev)).toEqual(firstOrder);
+  });
+
+  it("separates lookalike team colors and protects dark-mode contrast", () => {
+    expect(getTeamBarColor("LAK", true)).toBe("#A2AAAD");
+    expect(getTeamBarColor("SEA", true)).toBe("#99D9D9");
+
+    const [torColor, tblColor] = getDistinctTeamBarColors("TOR", "TBL", false);
+    expect(torColor.toLowerCase()).not.toBe(tblColor.toLowerCase());
+
+    const [cgyColor, detColor] = getDistinctTeamBarColors("CGY", "DET", true);
+    expect(cgyColor.toLowerCase()).not.toBe(detColor.toLowerCase());
+  });
+
+  it("supports explicit ratio and percent modes in formatPct", () => {
+    expect(formatPct(0.8, 1, "percent")).toBe("0.8%");
+    expect(formatPct(0.08, 1, "ratio")).toBe("8.0%");
+    expect(formatPct(14.5, 1, "auto")).toBe("14.5%");
+  });
+
+  it("derives default playoff and ESPN season years dynamically", () => {
+    expect(getDefaultPlayoffYear(new Date("2026-12-11T00:00:00Z"))).toBe(2026);
+    expect(getDefaultPlayoffYear(new Date("2027-02-15T00:00:00Z"))).toBe(2026);
+    expect(getDefaultPlayoffYear(new Date("2027-04-20T00:00:00Z"))).toBe(2027);
+    expect(getDefaultEspnSeasonYear(new Date("2026-12-11T00:00:00Z"))).toBe(
+      2027
+    );
   });
 });

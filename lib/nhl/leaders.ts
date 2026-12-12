@@ -1,5 +1,5 @@
 import { cacheLife } from "next/cache";
-import { NHL_API_BASE, NhlApiError } from "./client";
+import { fetchWithTimeout, NHL_API_BASE, NhlApiError } from "./client";
 import type {
   NhlGoalieLeadersResponse,
   NhlSkaterLeadersResponse,
@@ -10,7 +10,7 @@ export async function fetchNhlSkaterLeaders(
 ): Promise<NhlSkaterLeadersResponse> {
   "use cache";
 
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `${NHL_API_BASE}/skater-stats-leaders/current?limit=${limit}`
   );
   if (!res.ok) {
@@ -29,7 +29,7 @@ export async function fetchNhlGoalieLeaders(
 ): Promise<NhlGoalieLeadersResponse> {
   "use cache";
 
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `${NHL_API_BASE}/goalie-stats-leaders/current?limit=${limit}`
   );
   if (!res.ok) {

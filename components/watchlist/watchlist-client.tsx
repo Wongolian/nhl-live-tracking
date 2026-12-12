@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import useSWR from "swr";
 import {
@@ -10,6 +9,7 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Star,
   Trash2,
   UserPlus,
@@ -26,6 +26,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import {
@@ -42,10 +50,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  calculateGoalieFantasyPoints,
+  calculateSkaterFantasyPoints,
+  DEFAULT_FANTASY_WEIGHTS,
+} from "@/lib/fantasy-scoring";
 import { jsonFetcher } from "@/lib/fetcher";
 import { formatPlusMinus, formatSavePct } from "@/lib/formatters";
 import { isGameLive } from "@/lib/gameStatus";
-import { getTeamLogoUrl } from "@/lib/teams";
+import { getTeamBarColor } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
 import {
@@ -57,6 +70,7 @@ import {
   removeWatchedPlayer,
   setWatchlistCategories,
   toggleWatchlistCategory,
+  useLeagueScoringProfile,
   useWatchlist,
   useWatchlistCategories,
   type FantasyCategoryKey,
@@ -79,10 +93,12 @@ const START_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   minute: "2-digit",
 };
 
-export function WatchlistClient() {
+export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
   const isDark = useIsDarkTheme();
   const watchlist = useWatchlist();
   const selectedCategoryKeys = useWatchlistCategories();
+  const scoringProfile = useLeagueScoringProfile();
+  const activeWeights = scoringProfile?.weights ?? DEFAULT_FANTASY_WEIGHTS;
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
 
@@ -122,6 +138,7 @@ export function WatchlistClient() {
     idsCsv ? `/api/watchlist/tonight?ids=${encodeURIComponent(idsCsv)}` : null,
     jsonFetcher,
     {
+      // Poll every 15s while at least one watched player's game is live; slow to 60s otherwise.
       refreshInterval: (latest) => {
         const hasLive = (latest?.items ?? []).some(
           (i) => i.game && isGameLive(i.game.gameState)
@@ -137,7 +154,18 @@ export function WatchlistClient() {
     [watchlist]
   );
 
-  const { playingSkaters, playingGoalies, offTonight, totals } = useMemo(() => {
+  const {
+    playingSkaters,
+    playingGoalies,
+    offTonight,
+    totals,
+    skaterFptsById,
+    goalieFptsById,
+    tonightSkaterFpts,
+    tonightGoalieFpts,
+    tonightTotalFpts,
+    hasAnyLiveGame,
+  } = useMemo(() => {
     const items = data?.items ?? [];
     const pSkaters = items.filter((i) => i.game && i.position !== "G");
     const pGoalies = items.filter((i) => i.game && i.position === "G");
@@ -159,6 +187,11 @@ export function WatchlistClient() {
       pim: 0,
     };
 
+    const sFptsMap = new Map<string, number>();
+    const gFptsMap = new Map<string, number>();
+    let sFptsSum = 0;
+    let gFptsSum = 0;
+
     for (const i of pSkaters) {
       const st = i.skaterTonight;
       if (!st) continue;
@@ -175,15 +208,45 @@ export function WatchlistClient() {
       agg.hits += st.hits;
       agg.blockedShots += st.blockedShots;
       agg.pim += st.pim;
+
+      const fpts = calculateSkaterFantasyPoints(st, i.position, activeWeights);
+      sFptsMap.set(i.id, fpts);
+      sFptsSum += fpts;
     }
 
+    for (const i of pGoalies) {
+      const gt = i.goalieTonight;
+      if (!gt) continue;
+      const fpts = calculateGoalieFantasyPoints(gt, activeWeights);
+      gFptsMap.set(i.id, fpts);
+      gFptsSum += fpts;
+    }
+
+    // Sort tonight's skaters & goalies by live fantasy points descending
+    const sortedSkaters = [...pSkaters].sort(
+      (a, b) => (sFptsMap.get(b.id) ?? -999) - (sFptsMap.get(a.id) ?? -999)
+    );
+    const sortedGoalies = [...pGoalies].sort(
+      (a, b) => (gFptsMap.get(b.id) ?? -999) - (gFptsMap.get(a.id) ?? -999)
+    );
+
+    const anyLive = [...pSkaters, ...pGoalies].some(
+      (i) => i.game && isGameLive(i.game.gameState)
+    );
+
     return {
-      playingSkaters: pSkaters,
-      playingGoalies: pGoalies,
+      playingSkaters: sortedSkaters,
+      playingGoalies: sortedGoalies,
       offTonight: off,
       totals: agg,
+      skaterFptsById: sFptsMap,
+      goalieFptsById: gFptsMap,
+      tonightSkaterFpts: Math.round(sFptsSum * 10) / 10,
+      tonightGoalieFpts: Math.round(gFptsSum * 10) / 10,
+      tonightTotalFpts: Math.round((sFptsSum + gFptsSum) * 10) / 10,
+      hasAnyLiveGame: anyLive,
     };
-  }, [data?.items]);
+  }, [data?.items, activeWeights]);
 
   const handleAddSearchHit = (hit: PlayerSearchResultItem) => {
     addWatchedPlayer({
@@ -197,22 +260,28 @@ export function WatchlistClient() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-6 px-3 sm:px-5 lg:px-6">
+    <div
+      className={cn(
+        "space-y-6",
+        !embedded && "mx-auto w-full max-w-360 px-3 sm:px-5 lg:px-6"
+      )}
+    >
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <Star className="size-5 fill-amber-400 text-amber-500" />
             <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Player Watchlist
+              Fantasy Hockey
             </h1>
             <Badge variant="secondary" className="tabular-nums">
               {watchlist.length} / 24
             </Badge>
           </div>
           <p className="text-sm text-muted-foreground">
-            Track your fantasy hockey roster or favorite players with live
-            tonight boxscores automatically refreshing across every game.
+            Track your fantasy hockey roster with customizable league categories
+            and live tonight boxscores automatically refreshing across every
+            game.
           </p>
         </div>
 
@@ -278,7 +347,7 @@ export function WatchlistClient() {
                       )}
                     >
                       <span className="truncate">{cat.label}</span>
-                      <span className="flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
+                      <span className="flex shrink-0 items-center gap-1 text-[0.625rem] text-muted-foreground">
                         <span>{cat.shortLabel}</span>
                         {selected && (
                           <Check className="size-3 text-primary" />
@@ -338,8 +407,8 @@ export function WatchlistClient() {
                         onClick={() => handleAddSearchHit(hit)}
                         className="flex cursor-pointer items-center justify-between gap-2 rounded-md border border-transparent bg-card px-2.5 py-2 text-left text-xs transition-colors hover:border-primary/40 disabled:cursor-default disabled:opacity-60"
                       >
-                        <div className="flex min-w-0 items-center gap-2">
-                          <Avatar className="size-7 shrink-0">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <Avatar className="size-9 shrink-0 border border-border/60">
                             <AvatarImage
                               src={hit.headshot}
                               alt={hit.name}
@@ -353,7 +422,7 @@ export function WatchlistClient() {
                             <div className="truncate font-semibold text-foreground">
                               {hit.name}
                             </div>
-                            <div className="text-[11px] text-muted-foreground">
+                            <div className="text-[0.6875rem] text-muted-foreground">
                               {[hit.teamAbbrev, hit.position]
                                 .filter(Boolean)
                                 .join(" • ")}
@@ -404,54 +473,141 @@ export function WatchlistClient() {
 
       {/* Empty State */}
       {watchlist.length === 0 ? (
-        <Card className="flex flex-col items-center justify-center gap-3 py-14 text-center">
-          <Star className="size-8 text-muted-foreground/50" />
-          <div className="space-y-1">
-            <h2 className="text-base font-semibold text-foreground">
-              Your watchlist is empty
-            </h2>
-            <p className="max-w-md text-xs text-muted-foreground">
+        <Empty className="border border-border bg-card">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Star />
+            </EmptyMedia>
+            <EmptyTitle>Your watchlist is empty</EmptyTitle>
+            <EmptyDescription>
               Search above, click any Quick Add star, or tap the Watch button on
               any player profile to follow their live stats every game night.
-            </p>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => {
-              STARTER_PLAYERS.slice(0, 5).forEach(addWatchedPlayer);
-            }}
-          >
-            Load 5-Player Starter Pack
-          </Button>
-        </Card>
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                STARTER_PLAYERS.slice(0, 5).forEach(addWatchedPlayer);
+              }}
+            >
+              Load 5-Player Starter Pack
+            </Button>
+          </EmptyContent>
+        </Empty>
       ) : (
         <>
-          {/* Combined Skater Totals Strip */}
-          {playingSkaters.length > 0 && (
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(125px,1fr))] gap-2.5">
-              {activeCategories.map((cat) => {
-                const rawVal = totals[cat.key];
-                const display =
-                  cat.key === "plusMinus" ? formatPlusMinus(rawVal) : rawVal;
-                const isHighlight = cat.key === highlightKey;
-                return (
-                  <Card key={cat.key} className="p-3 text-center">
-                    <div className="text-[11px] font-medium text-muted-foreground">
-                      {cat.label}
+          {/* Tonight Fantasy Points Command Card + Category Totals */}
+          {(playingSkaters.length > 0 || playingGoalies.length > 0) && (
+            <div className="space-y-3">
+              <Card className="border-primary/25 bg-linear-to-br from-primary/8 via-card to-card">
+                <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary">
+                        <Sparkles className="size-3.5" />
+                        Tonight&apos;s Fantasy Points
+                      </span>
+                      {hasAnyLiveGame && (
+                        <Badge
+                          variant="secondary"
+                          className="h-5 gap-1.5 px-2 text-[0.625rem] font-semibold"
+                        >
+                          <span className="size-1.5 rounded-full bg-live animate-pulse" />
+                          Live Scoring
+                        </Badge>
+                      )}
+                      <Badge
+                        variant="outline"
+                        className="h-5 px-2 text-[0.625rem] font-medium"
+                      >
+                        {scoringProfile
+                          ? `Synced: ${scoringProfile.leagueName}`
+                          : "Standard ESPN Scoring"}
+                      </Badge>
                     </div>
-                    <div
-                      className={
-                        isHighlight
-                          ? "mt-0.5 text-2xl font-extrabold text-primary tabular-nums"
-                          : "mt-0.5 text-xl font-bold text-foreground tabular-nums"
-                      }
-                    >
-                      {display}
+                    <p className="text-xs text-muted-foreground">
+                      {playingSkaters.length} skater
+                      {playingSkaters.length === 1 ? "" : "s"} &amp;{" "}
+                      {playingGoalies.length} goalie
+                      {playingGoalies.length === 1 ? "" : "s"} on tonight&apos;s
+                      slate — calculated live from official NHL boxscores.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-5 self-start sm:self-auto">
+                    <div className="text-right">
+                      <div className="text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Skaters
+                      </div>
+                      <div className="text-base font-bold tabular-nums text-foreground">
+                        {tonightSkaterFpts > 0 ? "+" : ""}
+                        {tonightSkaterFpts.toFixed(1)}
+                      </div>
                     </div>
-                  </Card>
-                );
-              })}
+                    <div className="text-right">
+                      <div className="text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Goalies
+                      </div>
+                      <div className="text-base font-bold tabular-nums text-foreground">
+                        {tonightGoalieFpts > 0 ? "+" : ""}
+                        {tonightGoalieFpts.toFixed(1)}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-2 text-right">
+                      <div className="text-[0.625rem] font-bold uppercase tracking-wider text-primary">
+                        Total FPTS
+                      </div>
+                      <div
+                        className={cn(
+                          "text-2xl font-extrabold leading-tight tabular-nums",
+                          tonightTotalFpts > 0
+                            ? "text-success"
+                            : tonightTotalFpts < 0
+                              ? "text-destructive"
+                              : "text-foreground"
+                        )}
+                      >
+                        {tonightTotalFpts > 0 ? "+" : ""}
+                        {tonightTotalFpts.toFixed(1)}
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {playingSkaters.length > 0 && (
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(115px,1fr))] gap-2.5">
+                  {activeCategories.map((cat) => {
+                    const rawVal = totals[cat.key];
+                    const display =
+                      cat.key === "plusMinus"
+                        ? formatPlusMinus(rawVal)
+                        : rawVal;
+                    const isHighlight = cat.key === highlightKey;
+                    return (
+                      <Card
+                        key={cat.key}
+                        className="border-border/80 bg-card/80 p-3 text-center transition-colors hover:border-primary/30"
+                      >
+                        <div className="text-[0.6875rem] font-medium text-muted-foreground">
+                          {cat.label}
+                        </div>
+                        <div
+                          className={
+                            isHighlight
+                              ? "mt-0.5 text-2xl font-extrabold text-primary tabular-nums"
+                              : "mt-0.5 text-xl font-bold text-foreground tabular-nums"
+                          }
+                        >
+                          {display}
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
@@ -492,6 +648,9 @@ export function WatchlistClient() {
                         </TableHead>
                       ))}
                       <TableHead className="text-right">TOI</TableHead>
+                      <TableHead className="border-l border-border/60 text-right font-bold text-primary">
+                        FPTS
+                      </TableHead>
                       <TableHead className="w-10 pr-3" />
                     </TableRow>
                   </TableHeader>
@@ -499,12 +658,9 @@ export function WatchlistClient() {
                     {playingSkaters.map((item) => {
                       const g = item.game!;
                       const live = isGameLive(g.gameState);
-                      const logo = item.teamAbbrev
-                        ? getTeamLogoUrl(
-                            item.teamAbbrev,
-                            isDark ? "dark" : "light"
-                          )
-                        : null;
+                      const teamColor = item.teamAbbrev
+                        ? getTeamBarColor(item.teamAbbrev, isDark, "#334155")
+                        : undefined;
                       const st = item.skaterTonight;
 
                       return (
@@ -514,7 +670,14 @@ export function WatchlistClient() {
                               href={`/player/${item.id}`}
                               className="group inline-flex items-center gap-2.5"
                             >
-                              <Avatar className="size-8 shrink-0">
+                              <Avatar
+                                className="size-10 shrink-0 border"
+                                style={
+                                  teamColor
+                                    ? { borderColor: teamColor }
+                                    : undefined
+                                }
+                              >
                                 <AvatarImage
                                   src={item.headshot ?? undefined}
                                   alt={item.name}
@@ -528,15 +691,11 @@ export function WatchlistClient() {
                                 <div className="truncate font-semibold text-foreground group-hover:text-primary">
                                   {item.name}
                                 </div>
-                                <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                                  {logo && (
-                                    <Image
-                                      src={logo}
-                                      alt=""
-                                      width={12}
-                                      height={12}
-                                      unoptimized
-                                      className="size-3 object-contain"
+                                <div className="flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
+                                  {teamColor && (
+                                    <span
+                                      className="size-2 shrink-0 rounded-full"
+                                      style={{ backgroundColor: teamColor }}
                                     />
                                   )}
                                   <span>
@@ -600,6 +759,28 @@ export function WatchlistClient() {
                           <TableCell className="text-right text-muted-foreground tabular-nums">
                             {st ? st.toi : "—"}
                           </TableCell>
+                          <TableCell className="border-l border-border/50 text-right font-bold tabular-nums">
+                            {skaterFptsById.has(item.id) ? (
+                              <span
+                                className={cn(
+                                  (skaterFptsById.get(item.id) ?? 0) > 0
+                                    ? "text-success"
+                                    : (skaterFptsById.get(item.id) ?? 0) < 0
+                                      ? "text-destructive"
+                                      : "text-muted-foreground"
+                                )}
+                              >
+                                {(skaterFptsById.get(item.id) ?? 0) > 0
+                                  ? "+"
+                                  : ""}
+                                {(skaterFptsById.get(item.id) ?? 0).toFixed(1)}
+                              </span>
+                            ) : (
+                              <span className="font-normal text-muted-foreground">
+                                —
+                              </span>
+                            )}
+                          </TableCell>
                           <TableCell className="pr-3 text-right">
                             <Button
                               type="button"
@@ -642,6 +823,9 @@ export function WatchlistClient() {
                       <TableHead className="text-right">SV%</TableHead>
                       <TableHead className="text-right">DEC</TableHead>
                       <TableHead className="text-right">TOI</TableHead>
+                      <TableHead className="border-l border-border/60 text-right font-bold text-primary">
+                        FPTS
+                      </TableHead>
                       <TableHead className="w-10 pr-3" />
                     </TableRow>
                   </TableHeader>
@@ -656,7 +840,20 @@ export function WatchlistClient() {
                               href={`/player/${item.id}`}
                               className="inline-flex items-center gap-2.5 font-semibold text-foreground hover:text-primary"
                             >
-                              <Avatar className="size-8 shrink-0">
+                              <Avatar
+                                className="size-10 shrink-0 border"
+                                style={
+                                  item.teamAbbrev
+                                    ? {
+                                        borderColor: getTeamBarColor(
+                                          item.teamAbbrev,
+                                          isDark,
+                                          "#334155"
+                                        ),
+                                      }
+                                    : undefined
+                                }
+                              >
                                 <AvatarImage
                                   src={item.headshot ?? undefined}
                                   alt={item.name}
@@ -668,7 +865,7 @@ export function WatchlistClient() {
                               </Avatar>
                               <div>
                                 <div>{item.name}</div>
-                                <div className="text-[11px] font-normal text-muted-foreground">
+                                <div className="text-[0.6875rem] font-normal text-muted-foreground">
                                   {item.teamAbbrev} • G
                                 </div>
                               </div>
@@ -700,6 +897,28 @@ export function WatchlistClient() {
                           </TableCell>
                           <TableCell className="text-right text-muted-foreground tabular-nums">
                             {gt ? gt.toi : "—"}
+                          </TableCell>
+                          <TableCell className="border-l border-border/50 text-right font-bold tabular-nums">
+                            {goalieFptsById.has(item.id) ? (
+                              <span
+                                className={cn(
+                                  (goalieFptsById.get(item.id) ?? 0) > 0
+                                    ? "text-success"
+                                    : (goalieFptsById.get(item.id) ?? 0) < 0
+                                      ? "text-destructive"
+                                      : "text-muted-foreground"
+                                )}
+                              >
+                                {(goalieFptsById.get(item.id) ?? 0) > 0
+                                  ? "+"
+                                  : ""}
+                                {(goalieFptsById.get(item.id) ?? 0).toFixed(1)}
+                              </span>
+                            ) : (
+                              <span className="font-normal text-muted-foreground">
+                                —
+                              </span>
+                            )}
                           </TableCell>
                           <TableCell className="pr-3 text-right">
                             <Button
@@ -742,7 +961,20 @@ export function WatchlistClient() {
                       href={`/player/${item.id}`}
                       className="flex min-w-0 items-center gap-2.5"
                     >
-                      <Avatar className="size-9 shrink-0">
+                      <Avatar
+                        className="size-11 shrink-0 border"
+                        style={
+                          item.teamAbbrev
+                            ? {
+                                borderColor: getTeamBarColor(
+                                  item.teamAbbrev,
+                                  isDark,
+                                  "#334155"
+                                ),
+                              }
+                            : undefined
+                        }
+                      >
                         <AvatarImage
                           src={item.headshot ?? undefined}
                           alt={item.name}

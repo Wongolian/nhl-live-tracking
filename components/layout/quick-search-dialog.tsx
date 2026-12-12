@@ -119,7 +119,7 @@ export function QuickSearchDialog() {
       >
         <Search className="size-3.5" />
         <span className="hidden text-xs md:inline">Search teams, players…</span>
-        <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground lg:inline">
+        <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] font-medium text-muted-foreground lg:inline">
           ⌘K
         </kbd>
       </Button>
@@ -145,7 +145,7 @@ export function QuickSearchDialog() {
               placeholder="Jump to a team, player, game, or section…"
               className="h-8 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
             />
-            <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+            <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground">
               ESC
             </kbd>
           </div>
@@ -159,7 +159,7 @@ export function QuickSearchDialog() {
 
             {matchingPages.length > 0 && (
               <div className="space-y-1">
-                <div className="flex items-center gap-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="flex items-center gap-1.5 px-2 text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
                   <Compass className="size-3" />
                   Sections
                 </div>
@@ -180,7 +180,7 @@ export function QuickSearchDialog() {
 
             {matchingTeams.length > 0 && (
               <div className="space-y-1">
-                <div className="flex items-center gap-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="flex items-center gap-1.5 px-2 text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
                   <Users className="size-3" />
                   Teams
                 </div>
@@ -206,7 +206,7 @@ export function QuickSearchDialog() {
                       <span className="min-w-0 flex-1 truncate font-semibold text-foreground">
                         {team.fullName}
                       </span>
-                      <Badge variant="secondary" className="text-[10px]">
+                      <Badge variant="secondary" className="text-[0.625rem]">
                         {team.abbrev}
                       </Badge>
                     </button>
@@ -217,7 +217,7 @@ export function QuickSearchDialog() {
 
             {matchingPlayers.length > 0 && (
               <div className="space-y-1">
-                <div className="flex items-center gap-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="flex items-center gap-1.5 px-2 text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
                   <Trophy className="size-3" />
                   Top Players
                 </div>
@@ -240,10 +240,10 @@ export function QuickSearchDialog() {
                       <span className="min-w-0 flex-1 truncate font-semibold text-foreground">
                         {player.name}
                       </span>
-                      <span className="text-[11px] text-muted-foreground">
+                      <span className="text-[0.6875rem] text-muted-foreground">
                         {player.teamAbbrev} • {player.position}
                       </span>
-                      <Badge variant="outline" className="tabular-nums text-[10px]">
+                      <Badge variant="outline" className="tabular-nums text-[0.625rem]">
                         {player.statHint}
                       </Badge>
                     </button>
@@ -254,7 +254,7 @@ export function QuickSearchDialog() {
 
             {matchingGames.length > 0 && (
               <div className="space-y-1">
-                <div className="px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="px-2 text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
                   Today&apos;s Games
                 </div>
                 <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">

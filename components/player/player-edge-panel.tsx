@@ -1,6 +1,7 @@
 "use client";
 
-import { Activity, Crosshair, Gauge, Route, ShieldCheck } from "lucide-react";
+import { Activity, Crosshair, Gauge, Route, ShieldCheck, Zap } from "lucide-react";
+import useSWR from "swr";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +12,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StatHeaderTooltip } from "@/components/ui/stat-tooltip";
 import {
   Table,
   TableBody,
@@ -19,8 +22,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { playerEdgeDeepKey } from "@/lib/cacheKeys";
+import { jsonFetcher } from "@/lib/fetcher";
 import { formatGaa, formatPct, formatSavePct } from "@/lib/formatters";
-import type { EdgeGoalieDetail, EdgeSkaterDetail } from "@/lib/nhl";
+import type {
+  EdgeGoalieDetail,
+  EdgeSkaterDetail,
+  GoalieEdgeDeepPayload,
+  SkaterEdgeDeepPayload,
+} from "@/lib/nhl";
 import { setStoredUnitSystem, useUnitSystem } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +54,7 @@ function PercentileBar({ percentile }: { percentile?: number | null }) {
 
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-between text-[11px] tabular-nums">
+      <div className="flex items-center justify-between text-[0.6875rem] tabular-nums">
         <span className="text-muted-foreground">NHL Percentile</span>
         <span
           className={cn(
@@ -105,7 +115,7 @@ function EdgeMetricCard({
           <div className="text-2xl font-extrabold tabular-nums tracking-tight text-foreground">
             {value}
           </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] tabular-nums text-muted-foreground">
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[0.6875rem] tabular-nums text-muted-foreground">
             {subValue && <span>{subValue}</span>}
             {leagueAvg && <span>NHL Avg: {leagueAvg}</span>}
           </div>
@@ -127,16 +137,28 @@ const LOCATION_LABELS: Record<string, string> = {
 const LOCATION_ORDER = ["high", "mid", "long", "all"];
 
 export function PlayerEdgePanel({
+  playerId,
   isGoalie,
   skaterEdge,
   goalieEdge,
 }: {
+  playerId?: number;
   isGoalie: boolean;
   skaterEdge: EdgeSkaterDetail | null;
   goalieEdge: EdgeGoalieDetail | null;
 }) {
   const unit = useUnitSystem();
   const isMetric = unit === "metric";
+  const speedUnit = isMetric ? "km/h" : "mph";
+
+  const { data: deepResp, isLoading: deepLoading } = useSWR<{
+    position: "skater" | "goalie";
+    data: SkaterEdgeDeepPayload | GoalieEdgeDeepPayload;
+  }>(
+    playerId ? playerEdgeDeepKey(playerId, isGoalie ? "goalie" : "skater") : null,
+    jsonFetcher,
+    { revalidateOnFocus: false, dedupingInterval: 60000 }
+  );
   if (isGoalie) {
     if (!goalieEdge || (!goalieEdge.stats && !goalieEdge.shotLocationSummary?.length)) {
       return (
@@ -231,7 +253,7 @@ export function PlayerEdgePanel({
                     <TableHead className="text-right">Saves</TableHead>
                     <TableHead className="text-right">GA</TableHead>
                     <TableHead className="text-right font-bold text-foreground">
-                      SV%
+                      <StatHeaderTooltip abbr="SV%" />
                     </TableHead>
                     <TableHead className="text-right">NHL Avg</TableHead>
                     <TableHead className="pr-4 text-right">
@@ -279,6 +301,17 @@ export function PlayerEdgePanel({
               </Table>
             </CardContent>
           </Card>
+        )}
+
+        {/* Goalie Deep EDGE Breakdown */}
+        {deepLoading ? (
+          <Skeleton className="h-48 w-full rounded-xl" />
+        ) : (
+          deepResp?.position === "goalie" && (
+            <GoalieDeepEdgeSection
+              deep={deepResp.data as GoalieEdgeDeepPayload}
+            />
+          )
         )}
       </div>
     );
@@ -472,7 +505,7 @@ export function PlayerEdgePanel({
                     {formatPct(item.val)}
                   </span>
                 </div>
-                <div className="text-[11px] tabular-nums text-muted-foreground">
+                <div className="text-[0.6875rem] tabular-nums text-muted-foreground">
                   NHL Avg: {formatPct(item.avg)}
                 </div>
                 <PercentileBar percentile={item.pct} />
@@ -498,11 +531,13 @@ export function PlayerEdgePanel({
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="pl-4">Zone</TableHead>
-                  <TableHead className="text-right">SOG</TableHead>
+                  <TableHead className="text-right">
+                    <StatHeaderTooltip abbr="SOG" />
+                  </TableHead>
                   <TableHead className="text-right">Avg SOG</TableHead>
                   <TableHead className="text-right">Goals</TableHead>
                   <TableHead className="text-right font-bold text-foreground">
-                    SH%
+                    <StatHeaderTooltip abbr="S%" label="SH%" />
                   </TableHead>
                   <TableHead className="text-right">NHL Avg SH%</TableHead>
                   <TableHead className="pr-4 text-right">
@@ -552,6 +587,247 @@ export function PlayerEdgePanel({
                 })}
               </TableBody>
             </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Skater Deep EDGE Breakdown */}
+      {deepLoading ? (
+        <Skeleton className="h-56 w-full rounded-xl" />
+      ) : (
+        deepResp?.position === "skater" && (
+          <SkaterDeepEdgeSection
+            deep={deepResp.data as SkaterEdgeDeepPayload}
+            isMetric={isMetric}
+            speedUnit={speedUnit}
+          />
+        )
+      )}
+    </div>
+  );
+}
+
+function SkaterDeepEdgeSection({
+  deep,
+  isMetric,
+  speedUnit,
+}: {
+  deep: SkaterEdgeDeepPayload;
+  isMetric: boolean;
+  speedUnit: string;
+}) {
+  const bursts = deep.speedDetail?.topSkatingSpeeds ?? [];
+  const shots = deep.shotSpeedDetail?.hardestShots ?? [];
+  const zoneRows = deep.zoneTimeDetail?.zoneTimeDetails ?? [];
+
+  if (bursts.length === 0 && shots.length === 0 && zoneRows.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-4">
+      {zoneRows.length > 0 && (
+        <Card className="overflow-hidden">
+          <CardHeader className="px-4 pt-4 pb-3">
+            <CardTitle>Zone Time by Strength State</CardTitle>
+            <CardDescription>
+              Even Strength, Power Play, and Penalty Kill zone shares vs NHL avg
+            </CardDescription>
+          </CardHeader>
+          <Separator />
+          <CardContent className="px-0 pt-0 pb-1">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="pl-4">Strength</TableHead>
+                  <TableHead className="text-right">
+                    <StatHeaderTooltip abbr="OZ%" />
+                  </TableHead>
+                  <TableHead className="text-right">NHL OZ%</TableHead>
+                  <TableHead className="text-right">
+                    <StatHeaderTooltip abbr="NZ%" />
+                  </TableHead>
+                  <TableHead className="pr-4 text-right">
+                    <StatHeaderTooltip abbr="DZ%" />
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {zoneRows.map((z, idx) => (
+                  <TableRow key={z.strengthCode ?? idx}>
+                    <TableCell className="pl-4 font-bold uppercase text-foreground">
+                      {z.strengthCode ?? "ALL"}
+                    </TableCell>
+                    <TableCell className="text-right font-bold tabular-nums">
+                      {formatPct(z.offensiveZonePctg)}
+                    </TableCell>
+                    <TableCell className="text-right text-muted-foreground tabular-nums">
+                      {formatPct(z.offensiveZoneLeagueAvg)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatPct(z.neutralZonePctg)}
+                    </TableCell>
+                    <TableCell className="pr-4 text-right tabular-nums">
+                      {formatPct(z.defensiveZonePctg)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {bursts.length > 0 && (
+          <Card className="overflow-hidden">
+            <CardHeader className="px-4 pt-4 pb-2.5">
+              <div className="flex items-center gap-2">
+                <Zap className="size-4 text-primary" />
+                <CardTitle className="text-base">Top Skating Speed Bursts</CardTitle>
+              </div>
+            </CardHeader>
+            <Separator />
+            <CardContent className="divide-y divide-border/70 p-0">
+              {bursts.slice(0, 5).map((b, i) => {
+                const val = isMetric
+                  ? b.skatingSpeed?.metric
+                  : b.skatingSpeed?.imperial;
+                return (
+                  <div
+                    key={`${b.gameDate ?? i}-${i}`}
+                    className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs"
+                  >
+                    <div className="text-muted-foreground">
+                      {b.gameDate ?? "Game"}
+                      {b.awayTeam?.abbrev && b.homeTeam?.abbrev
+                        ? ` • ${b.awayTeam.abbrev} @ ${b.homeTeam.abbrev}`
+                        : ""}
+                    </div>
+                    <Badge variant="secondary" className="font-bold tabular-nums">
+                      {val != null ? `${val.toFixed(2)} ${speedUnit}` : "—"}
+                    </Badge>
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
+        )}
+
+        {shots.length > 0 && (
+          <Card className="overflow-hidden">
+            <CardHeader className="px-4 pt-4 pb-2.5">
+              <div className="flex items-center gap-2">
+                <Crosshair className="size-4 text-primary" />
+                <CardTitle className="text-base">Hardest Shot Attempts</CardTitle>
+              </div>
+            </CardHeader>
+            <Separator />
+            <CardContent className="divide-y divide-border/70 p-0">
+              {shots.slice(0, 5).map((s, i) => {
+                const val = isMetric ? s.shotSpeed?.metric : s.shotSpeed?.imperial;
+                return (
+                  <div
+                    key={`${s.gameDate ?? i}-${i}`}
+                    className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs"
+                  >
+                    <div className="text-muted-foreground">
+                      {s.gameDate ?? "Game"}
+                      {s.awayTeam?.abbrev && s.homeTeam?.abbrev
+                        ? ` • ${s.awayTeam.abbrev} @ ${s.homeTeam.abbrev}`
+                        : ""}
+                    </div>
+                    <Badge variant="secondary" className="font-bold tabular-nums">
+                      {val != null ? `${val.toFixed(2)} ${speedUnit}` : "—"}
+                    </Badge>
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function GoalieDeepEdgeSection({ deep }: { deep: GoalieEdgeDeepPayload }) {
+  const fiveOnFiveGames = deep.fiveOnFiveDetail?.last10Games ?? [];
+  const strengthSplits = deep.savePctgDetail?.savePctgDetails ?? [];
+
+  if (fiveOnFiveGames.length === 0 && strengthSplits.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {strengthSplits.length > 0 && (
+        <Card className="overflow-hidden">
+          <CardHeader className="px-4 pt-4 pb-3">
+            <CardTitle className="text-base">Save % by Strength</CardTitle>
+          </CardHeader>
+          <Separator />
+          <CardContent className="px-0 pt-0 pb-1">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="pl-4">Strength</TableHead>
+                  <TableHead className="text-right">
+                    <StatHeaderTooltip abbr="SV%" />
+                  </TableHead>
+                  <TableHead className="pr-4 text-right">NHL Avg</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {strengthSplits.map((row, idx) => (
+                  <TableRow key={row.strengthCode ?? idx}>
+                    <TableCell className="pl-4 font-bold uppercase text-foreground">
+                      {row.strengthCode ?? "ALL"}
+                    </TableCell>
+                    <TableCell className="text-right font-bold tabular-nums">
+                      {formatSavePct(row.savePctg)}
+                    </TableCell>
+                    <TableCell className="pr-4 text-right text-muted-foreground tabular-nums">
+                      {formatSavePct(row.leagueAvg)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      {fiveOnFiveGames.length > 0 && (
+        <Card className="overflow-hidden">
+          <CardHeader className="px-4 pt-4 pb-3">
+            <CardTitle className="text-base">Recent 5v5 EDGE Log</CardTitle>
+          </CardHeader>
+          <Separator />
+          <CardContent className="divide-y divide-border/70 p-0">
+            {fiveOnFiveGames.slice(0, 6).map((g, i) => (
+              <div
+                key={`${g.gameDate ?? i}-${i}`}
+                className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs"
+              >
+                <div className="text-muted-foreground">
+                  {g.gameDate ?? "Game"}
+                  {g.awayTeam?.abbrev && g.homeTeam?.abbrev
+                    ? ` • ${g.awayTeam.abbrev} @ ${g.homeTeam.abbrev}`
+                    : ""}
+                </div>
+                <div className="flex items-center gap-2 tabular-nums">
+                  {g.shots != null && (
+                    <span className="text-muted-foreground">
+                      {g.shots - (g.goalsAgainst ?? 0)}/{g.shots}
+                    </span>
+                  )}
+                  <Badge variant="secondary" className="font-bold">
+                    {formatSavePct(g.savePctg)}
+                  </Badge>
+                </div>
+              </div>
+            ))}
           </CardContent>
         </Card>
       )}

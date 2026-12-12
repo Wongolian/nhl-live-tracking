@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import {
   formatGaa,
   formatPct,
@@ -21,7 +21,7 @@ import type {
   NhlLeaderEntry,
   NhlSkaterLeadersResponse,
 } from "@/lib/nhl";
-import { getTeamLogoUrl, getTeamPrimaryColor } from "@/lib/teams";
+import { getTeamBarColor, getTeamLogoUrl } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 
 type ValueFormatter = (val: number) => string;
@@ -47,16 +47,17 @@ function LeaderCategoryCard({
 
   if (!top) return null;
 
-  const topColor = getTeamPrimaryColor(top.teamAbbrev, "#334155");
+  const topColor = getTeamBarColor(top.teamAbbrev, isDark, "#334155");
   const topLogo = getTeamLogoUrl(top.teamAbbrev, isDark ? "dark" : "light");
   const topName =
     `${top.firstName?.default ?? ""} ${top.lastName?.default ?? ""}`.trim();
 
   return (
     <Card className="overflow-hidden">
+      <div className="h-1 w-full" style={{ backgroundColor: topColor }} />
       <CardHeader className="flex-row items-center justify-between gap-2 pb-3">
         <CardTitle>{category.title}</CardTitle>
-        <Badge variant="secondary" className="text-[10px] uppercase">
+        <Badge variant="secondary" className="text-[0.625rem] uppercase">
           {category.unitLabel}
         </Badge>
       </CardHeader>
@@ -67,9 +68,12 @@ function LeaderCategoryCard({
         style={{
           backgroundImage: `linear-gradient(110deg, ${topColor}1e 0%, transparent 68%)`,
         }}
-        className="group flex items-center gap-3 border-y border-border px-4 py-3.5 transition-colors hover:bg-accent/50"
+        className="group flex items-center gap-3.5 border-y border-border px-4 py-3.5 transition-colors hover:bg-accent/50"
       >
-        <Avatar className="size-13 shrink-0 ring-2 ring-background">
+        <Avatar
+          className="size-16 shrink-0 border-2 ring-2 ring-background"
+          style={{ borderColor: topColor }}
+        >
           <AvatarImage
             src={top.headshot}
             alt={topName}
@@ -79,18 +83,13 @@ function LeaderCategoryCard({
         </Avatar>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
             <span className="text-primary">#1</span>
-            {topLogo && (
-              <Image
-                src={topLogo}
-                alt=""
-                width={14}
-                height={14}
-                unoptimized
-                className="size-3.5 object-contain"
-              />
-            )}
+            <TeamLogoBadge
+              abbrev={top.teamAbbrev}
+              logoUrl={topLogo}
+              size="xs"
+            />
             <span>{top.teamAbbrev}</span>
             {top.position && (
               <>
@@ -100,7 +99,7 @@ function LeaderCategoryCard({
             )}
             {top.sweaterNumber != null && <span>#{top.sweaterNumber}</span>}
           </div>
-          <div className="truncate text-sm font-bold tracking-tight text-foreground group-hover:text-primary">
+          <div className="mt-0.5 truncate text-base font-bold tracking-tight text-foreground group-hover:text-primary">
             {topName}
           </div>
         </div>
@@ -117,22 +116,23 @@ function LeaderCategoryCard({
             const fullName = `${player.firstName?.default ?? ""} ${
               player.lastName?.default ?? ""
             }`.trim();
-            const teamLogo = getTeamLogoUrl(
+            const playerColor = getTeamBarColor(
               player.teamAbbrev,
-              isDark ? "dark" : "light"
+              isDark,
+              "#334155"
             );
 
             return (
               <Link
                 key={player.id}
                 href={`/player/${player.id}`}
-                className="group flex items-center gap-2.5 px-4 py-2 text-xs transition-colors hover:bg-accent/50"
+                className="group flex items-center gap-3 px-4 py-2.5 text-xs transition-colors hover:bg-accent/50"
               >
                 <span className="w-5 shrink-0 text-center font-semibold tabular-nums text-muted-foreground">
                   {idx + 2}
                 </span>
 
-                <Avatar className="size-7 shrink-0">
+                <Avatar className="size-10 shrink-0 border border-border/80">
                   <AvatarImage
                     src={player.headshot}
                     alt={fullName}
@@ -142,21 +142,17 @@ function LeaderCategoryCard({
                 </Avatar>
 
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold text-foreground group-hover:text-primary">
+                  <div className="truncate text-sm font-semibold text-foreground group-hover:text-primary">
                     {fullName}
                   </div>
-                  <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                    {teamLogo && (
-                      <Image
-                        src={teamLogo}
-                        alt=""
-                        width={12}
-                        height={12}
-                        unoptimized
-                        className="size-3 object-contain"
-                      />
-                    )}
-                    <span>{player.teamAbbrev}</span>
+                  <div className="flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
+                    <span
+                      className="size-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: playerColor }}
+                    />
+                    <span className="font-semibold text-foreground/80">
+                      {player.teamAbbrev}
+                    </span>
                     {player.position && (
                       <>
                         <span aria-hidden="true">•</span>
@@ -310,7 +306,7 @@ export function LeadersClient({
   );
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-6 px-3 sm:px-5 lg:px-6">
+    <div className="mx-auto w-full max-w-360 space-y-6 px-3 sm:px-5 lg:px-6">
       <div className="space-y-1">
         <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
           League Leaders

@@ -2,6 +2,58 @@ import type { NhlScheduleGame, NhlStandingsTeam } from "@/lib/nhl";
 
 export const NHL_REGULAR_SEASON_GAMES = 84;
 
+/**
+ * Returns the current NHL season ID (e.g. 20262027 from Sept 2026 through Aug 2027).
+ */
+export function getCurrentNhlSeasonId(now: Date = new Date()): number {
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth() + 1; // 1..12
+  const startYear = month >= 9 ? year : year - 1;
+  return startYear * 10000 + (startYear + 1);
+}
+
+/**
+ * Returns the default Stanley Cup Playoff bracket year:
+ * April–December defaults to the current calendar year; Jan–March defaults to the prior year.
+ */
+export function getDefaultPlayoffYear(now: Date = new Date()): number {
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth() + 1; // 1..12
+  return month >= 4 ? year : year - 1;
+}
+
+/**
+ * Returns the 4-digit ESPN Fantasy Hockey season year matching the current NHL season
+ * (e.g. `2027` for the `20262027` NHL season).
+ */
+export function getDefaultEspnSeasonYear(now: Date = new Date()): number {
+  return getCurrentNhlSeasonId(now) % 10000;
+}
+
+/**
+ * Determines whether an 84-game season pace projection should be shown for a player's
+ * featured stats (must be active, in the current regular season, with 0 < GP < 84).
+ */
+export function shouldShowPlayerPace(
+  isActive: boolean | undefined,
+  featuredSeason: number | undefined,
+  gamesPlayed: number | null | undefined,
+  now: Date = new Date()
+): boolean {
+  if (isActive === false) return false;
+  if (
+    gamesPlayed == null ||
+    gamesPlayed <= 0 ||
+    gamesPlayed >= NHL_REGULAR_SEASON_GAMES
+  ) {
+    return false;
+  }
+  if (featuredSeason != null && featuredSeason !== getCurrentNhlSeasonId(now)) {
+    return false;
+  }
+  return true;
+}
+
 export interface RemainingScheduleSummary {
   remainingGames: number;
   remainingHome: number;

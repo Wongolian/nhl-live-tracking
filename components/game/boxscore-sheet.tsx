@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import {
   formatPct,
   formatPlusMinus,
@@ -28,8 +28,6 @@ import type {
   NhlTeamBoxscoreStats,
   NhlTeamSummary,
 } from "@/lib/nhl";
-import { getTeamLogoUrl } from "@/lib/teams";
-import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
 
 type SheetSortKey =
@@ -118,7 +116,7 @@ function SkaterGroupTable({
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="w-9 pl-4 pr-1">#</TableHead>
-              <TableHead className="sticky left-0 z-10 min-w-[132px] bg-card/95 pr-2 backdrop-blur-xs">
+              <TableHead className="sticky left-0 z-10 min-w-33 bg-card/95 pr-2 backdrop-blur-xs">
                 Player
               </TableHead>
               {showPosition && (
@@ -170,7 +168,7 @@ function SkaterGroupTable({
                 <TableCell className="pl-4 pr-1 text-muted-foreground">
                   {p.sweaterNumber ?? "—"}
                 </TableCell>
-                <TableCell className="sticky left-0 z-10 max-w-[160px] truncate bg-card/95 pr-2 font-semibold text-foreground backdrop-blur-xs">
+                <TableCell className="sticky left-0 z-10 max-w-40 truncate bg-card/95 pr-2 font-semibold text-foreground backdrop-blur-xs">
                   <Link
                     href={`/player/${p.playerId}`}
                     className="hover:text-primary hover:underline"
@@ -260,7 +258,7 @@ function GoalieGroupTable({ goalies }: { goalies: NhlBoxscoreGoalie[] }) {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="w-9 pl-4 pr-1">#</TableHead>
-              <TableHead className="sticky left-0 z-10 min-w-[132px] bg-card/95 pr-2 backdrop-blur-xs">
+              <TableHead className="sticky left-0 z-10 min-w-33 bg-card/95 pr-2 backdrop-blur-xs">
                 Goalie
               </TableHead>
               <TableHead className="text-right">SA</TableHead>
@@ -292,7 +290,7 @@ function GoalieGroupTable({ goalies }: { goalies: NhlBoxscoreGoalie[] }) {
                     {g.decision && (
                       <Badge
                         variant={g.decision === "W" ? "success" : "secondary"}
-                        className="px-1.5 py-0 text-[10px]"
+                        className="px-1.5 py-0 text-[0.625rem]"
                       >
                         {g.decision}
                       </Badge>
@@ -347,15 +345,7 @@ export function BoxscoreSheet({
   awayScratches?: NhlRightRailScratch[];
   homeScratches?: NhlRightRailScratch[];
 }) {
-  const isDark = useIsDarkTheme();
   const [selectedSide, setSelectedSide] = useState<"away" | "home">("away");
-
-  const awayLogo =
-    getTeamLogoUrl(awayTeam?.abbrev, isDark ? "dark" : "light") ||
-    awayTeam?.logo;
-  const homeLogo =
-    getTeamLogoUrl(homeTeam?.abbrev, isDark ? "dark" : "light") ||
-    homeTeam?.logo;
 
   const activeStats = selectedSide === "away" ? awayStats : homeStats;
   const activeScratches =
@@ -377,12 +367,12 @@ export function BoxscoreSheet({
         <div
           role="group"
           aria-label="Select team boxscore"
-          className="inline-grid w-full grid-cols-2 rounded-xl border border-border bg-muted/60 p-1 sm:w-auto sm:min-w-[290px]"
+          className="inline-grid w-full grid-cols-2 rounded-xl border border-border bg-muted/60 p-1 sm:w-auto sm:min-w-72.5"
         >
           {[
-            { side: "away" as const, team: awayTeam, logo: awayLogo },
-            { side: "home" as const, team: homeTeam, logo: homeLogo },
-          ].map(({ side, team, logo }) => {
+            { side: "away" as const, team: awayTeam },
+            { side: "home" as const, team: homeTeam },
+          ].map(({ side, team }) => {
             const active = selectedSide === side;
             return (
               <button
@@ -391,22 +381,18 @@ export function BoxscoreSheet({
                 aria-pressed={active}
                 onClick={() => setSelectedSide(side)}
                 className={cn(
-                  "inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-xs font-bold transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-xs font-bold transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   active
                     ? "bg-foreground text-background shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                {logo && (
-                  <Image
-                    src={logo}
-                    alt=""
-                    width={16}
-                    height={16}
-                    unoptimized
-                    className="size-4 shrink-0 object-contain"
-                  />
-                )}
+                <TeamLogoBadge
+                  abbrev={team?.abbrev}
+                  logoUrl={team?.logo}
+                  size="xs"
+                  alt={team?.abbrev ?? side}
+                />
                 <span className="truncate">
                   {team?.commonName?.default ?? team?.abbrev}
                 </span>

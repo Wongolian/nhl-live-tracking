@@ -1,7 +1,7 @@
 import { cacheLife } from "next/cache";
 import { GAME_ID_REGEX } from "@/lib/cacheKeys";
 import { isGameFinished } from "@/lib/gameStatus";
-import { NHL_GAMECENTER_BASE, NhlApiError } from "./client";
+import { fetchWithTimeout, NHL_GAMECENTER_BASE, NhlApiError } from "./client";
 import type { NhlPlayByPlayResponse } from "./types";
 
 export async function fetchNhlPlayByPlay(
@@ -16,7 +16,9 @@ export async function fetchNhlPlayByPlay(
     );
   }
 
-  const res = await fetch(`${NHL_GAMECENTER_BASE}/${gameId}/play-by-play`);
+  const res = await fetchWithTimeout(
+    `${NHL_GAMECENTER_BASE}/${gameId}/play-by-play`
+  );
   if (res.status === 404) {
     cacheLife("liveScores");
     return null;

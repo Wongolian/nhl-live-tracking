@@ -471,6 +471,7 @@ export interface NhlPlayEvent {
 
 export interface NhlPlayByPlayResponse {
   id: number;
+  gameType?: number;
   gameState?: string;
   awayTeam: NhlTeamSummary;
   homeTeam: NhlTeamSummary;

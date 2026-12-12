@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PlayoffBracketClient } from "@/components/playoffs/playoff-bracket-client";
 import { Skeleton } from "@/components/ui/skeleton";
-import { fetchNhlPlayoffBracket } from "@/lib/nhl";
+import { fetchDefaultPlayoffBracket } from "@/lib/nhl";
 
 export const metadata: Metadata = {
   title: "Stanley Cup Playoffs",
@@ -10,11 +10,9 @@ export const metadata: Metadata = {
     "Interactive 16-team NHL Stanley Cup Playoff bracket with round-by-round series schedules, scores, and direct Game Center links.",
 };
 
-const DEFAULT_PLAYOFF_YEAR = 2026;
-
 function PlayoffsFallback() {
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-6 px-3 sm:px-5 lg:px-6">
+    <div className="mx-auto w-full max-w-360 space-y-6 px-3 sm:px-5 lg:px-6">
       <div className="space-y-2">
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-4 w-96 max-w-full" />
@@ -29,13 +27,11 @@ function PlayoffsFallback() {
 }
 
 async function PlayoffsLoader() {
-  const initialData = await fetchNhlPlayoffBracket(DEFAULT_PLAYOFF_YEAR).catch(
-    () => null
-  );
+  const { year, data: initialData } = await fetchDefaultPlayoffBracket();
 
   return (
     <PlayoffBracketClient
-      initialYear={DEFAULT_PLAYOFF_YEAR}
+      initialYear={year}
       initialData={initialData}
     />
   );

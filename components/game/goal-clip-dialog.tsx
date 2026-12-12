@@ -77,7 +77,7 @@ export function GoalClipDialog({
         aria-label="Watch goal highlight"
         className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs transition-transform hover:scale-105 hover:bg-primary/90"
       >
-        <Play className="size-4 translate-x-0.5 fill-current" />
+        <Play className="size-4 translate-x-px fill-current" />
       </a>
     ) : (
       <a
@@ -107,7 +107,7 @@ export function GoalClipDialog({
               aria-label={`Watch highlight for ${scorerLabel}`}
               className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs transition-transform hover:scale-105 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
-              <Play className="size-4 translate-x-0.5 fill-current" />
+              <Play className="size-4 translate-x-px fill-current" />
             </button>
           ) : (
             <Button type="button" variant="secondary" size="xs" className="gap-1">

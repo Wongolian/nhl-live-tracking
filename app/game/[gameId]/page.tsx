@@ -47,7 +47,7 @@ export async function generateMetadata({
 
 function GameCenterFallback() {
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-5 px-3 py-5 sm:px-5 lg:px-6">
+    <div className="mx-auto w-full max-w-360 space-y-5 px-3 py-5 sm:px-5 lg:px-6">
       <div className="flex items-center justify-between">
         <Skeleton className="h-8 w-36" />
         <Skeleton className="h-6 w-24" />

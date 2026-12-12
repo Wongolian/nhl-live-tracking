@@ -1,3 +1,4 @@
+/** Formats goalie save percentage in hockey notation (e.g. `.917`, `1.000`, or `—` on zero SA). */
 export function formatSavePct(
   pct: number | string | null | undefined,
   shotsAgainst?: number | null
@@ -12,11 +13,13 @@ export function formatSavePct(
     .padStart(3, "0")}`;
 }
 
+/** Formats Goals Against Average to two decimal places (e.g. `2.45`). */
 export function formatGaa(gaa: number | string | null | undefined): string {
   if (gaa == null || Number.isNaN(Number(gaa))) return "—";
   return Number(gaa).toFixed(2);
 }
 
+/** Formats plus/minus with an explicit `+` prefix for positive values. */
 export function formatPlusMinus(
   val: number | string | null | undefined
 ): string {
@@ -25,6 +28,7 @@ export function formatPlusMinus(
   return n > 0 ? `+${n}` : String(n);
 }
 
+/** Parses `"MM:SS"` clock or time-on-ice strings into total seconds. */
 export function parseToiSeconds(toi: string | null | undefined): number {
   if (!toi || typeof toi !== "string") return 0;
   const [min, sec] = toi.split(":").map(Number);
@@ -32,6 +36,7 @@ export function parseToiSeconds(toi: string | null | undefined): number {
   return min * 60 + sec;
 }
 
+/** Formats a duration in seconds into `"M:SS"` time-on-ice notation. */
 export function formatSecondsToToi(
   seconds: number | null | undefined
 ): string {
@@ -42,15 +47,29 @@ export function formatSecondsToToi(
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
+/**
+ * Formats a ratio (`0.145`) or already-scaled percentage (`14.5`) into `"14.5%"`.
+ * Pass `mode = "ratio"` or `"percent"` when the caller knows the input scale; `"auto"` preserves
+ * backward compatibility by scaling values `<= 1` by 100.
+ */
 export function formatPct(
   decimal: number | null | undefined,
-  decimals = 1
+  decimals = 1,
+  mode: "auto" | "ratio" | "percent" = "auto"
 ): string {
   if (decimal == null || Number.isNaN(decimal)) return "—";
-  const value = decimal <= 1 ? decimal * 100 : decimal;
+  const value =
+    mode === "ratio"
+      ? decimal * 100
+      : mode === "percent"
+        ? decimal
+        : decimal <= 1
+          ? decimal * 100
+          : decimal;
   return `${value.toFixed(decimals)}%`;
 }
 
+/** Formats height in inches into feet-and-inches notation (e.g. `6'2"`). */
 export function formatHeightInches(inches: number | null | undefined): string {
   if (!inches || Number.isNaN(inches)) return "—";
   const feet = Math.floor(inches / 12);
@@ -58,6 +77,7 @@ export function formatHeightInches(inches: number | null | undefined): string {
   return `${feet}'${rem}"`;
 }
 
+/** Formats an 8-digit NHL season ID (`20262027`) as `"2026–27"`. */
 export function formatSeasonLabel(seasonId: number | string | undefined): string {
   if (!seasonId) return "";
   const str = String(seasonId);
@@ -65,6 +85,7 @@ export function formatSeasonLabel(seasonId: number | string | undefined): string
   return `${str.slice(0, 4)}–${str.slice(6, 8)}`;
 }
 
+/** Computes current age from a `"YYYY-MM-DD"` birthDate string using UTC calendar components. */
 export function calculateAge(birthDate?: string | null): number | null {
   if (!birthDate) return null;
   const parts = birthDate.split("-").map(Number);

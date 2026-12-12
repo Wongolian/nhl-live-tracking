@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 function StandingsFallback() {
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-5 px-3 sm:px-5 lg:px-6">
+    <div className="mx-auto w-full max-w-360 space-y-5 px-3 sm:px-5 lg:px-6">
       <div className="flex items-end justify-between">
         <div className="space-y-2">
           <Skeleton className="h-7 w-44" />

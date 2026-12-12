@@ -105,6 +105,11 @@ function parseSlashStat(raw?: string): { made: number; total: number } | null {
   return { made: a, total: b };
 }
 
+/**
+ * Aggregates live/final boxscore + special-teams fantasy stats for up to 24 watched player IDs.
+ * Fans out player landings in parallel, then deduplicates unique live/final gameIds before fetching
+ * game details so teammates share a single boxscore/landing lookup.
+ */
 export async function GET(request: NextRequest) {
   const idsParam = request.nextUrl.searchParams.get("ids") ?? "";
   const ids = Array.from(

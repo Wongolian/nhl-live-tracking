@@ -35,9 +35,9 @@ export default function manifest(): MetadataRoute.Manifest {
         url: "/multiview",
       },
       {
-        name: "Player Watchlist",
-        short_name: "Watchlist",
-        url: "/watchlist",
+        name: "Fantasy Hockey",
+        short_name: "Fantasy",
+        url: "/fantasy",
       },
       {
         name: "Standings",
