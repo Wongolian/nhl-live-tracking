@@ -321,7 +321,10 @@ export function AppHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border bg-card/90 backdrop-blur-md">
+    <header
+      className="sticky top-0 z-40 w-full border-b border-border bg-card/90 backdrop-blur-md"
+      style={{ viewTransitionName: "site-header" }}
+    >
       <FavoriteBrandStripe />
       <div className="mx-auto flex h-14 w-full max-w-360 items-center justify-between gap-3 px-3 sm:px-5 lg:px-6">
         <div className="flex min-w-0 items-center gap-5">

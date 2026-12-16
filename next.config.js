@@ -6,7 +6,7 @@ const nextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
-    optimizePackageImports: ["lucide-react"],
+    optimizePackageImports: ["lucide-react", "date-fns", "radix-ui"],
   },
   cacheLife: {
     liveScores: {
@@ -30,9 +30,9 @@ const nextConfig = {
       expire: 86400,
     },
     wire: {
-      stale: 1800,
-      revalidate: 28800,
-      expire: 86400,
+      stale: 600,
+      revalidate: 3600,
+      expire: 28800,
     },
   },
   images: {

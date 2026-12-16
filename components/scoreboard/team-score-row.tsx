@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 interface TeamScoreRowProps {
   team: NhlTeamSummary;
   isLeading: boolean;
+  isLosing?: boolean;
   isUpcoming?: boolean;
   isFavorite?: boolean;
   onToggleFavorite?: (abbrev: string) => void;
@@ -18,6 +19,7 @@ interface TeamScoreRowProps {
 export function TeamScoreRow({
   team,
   isLeading,
+  isLosing = false,
   isUpcoming = false,
   isFavorite = false,
   onToggleFavorite,
@@ -28,38 +30,57 @@ export function TeamScoreRow({
   const accentColor = getTeamBarColor(team.abbrev, isDark);
 
   return (
-    <div className="grid grid-cols-[auto_auto_1fr_auto_auto] items-center gap-2.5">
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggleFavorite?.(team.abbrev);
-        }}
-        onKeyDown={(e) => e.stopPropagation()}
-        aria-pressed={isFavorite}
-        aria-label={
-          isFavorite
-            ? `Remove ${team.abbrev} as favorite team`
-            : `Set ${team.abbrev} as favorite team`
-        }
-        className={cn(
-          "inline-flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          isFavorite
-            ? "bg-primary/12 text-primary"
-            : "text-muted-foreground/55 hover:bg-accent hover:text-foreground"
-        )}
-      >
-        <Star
-          className={cn("size-3.5", isFavorite && "fill-current")}
+    <div
+      className={cn(
+        "grid grid-cols-[auto_auto_1fr_auto_auto] items-center gap-2.5",
+        isLosing && (isDark ? "opacity-55" : "opacity-80")
+      )}
+    >
+      <div className="flex items-center gap-1.5">
+        <span
+          aria-hidden="true"
+          className="h-7 w-1 shrink-0 rounded-full"
+          style={{ backgroundColor: accentColor }}
         />
-      </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleFavorite?.(team.abbrev);
+          }}
+          onKeyDown={(e) => e.stopPropagation()}
+          aria-pressed={isFavorite}
+          aria-label={
+            isFavorite
+              ? `Remove ${team.abbrev} as favorite team`
+              : `Set ${team.abbrev} as favorite team`
+          }
+          className={cn(
+            "inline-flex size-6 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            isFavorite
+              ? "bg-primary/12 text-primary"
+              : "text-muted-foreground/55 hover:bg-accent hover:text-foreground"
+          )}
+        >
+          <Star
+            className={cn("size-3.5", isFavorite && "fill-current")}
+          />
+        </button>
+      </div>
 
       <div
-        className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full border p-0 transition-colors"
-        style={{
-          backgroundColor: `${accentColor}22`,
-          borderColor: `${accentColor}50`,
-        }}
+        className={cn(
+          "flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full border p-0 transition-colors",
+          !isDark && "border-border/80 bg-muted/55"
+        )}
+        style={
+          isDark
+            ? {
+                backgroundColor: `${accentColor}22`,
+                borderColor: `${accentColor}50`,
+              }
+            : undefined
+        }
       >
         {logoSrc ? (
           <Image

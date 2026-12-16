@@ -1,18 +1,27 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+const EspnLeagueHub = dynamic(
+  () => import("./espn-league-hub").then((m) => m.EspnLeagueHub),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-96 w-full rounded-xl" />,
+  }
+);
 
 export function FantasyTabsShell({
   watchlistContent,
-  espnContent,
 }: {
   watchlistContent: ReactNode;
-  espnContent: ReactNode;
 }) {
   const [activeTab, setActiveTab] = useState<"watchlist" | "espn-sync">(
     "watchlist"
   );
+  const [hasOpenedEspn, setHasOpenedEspn] = useState(false);
 
   useEffect(() => {
     if (
@@ -21,6 +30,7 @@ export function FantasyTabsShell({
     ) {
       void Promise.resolve().then(() => {
         setActiveTab("espn-sync");
+        setHasOpenedEspn(true);
       });
     }
   }, []);
@@ -28,9 +38,14 @@ export function FantasyTabsShell({
   return (
     <Tabs
       value={activeTab}
-      onValueChange={(v) =>
-        setActiveTab(v === "espn-sync" ? "espn-sync" : "watchlist")
-      }
+      onValueChange={(v) => {
+        if (v === "espn-sync") {
+          setActiveTab("espn-sync");
+          setHasOpenedEspn(true);
+        } else {
+          setActiveTab("watchlist");
+        }
+      }}
       className="space-y-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -45,7 +60,7 @@ export function FantasyTabsShell({
       </TabsContent>
 
       <TabsContent value="espn-sync" className="mt-0">
-        {espnContent}
+        {hasOpenedEspn ? <EspnLeagueHub /> : null}
       </TabsContent>
     </Tabs>
   );

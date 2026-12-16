@@ -1,8 +1,9 @@
-import { Suspense } from "react";
+import { Suspense, ViewTransition } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PlayerProfileClient } from "@/components/player/player-profile-client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DirectionalTransition } from "@/components/ui/view-transition-wrappers";
 import { PLAYER_ID_REGEX } from "@/lib/cacheKeys";
 import {
   fetchEdgeGoalieDetail,
@@ -59,6 +60,8 @@ async function PlayerLoader({ params }: PlayerRouteProps) {
     notFound();
   }
 
+  // Start game log in parallel with landing since it does not depend on player.position.
+  const gameLogPromise = fetchNhlPlayerGameLog(playerId).catch(() => null);
   const player = await fetchNhlPlayerLanding(playerId).catch(() => null);
   if (!player) {
     notFound();
@@ -67,7 +70,7 @@ async function PlayerLoader({ params }: PlayerRouteProps) {
   const isGoalie = player.position === "G";
 
   const [gameLogRes, advancedStats, skaterEdge, goalieEdge] = await Promise.all([
-    fetchNhlPlayerGameLog(playerId).catch(() => null),
+    gameLogPromise,
     fetchPlayerAdvancedStats(playerId, isGoalie, 2).catch(() => null),
     !isGoalie ? fetchEdgeSkaterDetail(playerId).catch(() => null) : Promise.resolve(null),
     isGoalie ? fetchEdgeGoalieDetail(playerId).catch(() => null) : Promise.resolve(null),
@@ -86,10 +89,20 @@ async function PlayerLoader({ params }: PlayerRouteProps) {
 
 export default function PlayerProfilePage({ params }: PlayerRouteProps) {
   return (
-    <main className="pt-5">
-      <Suspense fallback={<PlayerFallback />}>
-        <PlayerLoader params={params} />
-      </Suspense>
-    </main>
+    <DirectionalTransition>
+      <main className="pt-5">
+        <Suspense
+          fallback={
+            <ViewTransition exit="slide-down">
+              <PlayerFallback />
+            </ViewTransition>
+          }
+        >
+          <ViewTransition enter="slide-up" default="none">
+            <PlayerLoader params={params} />
+          </ViewTransition>
+        </Suspense>
+      </main>
+    </DirectionalTransition>
   );
 }

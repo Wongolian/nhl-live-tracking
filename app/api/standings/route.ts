@@ -3,7 +3,6 @@ import { DATE_REGEX } from "@/lib/cacheKeys";
 import {
   COMPLETED_CACHE_CONTROL,
   fetchNhlStandings,
-  LIVE_CACHE_CONTROL,
   NhlApiError,
 } from "@/lib/nhl";
 
@@ -21,7 +20,9 @@ export async function GET(request: NextRequest) {
     const data = await fetchNhlStandings(date);
     return NextResponse.json(data, {
       headers: {
-        "Cache-Control": date ? COMPLETED_CACHE_CONTROL : LIVE_CACHE_CONTROL,
+        "Cache-Control": date
+          ? COMPLETED_CACHE_CONTROL
+          : "public, s-maxage=120, stale-while-revalidate=300",
       },
     });
   } catch (err) {

@@ -18,7 +18,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { scoresKey } from "@/lib/cacheKeys";
 import { jsonFetcher } from "@/lib/fetcher";
 import { formatShortDay, formatSlateHeading } from "@/lib/game-helpers";
@@ -290,34 +290,30 @@ export function ScoreboardToolbar({
           )}
 
           {showStatusTabs && (
-            <Tabs
+            <SegmentedControl
+              ariaLabel="Filter games by status"
               value={statusFilter}
-              onValueChange={(value) =>
-                onStatusFilterChange(value as ScoreboardStatusFilter)
-              }
-              className="w-full lg:w-auto lg:shrink-0"
-            >
-              <TabsList className="w-full lg:w-auto">
-                <TabsTrigger value="all" className="tabular-nums">
-                  All ({gameCount})
-                </TabsTrigger>
-                {liveCount > 0 && (
-                  <TabsTrigger value="live" className="tabular-nums">
-                    Live ({liveCount})
-                  </TabsTrigger>
-                )}
-                {upcomingCount > 0 && (
-                  <TabsTrigger value="upcoming" className="tabular-nums">
-                    Upcoming ({upcomingCount})
-                  </TabsTrigger>
-                )}
-                {finalCount > 0 && (
-                  <TabsTrigger value="final" className="tabular-nums">
-                    Final ({finalCount})
-                  </TabsTrigger>
-                )}
-              </TabsList>
-            </Tabs>
+              onValueChange={onStatusFilterChange}
+              className="w-full justify-between lg:w-auto lg:shrink-0"
+              options={[
+                { value: "all", label: "All", count: gameCount },
+                ...(liveCount > 0
+                  ? [{ value: "live" as const, label: "Live", count: liveCount }]
+                  : []),
+                ...(upcomingCount > 0
+                  ? [
+                      {
+                        value: "upcoming" as const,
+                        label: "Upcoming",
+                        count: upcomingCount,
+                      },
+                    ]
+                  : []),
+                ...(finalCount > 0
+                  ? [{ value: "final" as const, label: "Final", count: finalCount }]
+                  : []),
+              ]}
+            />
           )}
         </div>
       )}

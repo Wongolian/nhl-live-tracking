@@ -3,7 +3,11 @@ import {
   buildSettingsBackup,
   importSettingsBackup,
 } from "@/lib/settings-backup";
-import { getWidgetSyncUrl, sanitizeSyncKey } from "@/lib/widget-sync";
+import {
+  getWidgetSyncUrl,
+  hasCloudSyncData,
+  sanitizeSyncKey,
+} from "@/lib/widget-sync";
 
 function createMockWindow() {
   const storage = new Map<string, string>();
@@ -45,6 +49,43 @@ describe("widget-sync helpers", () => {
     expect(getWidgetSyncUrl("my-edge")).toBe("/api/widget/sync?key=my-edge");
     expect(getWidgetSyncUrl("  ")).toBe("/api/widget/sync");
     expect(getWidgetSyncUrl(null)).toBe("/api/widget/sync");
+  });
+
+  it("detects populated vs empty cloud sync payloads", () => {
+    expect(
+      hasCloudSyncData({
+        watchlist: [],
+        categories: null,
+        scoringProfile: null,
+        favoriteTeam: null,
+        updatedAt: null,
+      })
+    ).toBe(false);
+    expect(
+      hasCloudSyncData({
+        watchlist: [],
+        categories: null,
+        scoringProfile: null,
+        favoriteTeam: "COL",
+        updatedAt: "2026-12-15T00:00:00.000Z",
+      })
+    ).toBe(true);
+    expect(
+      hasCloudSyncData({
+        watchlist: [
+          {
+            id: "8477492",
+            name: "Nathan MacKinnon",
+            teamAbbrev: "COL",
+            position: "C",
+          },
+        ],
+        categories: null,
+        scoringProfile: null,
+        favoriteTeam: null,
+        updatedAt: null,
+      })
+    ).toBe(true);
   });
 });
 

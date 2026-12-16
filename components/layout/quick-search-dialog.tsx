@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Compass, Search, Trophy, Users } from "lucide-react";
@@ -19,15 +19,22 @@ import { SEARCH_INDEX_KEY } from "@/lib/cacheKeys";
 import { jsonFetcher } from "@/lib/fetcher";
 import { getAllTeams, getTeamLogoUrl } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
+import { cn } from "@/lib/utils";
 import { NAV_ITEMS } from "./nav-config";
 
 const ALL_TEAMS = getAllTeams();
+const QUICK_PAGES = [
+  ...NAV_ITEMS,
+  { label: "iCUE Widget", href: "/widget", exact: true },
+];
 
 export function QuickSearchDialog() {
   const router = useRouter();
   const isDark = useIsDarkTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const itemRefs = useRef(new Map<string, HTMLButtonElement>());
 
   // Lazy-fetch live games + top league leaders only when search is opened
   const { data } = useSWR<QuickSearchPayload>(
@@ -55,7 +62,7 @@ export function QuickSearchDialog() {
 
   const matchingPages = useMemo(
     () =>
-      NAV_ITEMS.filter(
+      QUICK_PAGES.filter(
         (item) => !q || item.label.toLowerCase().includes(q)
       ),
     [q]
@@ -98,14 +105,38 @@ export function QuickSearchDialog() {
   const go = (href: string) => {
     setOpen(false);
     setQuery("");
+    setActiveIndex(0);
     router.push(href);
   };
 
-  const hasResults =
-    matchingPages.length > 0 ||
-    matchingTeams.length > 0 ||
-    matchingPlayers.length > 0 ||
-    matchingGames.length > 0;
+  const flatItems = useMemo(() => {
+    const items: { id: string; href: string }[] = [];
+    for (const p of matchingPages) {
+      items.push({ id: `qs-page-${p.href}`, href: p.href });
+    }
+    for (const t of matchingTeams) {
+      items.push({ id: `qs-team-${t.abbrev}`, href: `/teams/${t.abbrev}` });
+    }
+    for (const p of matchingPlayers) {
+      items.push({ id: `qs-player-${p.id}`, href: `/player/${p.id}` });
+    }
+    for (const g of matchingGames) {
+      items.push({ id: `qs-game-${g.id}`, href: `/game/${g.id}` });
+    }
+    return items;
+  }, [matchingPages, matchingTeams, matchingPlayers, matchingGames]);
+
+  const clampedActiveIndex =
+    flatItems.length === 0 ? -1 : Math.min(activeIndex, flatItems.length - 1);
+  const activeItem =
+    clampedActiveIndex >= 0 ? flatItems[clampedActiveIndex] : null;
+
+  useEffect(() => {
+    if (!activeItem) return;
+    itemRefs.current.get(activeItem.id)?.scrollIntoView({ block: "nearest" });
+  }, [activeItem]);
+
+  const hasResults = flatItems.length > 0;
 
   return (
     <>
@@ -128,7 +159,10 @@ export function QuickSearchDialog() {
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
-          if (!next) setQuery("");
+          if (!next) {
+            setQuery("");
+            setActiveIndex(0);
+          }
         }}
       >
         <DialogContent
@@ -140,8 +174,30 @@ export function QuickSearchDialog() {
             <Search className="size-4 shrink-0 text-muted-foreground" />
             <Input
               autoFocus
+              role="combobox"
+              aria-expanded={open}
+              aria-controls="quick-search-results"
+              aria-activedescendant={activeItem?.id}
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setActiveIndex(0);
+              }}
+              onKeyDown={(e) => {
+                if (flatItems.length === 0) return;
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setActiveIndex((prev) => (prev + 1) % flatItems.length);
+                } else if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setActiveIndex(
+                    (prev) => (prev - 1 + flatItems.length) % flatItems.length
+                  );
+                } else if (e.key === "Enter" && activeItem) {
+                  e.preventDefault();
+                  go(activeItem.href);
+                }
+              }}
               placeholder="Jump to a team, player, game, or section…"
               className="h-8 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
             />
@@ -150,7 +206,11 @@ export function QuickSearchDialog() {
             </kbd>
           </div>
 
-          <div className="max-h-[65dvh] space-y-4 overflow-y-auto p-3">
+          <div
+            id="quick-search-results"
+            role="listbox"
+            className="max-h-[65dvh] space-y-4 overflow-y-auto p-3"
+          >
             {!hasResults && (
               <p className="py-8 text-center text-xs text-muted-foreground">
                 No matches for &ldquo;{query}&rdquo;.
@@ -164,16 +224,30 @@ export function QuickSearchDialog() {
                   Sections
                 </div>
                 <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
-                  {matchingPages.map((page) => (
-                    <button
-                      key={page.href}
-                      type="button"
-                      onClick={() => go(page.href)}
-                      className="flex h-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-muted/40 px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-accent"
-                    >
-                      {page.label}
-                    </button>
-                  ))}
+                  {matchingPages.map((page) => {
+                    const itemId = `qs-page-${page.href}`;
+                    const isActive = activeItem?.id === itemId;
+                    return (
+                      <button
+                        key={page.href}
+                        id={itemId}
+                        ref={(el) => {
+                          if (el) itemRefs.current.set(itemId, el);
+                          else itemRefs.current.delete(itemId);
+                        }}
+                        type="button"
+                        role="option"
+                        aria-selected={isActive}
+                        onClick={() => go(page.href)}
+                        className={cn(
+                          "flex h-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-muted/40 px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-accent",
+                          isActive && "border-primary/60 bg-accent ring-1 ring-primary/40"
+                        )}
+                      >
+                        {page.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -185,13 +259,26 @@ export function QuickSearchDialog() {
                   Teams
                 </div>
                 <div className="grid grid-cols-1 gap-0.5 sm:grid-cols-2">
-                  {matchingTeams.map((team) => (
-                    <button
-                      key={team.abbrev}
-                      type="button"
-                      onClick={() => go(`/teams/${team.abbrev}`)}
-                      className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-accent"
-                    >
+                  {matchingTeams.map((team) => {
+                    const itemId = `qs-team-${team.abbrev}`;
+                    const isActive = activeItem?.id === itemId;
+                    return (
+                      <button
+                        key={team.abbrev}
+                        id={itemId}
+                        ref={(el) => {
+                          if (el) itemRefs.current.set(itemId, el);
+                          else itemRefs.current.delete(itemId);
+                        }}
+                        type="button"
+                        role="option"
+                        aria-selected={isActive}
+                        onClick={() => go(`/teams/${team.abbrev}`)}
+                        className={cn(
+                          "flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-accent",
+                          isActive && "bg-accent"
+                        )}
+                      >
                       <Image
                         src={getTeamLogoUrl(
                           team.abbrev,
@@ -210,7 +297,8 @@ export function QuickSearchDialog() {
                         {team.abbrev}
                       </Badge>
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -222,13 +310,26 @@ export function QuickSearchDialog() {
                   Top Players
                 </div>
                 <div className="space-y-0.5">
-                  {matchingPlayers.map((player) => (
-                    <button
-                      key={player.id}
-                      type="button"
-                      onClick={() => go(`/player/${player.id}`)}
-                      className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-accent"
-                    >
+                  {matchingPlayers.map((player) => {
+                    const itemId = `qs-player-${player.id}`;
+                    const isActive = activeItem?.id === itemId;
+                    return (
+                      <button
+                        key={player.id}
+                        id={itemId}
+                        ref={(el) => {
+                          if (el) itemRefs.current.set(itemId, el);
+                          else itemRefs.current.delete(itemId);
+                        }}
+                        type="button"
+                        role="option"
+                        aria-selected={isActive}
+                        onClick={() => go(`/player/${player.id}`)}
+                        className={cn(
+                          "flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-accent",
+                          isActive && "bg-accent"
+                        )}
+                      >
                       <Avatar className="size-7 shrink-0">
                         <AvatarImage
                           src={player.headshot}
@@ -247,7 +348,8 @@ export function QuickSearchDialog() {
                         {player.statHint}
                       </Badge>
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -258,13 +360,26 @@ export function QuickSearchDialog() {
                   Today&apos;s Games
                 </div>
                 <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-                  {matchingGames.map((g) => (
-                    <button
-                      key={g.id}
-                      type="button"
-                      onClick={() => go(`/game/${g.id}`)}
-                      className="flex cursor-pointer items-center justify-between rounded-lg border border-border px-2.5 py-2 text-xs transition-colors hover:bg-accent"
-                    >
+                  {matchingGames.map((g) => {
+                    const itemId = `qs-game-${g.id}`;
+                    const isActive = activeItem?.id === itemId;
+                    return (
+                      <button
+                        key={g.id}
+                        id={itemId}
+                        ref={(el) => {
+                          if (el) itemRefs.current.set(itemId, el);
+                          else itemRefs.current.delete(itemId);
+                        }}
+                        type="button"
+                        role="option"
+                        aria-selected={isActive}
+                        onClick={() => go(`/game/${g.id}`)}
+                        className={cn(
+                          "flex cursor-pointer items-center justify-between rounded-lg border border-border px-2.5 py-2 text-xs transition-colors hover:bg-accent",
+                          isActive && "border-primary/60 bg-accent"
+                        )}
+                      >
                       <span className="font-semibold text-foreground">
                         {g.awayAbbrev} @ {g.homeAbbrev}
                       </span>
@@ -274,7 +389,8 @@ export function QuickSearchDialog() {
                           : (g.gameState ?? "")}
                       </span>
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}

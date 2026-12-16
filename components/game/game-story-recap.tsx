@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { Film, Sparkles, Star, Tv } from "lucide-react";
+import { Film, Play, Sparkles, Star, Tv } from "lucide-react";
 import useSWR from "swr";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
@@ -26,7 +28,9 @@ import { formatPeriodLabel, isGameFinished } from "@/lib/gameStatus";
 import type {
   NhlGameStoryResponse,
   NhlGoal,
+  NhlLandingResponse,
   NhlLocalizedString,
+  NhlRightRailResponse,
   NhlTeamSummary,
   NhlThreeStar,
 } from "@/lib/nhl";
@@ -45,13 +49,42 @@ function threeStarName(star: NhlThreeStar): string {
   return localizedText(star.name) || `Player #${star.playerId}`;
 }
 
-function statNumber(val: number | string | undefined): number {
-  if (typeof val === "number") return val;
-  if (typeof val === "string") {
+const BRIGHTCOVE_ACCOUNT = "6415718365001";
+const BRIGHTCOVE_PLAYER = "EXtG1xJ7H_default";
+
+function statNumber(category: string, val: number | string | undefined): number {
+  let n = 0;
+  if (typeof val === "number") {
+    n = Number.isFinite(val) ? val : 0;
+  } else if (typeof val === "string") {
     const parsed = Number.parseFloat(val);
-    return Number.isNaN(parsed) ? 0 : parsed;
+    n = Number.isNaN(parsed) ? 0 : parsed;
   }
-  return 0;
+  if (
+    (category === "faceoffWinningPctg" || category === "powerPlayPctg") &&
+    n > 0 &&
+    n <= 1
+  ) {
+    return n * 100;
+  }
+  return n;
+}
+
+function formatStoryStatValue(
+  category: string,
+  val: number | string | undefined
+): string {
+  if (val == null) return "0";
+  if (category === "faceoffWinningPctg" || category === "powerPlayPctg") {
+    if (typeof val === "string" && val.trim().endsWith("%")) {
+      return val.trim();
+    }
+    const n = typeof val === "number" ? val : Number.parseFloat(String(val));
+    if (!Number.isFinite(n)) return "0.0%";
+    const pct = n > 0 && n <= 1 ? n * 100 : n;
+    return `${pct.toFixed(1)}%`;
+  }
+  return String(val);
 }
 
 const STORY_STAT_LABELS: Record<string, string> = {
@@ -70,13 +103,20 @@ export function GameStoryRecap({
   gameId,
   awayTeam,
   homeTeam,
+  landing,
+  rightRail,
 }: {
   gameId: string;
   awayTeam?: NhlTeamSummary;
   homeTeam?: NhlTeamSummary;
+  landing?: NhlLandingResponse | null;
+  rightRail?: NhlRightRailResponse | null;
 }) {
   const isDark = useIsDarkTheme();
-  const { data: story, isLoading, error } = useSWR<NhlGameStoryResponse>(
+  const [videoMode, setVideoMode] = useState<"recap" | "condensed">("recap");
+  const [inlinePlayerOpen, setInlinePlayerOpen] = useState(false);
+
+  const { data: story, isLoading } = useSWR<NhlGameStoryResponse>(
     gameId ? gameStoryKey(gameId) : null,
     jsonFetcher,
     {
@@ -85,7 +125,7 @@ export function GameStoryRecap({
     }
   );
 
-  if (isLoading) {
+  if (isLoading && !landing && !rightRail) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-32 w-full rounded-2xl" />
@@ -94,41 +134,83 @@ export function GameStoryRecap({
     );
   }
 
-  if (error || !story) {
+  const scoringPeriods =
+    story?.summary?.scoring ?? landing?.summary?.scoring ?? [];
+  const threeStars =
+    story?.summary?.threeStars ?? landing?.summary?.threeStars ?? [];
+  const teamStats =
+    story?.summary?.teamGameStats ?? rightRail?.teamGameStats ?? [];
+
+  const threeMinRecapId =
+    rightRail?.gameVideo?.threeMinRecap ??
+    story?.threeMinRecap ??
+    story?.summary?.gameVideo?.threeMinRecap ??
+    landing?.threeMinRecap ??
+    null;
+  const condensedGameId =
+    rightRail?.gameVideo?.condensedGame ??
+    story?.condensedGame ??
+    story?.summary?.gameVideo?.condensedGame ??
+    landing?.condensedGame ??
+    null;
+
+  if (
+    !story &&
+    scoringPeriods.length === 0 &&
+    !threeMinRecapId &&
+    !condensedGameId &&
+    teamStats.length === 0
+  ) {
     return (
       <Card>
         <CardContent className="py-12 text-center text-sm text-muted-foreground">
-          WSC Game Story recap is not available for this game yet.
+          Game story and video recaps aren&apos;t available for this game yet.
         </CardContent>
       </Card>
     );
   }
 
-  const awayAbbrev = story.awayTeam?.abbrev ?? awayTeam?.abbrev ?? "AWAY";
-  const homeAbbrev = story.homeTeam?.abbrev ?? homeTeam?.abbrev ?? "HOME";
+  const awayAbbrev =
+    story?.awayTeam?.abbrev ??
+    landing?.awayTeam?.abbrev ??
+    awayTeam?.abbrev ??
+    "AWAY";
+  const homeAbbrev =
+    story?.homeTeam?.abbrev ??
+    landing?.homeTeam?.abbrev ??
+    homeTeam?.abbrev ??
+    "HOME";
+  const awayScoreVal =
+    story?.awayTeam?.score ?? landing?.awayTeam?.score ?? awayTeam?.score ?? 0;
+  const homeScoreVal =
+    story?.homeTeam?.score ?? landing?.homeTeam?.score ?? homeTeam?.score ?? 0;
   const [awayColor, homeColor] = getDistinctTeamBarColors(
     awayAbbrev,
     homeAbbrev,
     isDark
   );
 
-  const threeMinRecapId =
-    story.threeMinRecap ?? story.summary?.gameVideo?.threeMinRecap ?? null;
-  const condensedGameId =
-    story.condensedGame ?? story.summary?.gameVideo?.condensedGame ?? null;
+  const venueLabel = localizedText(story?.venue ?? landing?.venue);
+  const effectiveVideoMode =
+    videoMode === "condensed" && condensedGameId
+      ? "condensed"
+      : threeMinRecapId
+        ? "recap"
+        : "condensed";
+  const activeVideoRaw =
+    effectiveVideoMode === "condensed" ? condensedGameId : threeMinRecapId;
+  const activeVideoStr = activeVideoRaw != null ? String(activeVideoRaw).trim() : null;
+  const isBrightcoveNumeric = Boolean(activeVideoStr && /^\d+$/.test(activeVideoStr));
+  const activeVideoTitle =
+    effectiveVideoMode === "condensed"
+      ? `${awayAbbrev} @ ${homeAbbrev} — Condensed Game`
+      : `${awayAbbrev} @ ${homeAbbrev} — 3-Minute Recap`;
 
-  const scoringPeriods = story.summary?.scoring ?? [];
-  const threeStars = story.summary?.threeStars ?? [];
-  const teamStats = story.summary?.teamGameStats ?? [];
-  const venueLabel = localizedText(story.venue);
-
-  const gwgGoal = isGameFinished(story.gameState)
+  const gwgGoal = isGameFinished(story?.gameState ?? landing?.gameState)
     ? (() => {
-        const awayScore = story.awayTeam?.score ?? 0;
-        const homeScore = story.homeTeam?.score ?? 0;
-        if (awayScore === homeScore) return null;
-        const winner = awayScore > homeScore ? awayAbbrev : homeAbbrev;
-        const target = Math.min(awayScore, homeScore) + 1;
+        if (awayScoreVal === homeScoreVal) return null;
+        const winner = awayScoreVal > homeScoreVal ? awayAbbrev : homeAbbrev;
+        const target = Math.min(awayScoreVal, homeScoreVal) + 1;
         for (const period of scoringPeriods) {
           for (const g of period.goals ?? []) {
             const gTeam = getGoalTeamAbbrev(g);
@@ -179,56 +261,146 @@ export function GameStoryRecap({
   return (
     <div className="space-y-5">
       {/* Broadcast Story Header + Official Video Recaps */}
-      <Card className="overflow-hidden">
-        <div className="flex h-1 w-full">
-          <div className="w-1/2" style={{ backgroundColor: awayColor }} />
-          <div className="w-1/2" style={{ backgroundColor: homeColor }} />
-        </div>
+      <Card
+        className="relative overflow-hidden"
+        style={
+          isDark
+            ? {
+                backgroundImage: `linear-gradient(105deg, ${awayColor}1e 0%, transparent 45%, transparent 55%, ${homeColor}1e 100%)`,
+              }
+            : undefined
+        }
+      >
+        {!isDark && (
+          <>
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-0 left-0 w-1.5"
+              style={{ backgroundColor: awayColor }}
+            />
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-0 right-0 w-1.5"
+              style={{ backgroundColor: homeColor }}
+            />
+          </>
+        )}
         <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex items-center gap-2">
-              <Sparkles className="size-4 text-primary" />
-              <CardTitle>WSC Game Story &amp; Video Recap</CardTitle>
+              <Sparkles className="size-4 text-primary" aria-hidden="true" />
+              <CardTitle>Game Story &amp; Video Recap</CardTitle>
             </div>
             <CardDescription className="mt-1">
-              {story.story?.headline ||
-                `${awayAbbrev} ${story.awayTeam?.score ?? 0} – ${story.homeTeam?.score ?? 0} ${homeAbbrev}${venueLabel ? ` • ${venueLabel}` : ""}`}
+              {story?.story?.headline ||
+                `${awayAbbrev} ${awayScoreVal} – ${homeScoreVal} ${homeAbbrev}${venueLabel ? ` • ${venueLabel}` : ""}`}
             </CardDescription>
           </div>
 
           {(threeMinRecapId || condensedGameId) && (
             <div className="flex flex-wrap items-center gap-2">
-              {threeMinRecapId && (
-                <div className="flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 text-xs font-semibold">
-                  <Film className="size-3.5 text-primary" />
-                  <span>3-Min Recap</span>
-                  <GoalClipDialog
-                    goal={{
-                      highlightClip: threeMinRecapId,
-                      name: { default: `${awayAbbrev} @ ${homeAbbrev} — 3-Minute Recap` },
-                      teamAbbrev: homeAbbrev,
-                    }}
-                  />
-                </div>
-              )}
-              {condensedGameId && (
-                <div className="flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 text-xs font-semibold">
-                  <Tv className="size-3.5 text-primary" />
-                  <span>Condensed Game</span>
-                  <GoalClipDialog
-                    goal={{
-                      highlightClip: condensedGameId,
-                      name: { default: `${awayAbbrev} @ ${homeAbbrev} — Condensed Game` },
-                      teamAbbrev: homeAbbrev,
-                    }}
-                  />
-                </div>
+              {threeMinRecapId && condensedGameId ? (
+                <SegmentedControl
+                  ariaLabel="Select recap video"
+                  value={effectiveVideoMode}
+                  onValueChange={(next) => {
+                    setVideoMode(next);
+                    setInlinePlayerOpen(true);
+                  }}
+                  options={[
+                    {
+                      value: "recap",
+                      label: (
+                        <span className="inline-flex items-center gap-1.5">
+                          <Film className="size-3.5" aria-hidden="true" />
+                          <span>3-Min Recap</span>
+                        </span>
+                      ),
+                    },
+                    {
+                      value: "condensed",
+                      label: (
+                        <span className="inline-flex items-center gap-1.5">
+                          <Tv className="size-3.5" aria-hidden="true" />
+                          <span>Condensed</span>
+                        </span>
+                      ),
+                    },
+                  ]}
+                />
+              ) : (
+                <Badge variant="secondary" className="gap-1.5 px-2.5 py-1">
+                  <Film className="size-3.5 text-primary" aria-hidden="true" />
+                  <span>
+                    {threeMinRecapId ? "3-Min Recap" : "Condensed Game"}
+                  </span>
+                </Badge>
               )}
             </div>
           )}
         </CardHeader>
 
-        {story.story?.summary && (
+        {activeVideoStr && (
+          <>
+            <Separator />
+            <CardContent className="pt-4">
+              {isBrightcoveNumeric ? (
+                inlinePlayerOpen ? (
+                  <div className="aspect-video w-full overflow-hidden rounded-xl border border-border bg-black">
+                    <iframe
+                      key={activeVideoStr}
+                      src={`https://players.brightcove.net/${BRIGHTCOVE_ACCOUNT}/${BRIGHTCOVE_PLAYER}/index.html?videoId=${encodeURIComponent(
+                        activeVideoStr
+                      )}`}
+                      title={activeVideoTitle}
+                      className="size-full border-0"
+                      allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+                      allowFullScreen
+                    />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setInlinePlayerOpen(true)}
+                    className="group flex w-full cursor-pointer items-center justify-between gap-4 rounded-xl border border-border bg-muted/40 px-4 py-3.5 text-left transition-colors hover:border-primary/50 hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-border/80 bg-card text-foreground shadow-xs transition-transform group-hover:scale-105 dark:border-transparent dark:bg-primary dark:text-primary-foreground">
+                        <Play className="size-4 translate-x-px fill-current" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-bold text-foreground">
+                          Watch {activeVideoTitle}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          Official NHL video highlight • Click to load player
+                        </div>
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="shrink-0">
+                      Play Video
+                    </Badge>
+                  </button>
+                )
+              ) : (
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3">
+                  <span className="text-xs font-semibold text-foreground">
+                    {activeVideoTitle}
+                  </span>
+                  <GoalClipDialog
+                    goal={{
+                      highlightClip: activeVideoStr,
+                      name: { default: activeVideoTitle },
+                      teamAbbrev: homeAbbrev,
+                    }}
+                  />
+                </div>
+              )}
+            </CardContent>
+          </>
+        )}
+
+        {story?.story?.summary && (
           <>
             <Separator />
             <CardContent className="pt-4 text-sm leading-relaxed text-muted-foreground">
@@ -432,21 +604,21 @@ export function GameStoryRecap({
               <CardContent className="space-y-3 pt-4">
                 {teamStats.slice(0, 7).map((row) => {
                   const label = STORY_STAT_LABELS[row.category] ?? row.category;
-                  const aNum = statNumber(row.awayValue);
-                  const hNum = statNumber(row.homeValue);
+                  const aNum = statNumber(row.category, row.awayValue);
+                  const hNum = statNumber(row.category, row.homeValue);
                   const total = aNum + hNum;
                   const awayPct = total > 0 ? (aNum / total) * 100 : 50;
                   return (
                     <div key={row.category} className="space-y-1">
                       <div className="flex items-center justify-between text-xs tabular-nums">
                         <span className="font-bold text-foreground">
-                          {row.awayValue}
+                          {formatStoryStatValue(row.category, row.awayValue)}
                         </span>
                         <span className="font-medium text-muted-foreground">
                           {label}
                         </span>
                         <span className="font-bold text-foreground">
-                          {row.homeValue}
+                          {formatStoryStatValue(row.category, row.homeValue)}
                         </span>
                       </div>
                       <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted">

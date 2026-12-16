@@ -19,7 +19,11 @@ export function WatchlistTonightStrip() {
   const isDark = useIsDarkTheme();
   const watchlist = useWatchlist();
   const idsCsv = useMemo(
-    () => watchlist.map((p) => p.id).join(","),
+    () =>
+      watchlist
+        .map((p) => p.id)
+        .sort()
+        .join(","),
     [watchlist]
   );
 

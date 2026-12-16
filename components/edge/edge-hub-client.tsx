@@ -70,9 +70,13 @@ function EdgeLeaderboardCard({
 
   const topContent = (
     <div
-      style={{
-        backgroundImage: `linear-gradient(110deg, ${topColor}20 0%, transparent 70%)`,
-      }}
+      style={
+        isDark
+          ? {
+              backgroundImage: `linear-gradient(110deg, ${topColor}20 0%, transparent 70%)`,
+            }
+          : undefined
+      }
       className="group flex items-center gap-3.5 border-y border-border px-4 py-3.5 transition-colors hover:bg-accent/50"
     >
       <Avatar
@@ -216,9 +220,13 @@ function EdgeTeamLeaderboardCard({
 
       <Link href={`/teams/${topAbbrev}`}>
         <div
-          style={{
-            backgroundImage: `linear-gradient(110deg, ${topColor}22 0%, transparent 70%)`,
-          }}
+          style={
+            isDark
+              ? {
+                  backgroundImage: `linear-gradient(110deg, ${topColor}22 0%, transparent 70%)`,
+                }
+              : undefined
+          }
           className="group flex items-center gap-3.5 border-y border-border px-4 py-3.5 transition-colors hover:bg-accent/50"
         >
           <TeamLogoBadge abbrev={topAbbrev} logoUrl={topLogo} size="md" />
@@ -519,9 +527,13 @@ export function EdgeHubClient({
 
               const card = (
                 <Card
-                  style={{
-                    backgroundImage: `linear-gradient(115deg, ${color}20 0%, transparent 70%)`,
-                  }}
+                  style={
+                    isDark
+                      ? {
+                          backgroundImage: `linear-gradient(115deg, ${color}20 0%, transparent 70%)`,
+                        }
+                      : undefined
+                  }
                   className="group overflow-hidden transition-all hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-md"
                 >
                   <div

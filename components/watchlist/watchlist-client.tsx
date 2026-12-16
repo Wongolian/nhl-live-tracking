@@ -149,7 +149,11 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
   );
 
   const idsCsv = useMemo(
-    () => watchlist.map((p) => p.id).join(","),
+    () =>
+      watchlist
+        .map((p) => p.id)
+        .sort()
+        .join(","),
     [watchlist]
   );
 

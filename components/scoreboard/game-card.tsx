@@ -15,10 +15,13 @@ import {
 } from "@/lib/game-helpers";
 import {
   getGameStatusLabel,
+  isGameFinished,
   isGameLive,
   isGameUpcoming,
 } from "@/lib/gameStatus";
 import type { NhlScoreboardGame } from "@/lib/nhl";
+import { getTeamBarColor } from "@/lib/teams";
+import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
 import { TeamScoreRow } from "./team-score-row";
 
@@ -74,6 +77,14 @@ export function GameCard({
 
   const awayScore = awayTeam.score ?? 0;
   const homeScore = homeTeam.score ?? 0;
+  const isDark = useIsDarkTheme();
+  const isFinished = isGameFinished(game);
+  const awayLeading = awayScore > homeScore;
+  const homeLeading = homeScore > awayScore;
+  const awayColor = getTeamBarColor(awayTeam.abbrev, isDark);
+  const homeColor = getTeamBarColor(homeTeam.abbrev, isDark);
+  const awayTint = isFinished && homeLeading ? "0d" : "24";
+  const homeTint = isFinished && awayLeading ? "0d" : "24";
 
   return (
     <Card
@@ -89,17 +100,18 @@ export function GameCard({
         }
       }}
       aria-label={`${awayTeam.abbrev} at ${homeTeam.abbrev} — open ${isUpcoming ? "preview" : "boxscore"}`}
+      style={
+        isDark
+          ? {
+              backgroundImage: `linear-gradient(180deg, ${awayColor}${awayTint} 0%, transparent 45%, transparent 55%, ${homeColor}${homeTint} 100%)`,
+            }
+          : undefined
+      }
       className={cn(
         "group relative h-full w-full min-w-0 cursor-pointer justify-between overflow-hidden transition-all duration-150 outline-none hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         isFavoriteGame && "border-primary/60 ring-1 ring-primary/35"
       )}
     >
-      {isFavoriteGame && (
-        <span
-          aria-hidden="true"
-          className="absolute inset-x-0 top-0 h-0.5 bg-primary"
-        />
-      )}
 
       {/* Header row: status + venue */}
       <div className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-2 text-xs">
@@ -158,21 +170,23 @@ export function GameCard({
           isUpcoming={isUpcoming}
           isFavorite={awayTeam.abbrev === favoriteTeam}
           onToggleFavorite={onToggleFavorite}
-          isLeading={awayScore > homeScore}
+          isLeading={awayLeading}
+          isLosing={isFinished && homeLeading}
         />
         <TeamScoreRow
           team={homeTeam}
           isUpcoming={isUpcoming}
           isFavorite={homeTeam.abbrev === favoriteTeam}
           onToggleFavorite={onToggleFavorite}
-          isLeading={homeScore > awayScore}
+          isLeading={homeLeading}
+          isLosing={isFinished && awayLeading}
         />
       </div>
 
       {/* Footer summary */}
       <div className="mt-2">
-        <Separator />
-        <div className="flex items-center justify-center bg-muted/35 px-3.5 py-2 text-[0.6875rem] text-muted-foreground">
+        <Separator className="opacity-70" />
+        <div className="flex items-center justify-center bg-muted/50 px-3.5 py-2 text-[0.6875rem] text-muted-foreground dark:bg-muted/20">
           <span className="truncate text-center tabular-nums">{footerText}</span>
         </div>
       </div>

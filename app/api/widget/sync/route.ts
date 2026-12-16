@@ -251,11 +251,18 @@ export async function POST(request: Request) {
 
   try {
     const existing = await readStoredPayload(syncKey);
+    const incomingWatchlist =
+      "watchlist" in body ? sanitizeWatchlist(body.watchlist) : null;
+    const forceClear = body.forceClear === true;
 
     const nextPayload: WidgetSyncPayload = {
       watchlist:
-        "watchlist" in body
-          ? sanitizeWatchlist(body.watchlist)
+        incomingWatchlist !== null
+          ? incomingWatchlist.length > 0 ||
+            existing.watchlist.length === 0 ||
+            forceClear
+            ? incomingWatchlist
+            : existing.watchlist
           : existing.watchlist,
       categories:
         "categories" in body

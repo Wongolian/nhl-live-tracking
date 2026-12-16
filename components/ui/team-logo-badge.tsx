@@ -51,13 +51,18 @@ export function TeamLogoBadge({
       className={cn(
         "flex shrink-0 items-center justify-center overflow-hidden border p-0 transition-transform",
         shape === "circle" ? "rounded-full" : "rounded-2xl",
+        !isDark && "border-border/80 bg-muted/55",
         cfg.container,
         className
       )}
-      style={{
-        backgroundColor: `${accent}22`,
-        borderColor: `${accent}55`,
-      }}
+      style={
+        isDark
+          ? {
+              backgroundColor: `${accent}22`,
+              borderColor: `${accent}55`,
+            }
+          : undefined
+      }
     >
       {src ? (
         <Image

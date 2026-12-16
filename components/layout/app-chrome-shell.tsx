@@ -12,11 +12,13 @@ function ChromeGate({ children }: { children: ReactNode }) {
 export function AppChromeShell({
   header,
   ticker,
+  footer,
   children,
   overlays,
 }: {
   header: ReactNode;
   ticker: ReactNode;
+  footer?: ReactNode;
   children: ReactNode;
   overlays: ReactNode;
 }) {
@@ -31,7 +33,8 @@ export function AppChromeShell({
       <div className="flex-1">{children}</div>
       <Suspense fallback={null}>
         <ChromeGate>
-          <div className="h-24 md:h-12" aria-hidden="true" />
+          {footer}
+          <div className="h-20 md:h-0" aria-hidden="true" />
           {overlays}
         </ChromeGate>
       </Suspense>

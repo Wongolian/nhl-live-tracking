@@ -1,7 +1,8 @@
-import { Suspense } from "react";
+import { Suspense, ViewTransition } from "react";
 import type { Metadata } from "next";
 import { TeamsDirectoryClient } from "@/components/teams/teams-directory-client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DirectionalTransition } from "@/components/ui/view-transition-wrappers";
 import { fetchNhlStandings } from "@/lib/nhl";
 
 export const metadata: Metadata = {
@@ -33,10 +34,20 @@ async function TeamsLoader() {
 
 export default function TeamsPage() {
   return (
-    <main className="pt-6">
-      <Suspense fallback={<TeamsFallback />}>
-        <TeamsLoader />
-      </Suspense>
-    </main>
+    <DirectionalTransition>
+      <main className="pt-6">
+        <Suspense
+          fallback={
+            <ViewTransition exit="slide-down">
+              <TeamsFallback />
+            </ViewTransition>
+          }
+        >
+          <ViewTransition enter="slide-up" default="none">
+            <TeamsLoader />
+          </ViewTransition>
+        </Suspense>
+      </main>
+    </DirectionalTransition>
   );
 }

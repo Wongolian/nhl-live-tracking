@@ -65,9 +65,13 @@ function LeaderCategoryCard({
       {/* #1 Leader Spotlight */}
       <Link
         href={`/player/${top.id}`}
-        style={{
-          backgroundImage: `linear-gradient(110deg, ${topColor}1e 0%, transparent 68%)`,
-        }}
+        style={
+          isDark
+            ? {
+                backgroundImage: `linear-gradient(110deg, ${topColor}1e 0%, transparent 68%)`,
+              }
+            : undefined
+        }
         className="group flex items-center gap-3.5 border-y border-border px-4 py-3.5 transition-colors hover:bg-accent/50"
       >
         <Avatar

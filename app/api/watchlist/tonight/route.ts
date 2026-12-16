@@ -119,7 +119,9 @@ export async function GET(request: NextRequest) {
         .map((s) => s.trim())
         .filter((s) => PLAYER_ID_REGEX.test(s))
     )
-  ).slice(0, 24);
+  )
+    .sort()
+    .slice(0, 24);
 
   if (ids.length === 0) {
     return NextResponse.json({

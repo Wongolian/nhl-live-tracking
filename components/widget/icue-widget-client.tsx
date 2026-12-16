@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import {
   ChevronLeft,
@@ -16,13 +17,6 @@ import {
 } from "lucide-react";
 import useSWR from "swr";
 import type { WidgetSyncPayload } from "@/app/api/widget/sync/route";
-import { BoxscoreSheet } from "@/components/game/boxscore-sheet";
-import { PeriodLinescoreCard } from "@/components/game/game-extras";
-import { GameHeroBanner } from "@/components/game/game-hero-banner";
-import { GameStatsBarCard } from "@/components/game/game-right-rail";
-import { MatchupPreview } from "@/components/game/matchup-preview";
-import { PenaltiesSummary } from "@/components/game/penalties-summary";
-import { ScoringSummary } from "@/components/game/scoring-summary";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -34,6 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { LocalDateTime } from "@/components/ui/local-date-time";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
@@ -74,12 +69,74 @@ import {
   sanitizeSyncKey,
   useWidgetSyncKey,
 } from "@/lib/widget-sync";
-import { WidgetFantasyView } from "./widget-fantasy-view";
-import {
-  WidgetSettingsDialog,
-  type WidgetDensity,
-} from "./widget-settings-dialog";
-import { WidgetSpotlightView } from "./widget-spotlight-view";
+import type { WidgetDensity } from "./widget-settings-dialog";
+
+const WidgetSpotlightView = dynamic(
+  () => import("./widget-spotlight-view").then((m) => m.WidgetSpotlightView),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-96 w-full rounded-xl" />,
+  }
+);
+
+const WidgetFantasyView = dynamic(
+  () => import("./widget-fantasy-view").then((m) => m.WidgetFantasyView),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-96 w-full rounded-xl" />,
+  }
+);
+
+const WidgetSettingsDialog = dynamic(
+  () => import("./widget-settings-dialog").then((m) => m.WidgetSettingsDialog),
+  { ssr: false }
+);
+
+const BoxscoreSheet = dynamic(
+  () =>
+    import("@/components/game/boxscore-sheet").then((m) => m.BoxscoreSheet),
+  { ssr: false, loading: () => <Skeleton className="h-64 w-full rounded-xl" /> }
+);
+
+const PeriodLinescoreCard = dynamic(
+  () =>
+    import("@/components/game/game-extras").then((m) => m.PeriodLinescoreCard),
+  { ssr: false }
+);
+
+const GameHeroBanner = dynamic(
+  () =>
+    import("@/components/game/game-hero-banner").then((m) => m.GameHeroBanner),
+  { ssr: false, loading: () => <Skeleton className="h-28 w-full rounded-xl" /> }
+);
+
+const GameStatsBarCard = dynamic(
+  () =>
+    import("@/components/game/game-right-rail").then(
+      (m) => m.GameStatsBarCard
+    ),
+  { ssr: false }
+);
+
+const MatchupPreview = dynamic(
+  () =>
+    import("@/components/game/matchup-preview").then((m) => m.MatchupPreview),
+  { ssr: false, loading: () => <Skeleton className="h-64 w-full rounded-xl" /> }
+);
+
+const PenaltiesSummary = dynamic(
+  () =>
+    import("@/components/game/penalties-summary").then(
+      (m) => m.PenaltiesSummary
+    ),
+  { ssr: false }
+);
+
+const ScoringSummary = dynamic(
+  () =>
+    import("@/components/game/scoring-summary").then((m) => m.ScoringSummary),
+  { ssr: false, loading: () => <Skeleton className="h-64 w-full rounded-xl" /> }
+);
 
 type WidgetFilter = "all" | "live" | "final";
 type WidgetViewMode = "grid" | "spotlight" | "fantasy";
@@ -111,6 +168,28 @@ function formatHeartbeat(lastUpdatedAt: number | null, nowMs: number): string {
   return `${Math.round(secs / 60)}m ago`;
 }
 
+function WidgetHeartbeat({ lastUpdatedAt }: { lastUpdatedAt: number | null }) {
+  const [nowMs, setNowMs] = useState<number>(0);
+
+  useEffect(() => {
+    const initId = window.setTimeout(() => setNowMs(Date.now()), 0);
+    const id = window.setInterval(() => setNowMs(Date.now()), 5_000);
+    return () => {
+      window.clearTimeout(initId);
+      window.clearInterval(id);
+    };
+  }, []);
+
+  if (lastUpdatedAt == null) return null;
+
+  return (
+    <span className="hidden items-center gap-1.5 text-xs font-medium text-muted-foreground tabular-nums md:inline-flex">
+      <span className="size-1.5 rounded-full bg-emerald-500" />
+      {formatHeartbeat(lastUpdatedAt, nowMs)}
+    </span>
+  );
+}
+
 export function IcueWidgetClient() {
   const searchParams = useSearchParams();
   const isDark = useIsDarkTheme();
@@ -118,23 +197,6 @@ export function IcueWidgetClient() {
   const storedSyncKey = useWidgetSyncKey();
   const alertsConfig = useGoalAlertsConfig();
   const [isOffline, setIsOffline] = useState(false);
-
-  const urlSyncKey = sanitizeSyncKey(searchParams.get("sync"));
-  const effectiveSyncKey = urlSyncKey ?? storedSyncKey;
-
-  const { data: syncedWidget } = useSWR<WidgetSyncPayload>(
-    getWidgetSyncUrl(effectiveSyncKey),
-    jsonFetcher,
-    {
-      refreshInterval: 60000,
-      revalidateOnFocus: true,
-    }
-  );
-
-  const teamParam = searchParams.get("team")?.trim().toUpperCase() ?? "";
-  const effectiveFavoriteTeam = TEAM_ABBREV_REGEX.test(teamParam)
-    ? teamParam
-    : (storedFavorite ?? syncedWidget?.favoriteTeam ?? null);
 
   const [filter, setFilter] = useState<WidgetFilter>(() =>
     parseFilterParam(searchParams.get("filter"))
@@ -144,6 +206,21 @@ export function IcueWidgetClient() {
     if (m === "spotlight" || m === "fantasy") return m;
     return "grid";
   });
+
+  const urlSyncKey = sanitizeSyncKey(searchParams.get("sync"));
+  const effectiveSyncKey = urlSyncKey ?? storedSyncKey;
+
+  const { data: syncedWidget, isLoading: syncingWidget } =
+    useSWR<WidgetSyncPayload>(getWidgetSyncUrl(effectiveSyncKey), jsonFetcher, {
+      refreshInterval: viewMode === "fantasy" ? 30000 : 60000,
+      revalidateOnFocus: true,
+    });
+
+  const teamParam = searchParams.get("team")?.trim().toUpperCase() ?? "";
+  const effectiveFavoriteTeam = TEAM_ABBREV_REGEX.test(teamParam)
+    ? teamParam
+    : (storedFavorite ?? syncedWidget?.favoriteTeam ?? null);
+
   const [density, setDensity] = useState<WidgetDensity>(() =>
     searchParams.get("density") === "compact" ? "compact" : "standard"
   );
@@ -157,60 +234,10 @@ export function IcueWidgetClient() {
   );
   const [modalScrolled, setModalScrolled] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [spotlightHeaderOpen, setSpotlightHeaderOpen] = useState(false);
+  const topSwipeRef = useRef<{ y: number } | null>(null);
 
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
-  const [nowMs, setNowMs] = useState<number>(0);
-
-  useEffect(() => {
-    const initId = window.setTimeout(() => setNowMs(Date.now()), 0);
-    const id = window.setInterval(() => setNowMs(Date.now()), 5_000);
-    return () => {
-      window.clearTimeout(initId);
-      window.clearInterval(id);
-    };
-  }, []);
-
-  // Scope auto-hiding scrollbars to /widget and reveal them only while scrolling.
-  useEffect(() => {
-    const root = document.documentElement;
-    root.setAttribute("data-widget-mode", "true");
-    const timers = new Map<HTMLElement, number>();
-
-    const handleScroll = (event: Event) => {
-      const target = event.target;
-      const el =
-        target instanceof HTMLElement ? target : document.documentElement;
-      el.setAttribute("data-widget-scrolling", "true");
-
-      const prevTimer = timers.get(el);
-      if (prevTimer != null) {
-        window.clearTimeout(prevTimer);
-      }
-      const nextTimer = window.setTimeout(() => {
-        el.removeAttribute("data-widget-scrolling");
-        timers.delete(el);
-      }, 800);
-      timers.set(el, nextTimer);
-    };
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    document.addEventListener("scroll", handleScroll, {
-      capture: true,
-      passive: true,
-    });
-
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-      document.removeEventListener("scroll", handleScroll, { capture: true });
-      for (const [el, timerId] of timers.entries()) {
-        window.clearTimeout(timerId);
-        el.removeAttribute("data-widget-scrolling");
-      }
-      timers.clear();
-      root.removeAttribute("data-widget-mode");
-      root.removeAttribute("data-widget-scrolling");
-    };
-  }, []);
 
   // Track browser online/offline state for iCUE reconnect banner.
   useEffect(() => {
@@ -230,9 +257,7 @@ export function IcueWidgetClient() {
       revalidateOnFocus: true,
       dedupingInterval: 5000,
       onSuccess: () => {
-        const ts = Date.now();
-        setLastUpdatedAt(ts);
-        setNowMs(ts);
+        setLastUpdatedAt(Date.now());
       },
       refreshInterval: (latest) => {
         const hasLive = (latest?.games ?? []).some((g) => isGameLive(g));
@@ -337,16 +362,73 @@ export function IcueWidgetClient() {
   };
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-400 flex-col gap-3 px-3 pt-3 pb-4 sm:px-4">
-      {/* Compact 44px Touch-Friendly Header Bar */}
-      <header className="sticky top-2 z-30 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-card/95 px-3 py-2 shadow-sm backdrop-blur-md">
+    <div
+      onTouchStart={(e) => {
+        if (viewMode !== "spotlight" || spotlightHeaderOpen) return;
+        const t = e.changedTouches[0];
+        if (t && t.clientY <= 72) {
+          topSwipeRef.current = { y: t.clientY };
+        }
+      }}
+      onTouchEnd={(e) => {
+        const start = topSwipeRef.current;
+        topSwipeRef.current = null;
+        if (!start || viewMode !== "spotlight") return;
+        const t = e.changedTouches[0];
+        if (t && t.clientY - start.y > 32) {
+          setSpotlightHeaderOpen(true);
+        }
+      }}
+      className={cn(
+        "mx-auto flex min-h-screen w-full flex-col",
+        viewMode === "spotlight"
+          ? "max-w-none gap-1.5 px-1.5 py-1.5 lg:h-dvh lg:overflow-hidden"
+          : "max-w-400 gap-3 px-3 pt-3 pb-4 sm:px-4"
+      )}
+    >
+      {viewMode === "spotlight" && (
+        <button
+          type="button"
+          aria-label="Show navigation bar"
+          title="Swipe down or tap to show navigation"
+          onClick={() => setSpotlightHeaderOpen(true)}
+          className="mx-auto flex h-3 w-24 shrink-0 cursor-pointer items-center justify-center rounded-full touch-manipulation transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span
+            aria-hidden="true"
+            className="h-1 w-10 rounded-full bg-muted-foreground/45"
+          />
+        </button>
+      )}
+
+      {viewMode === "spotlight" && spotlightHeaderOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setSpotlightHeaderOpen(false)}
+          className="fixed inset-0 z-30 bg-background/40 backdrop-blur-[1px]"
+        />
+      )}
+
+      {/* Compact 44px Touch-Friendly Header Bar (overlay on Spotlight swipe-down) */}
+      {(viewMode !== "spotlight" || spotlightHeaderOpen) && (
+        <header
+          className={cn(
+            "flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3 py-2",
+            viewMode === "spotlight"
+              ? "fixed inset-x-2 top-2 z-40 shadow-2xl animate-in fade-in slide-in-from-top-3 duration-200"
+              : "sticky top-2 z-30 shadow-sm"
+          )}
+        >
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-base font-extrabold tracking-tight text-foreground">
+          <span className="text-lg font-extrabold tracking-tight text-foreground">
             NHL Live
           </span>
 
           {liveCount > 0 && (
-            <Badge variant="live-solid" className="gap-1.5 px-2.5 py-0.5 text-xs">
+            <Badge
+              variant="live-solid"
+              className="gap-1.5 px-2.5 py-0.5 text-xs font-bold"
+            >
               <span className="size-1.5 rounded-full bg-white animate-pulse" />
               {liveCount} Live
             </Badge>
@@ -371,7 +453,7 @@ export function IcueWidgetClient() {
                 onClick={() => setSelectedDate(null)}
                 title="Jump to Today"
                 className={cn(
-                  "h-8 touch-manipulation rounded-md px-2 text-xs font-semibold tabular-nums transition-colors hover:bg-accent",
+                  "h-8 touch-manipulation rounded-md px-2 text-sm font-semibold tabular-nums transition-colors hover:bg-accent",
                   selectedDate ? "text-primary" : "text-foreground"
                 )}
               >
@@ -390,62 +472,64 @@ export function IcueWidgetClient() {
           )}
 
           {/* Live Heartbeat Indicator */}
-          {lastUpdatedAt != null && (
-            <span className="hidden items-center gap-1.5 text-xs font-medium text-muted-foreground tabular-nums md:inline-flex">
-              <span className="size-1.5 rounded-full bg-emerald-500" />
-              {formatHeartbeat(lastUpdatedAt, nowMs)}
-            </span>
-          )}
+          <WidgetHeartbeat lastUpdatedAt={lastUpdatedAt} />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Touch-friendly Filter Pills (Grid Mode) */}
           {viewMode === "grid" && (
-            <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
-              {(
-                [
-                  { id: "all", label: "All" },
-                  { id: "live", label: "Live" },
-                  { id: "final", label: "Final" },
-                ] as const
-              ).map((opt) => (
-                <Button
-                  key={opt.id}
-                  type="button"
-                  variant={filter === opt.id ? "secondary" : "ghost"}
-                  onClick={() => setFilter(opt.id)}
-                  className="h-9 touch-manipulation px-3.5 text-xs font-semibold"
-                >
-                  {opt.label}
-                </Button>
-              ))}
-            </div>
+            <SegmentedControl
+              ariaLabel="Filter games by status"
+              size="md"
+              value={filter}
+              onValueChange={(next) => startTransition(() => setFilter(next))}
+              options={[
+                { value: "all", label: "All" },
+                { value: "live", label: "Live" },
+                { value: "final", label: "Final" },
+              ]}
+            />
           )}
 
           {/* 3-Way Mode Switcher: Grid | Spotlight | Fantasy */}
-          <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
-            {(
-              [
-                { id: "grid", label: "Grid", icon: LayoutGrid },
-                { id: "spotlight", label: "Spotlight", icon: Tv },
-                { id: "fantasy", label: "Fantasy", icon: Trophy },
-              ] as const
-            ).map((opt) => {
-              const Icon = opt.icon;
-              return (
-                <Button
-                  key={opt.id}
-                  type="button"
-                  variant={viewMode === opt.id ? "secondary" : "ghost"}
-                  onClick={() => setViewMode(opt.id)}
-                  className="h-9 touch-manipulation gap-1.5 px-3 text-xs font-bold"
-                >
-                  <Icon className="size-3.5" />
-                  <span>{opt.label}</span>
-                </Button>
-              );
-            })}
-          </div>
+          <SegmentedControl
+            ariaLabel="Widget view mode"
+            size="md"
+            value={viewMode}
+            onValueChange={(next) => {
+              setSpotlightHeaderOpen(false);
+              startTransition(() => setViewMode(next));
+            }}
+            options={[
+              {
+                value: "grid",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <LayoutGrid className="size-4" />
+                    <span>Grid</span>
+                  </span>
+                ),
+              },
+              {
+                value: "spotlight",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Tv className="size-4" />
+                    <span>Spotlight</span>
+                  </span>
+                ),
+              },
+              {
+                value: "fantasy",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Trophy className="size-4" />
+                    <span>Fantasy</span>
+                  </span>
+                ),
+              },
+            ]}
+          />
 
           <Button
             type="button"
@@ -474,6 +558,7 @@ export function IcueWidgetClient() {
           </Button>
         </div>
       </header>
+      )}
 
       {(isOffline || error) && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-700 dark:text-amber-300">
@@ -504,86 +589,102 @@ export function IcueWidgetClient() {
             <Skeleton key={i} className="h-40 w-full rounded-xl" />
           ))}
         </div>
-      ) : viewMode === "fantasy" ? (
-        <WidgetFantasyView
-          syncKey={effectiveSyncKey}
-          onSelectGameId={(gameId) => {
-            const found = games.find((g) => g.id === gameId);
-            if (found) {
-              openModalForGame(found);
-            } else {
-              openModalForGame({
-                id: gameId,
-                awayTeam: { abbrev: "AWAY" },
-                homeTeam: { abbrev: "HOME" },
-              });
-            }
-          }}
-        />
-      ) : viewMode === "spotlight" ? (
-        <WidgetSpotlightView
-          games={sortedGames}
-          favoriteTeam={effectiveFavoriteTeam}
-          onOpenFullModal={openModalForGame}
-        />
-      ) : sortedGames.length === 0 ? (
-        <Card className="flex flex-1 items-center justify-center p-10 text-center text-sm text-muted-foreground">
-          No games match this filter right now.
-        </Card>
       ) : (
-        <div
-          className={cn(
-            "grid",
-            density === "compact"
-              ? "grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
-              : "grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
-          )}
+        <ViewTransition
+          key={viewMode}
+          enter="fade-in"
+          exit="fade-out"
+          default="none"
         >
-          {sortedGames.map((game) => {
-            const { awayTeam, homeTeam } = game;
-            const live = isGameLive(game);
-            const upcoming = isGameUpcoming(game);
-            const finished = isGameFinished(game);
-            const isFavGame =
-              Boolean(effectiveFavoriteTeam) &&
-              (awayTeam.abbrev === effectiveFavoriteTeam ||
-                homeTeam.abbrev === effectiveFavoriteTeam);
-
-            const [awayColor, homeColor] = getDistinctTeamBarColors(
-              awayTeam.abbrev,
-              homeTeam.abbrev,
-              isDark
-            );
-            const statusLabel = getGameStatusLabel(game);
-            const awayTag = live
-              ? getTeamSituationTag(game.situation, "away")
-              : null;
-            const homeTag = live
-              ? getTeamSituationTag(game.situation, "home")
-              : null;
-            const awayLeading = (awayTeam.score ?? 0) > (homeTeam.score ?? 0);
-            const homeLeading = (homeTeam.score ?? 0) > (awayTeam.score ?? 0);
-
-            const footerText = upcoming
-              ? getBroadcastSummary(game.tvBroadcasts) || "Broadcast TBD"
-              : live
-                ? getLatestGoalSummary(game.goals) ||
-                  getBroadcastSummary(game.tvBroadcasts) ||
-                  "Live action"
-                : getFinalGameFooter(game) || "Final";
-
-            const isCompact = density === "compact";
-
-            return (
-              <button
-                key={game.id}
-                type="button"
-                onClick={() => openModalForGame(game)}
-                style={{
-                  backgroundImage: isDark
-                    ? `linear-gradient(135deg, ${awayColor}26 0%, transparent 44%, transparent 56%, ${homeColor}26 100%)`
-                    : `linear-gradient(135deg, ${awayColor}16 0%, transparent 44%, transparent 56%, ${homeColor}16 100%)`,
+          <div className="flex min-h-0 flex-1 flex-col">
+            {viewMode === "fantasy" ? (
+              <WidgetFantasyView
+                syncKey={effectiveSyncKey}
+                synced={syncedWidget}
+                syncing={syncingWidget}
+                onSelectGameId={(gameId) => {
+                  const found = games.find((g) => g.id === gameId);
+                  if (found) {
+                    openModalForGame(found);
+                  } else {
+                    openModalForGame({
+                      id: gameId,
+                      awayTeam: { abbrev: "AWAY" },
+                      homeTeam: { abbrev: "HOME" },
+                    });
+                  }
                 }}
+              />
+            ) : viewMode === "spotlight" ? (
+              <WidgetSpotlightView
+                games={sortedGames}
+                favoriteTeam={effectiveFavoriteTeam}
+                onOpenFullModal={openModalForGame}
+              />
+            ) : sortedGames.length === 0 ? (
+              <Card className="flex flex-1 items-center justify-center p-10 text-center text-sm text-muted-foreground">
+                No games match this filter right now.
+              </Card>
+            ) : (
+              <div
+                className={cn(
+                  "grid",
+                  density === "compact"
+                    ? "grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+                    : "grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+                )}
+              >
+                {sortedGames.map((game) => {
+                  const { awayTeam, homeTeam } = game;
+                  const live = isGameLive(game);
+                  const upcoming = isGameUpcoming(game);
+                  const finished = isGameFinished(game);
+                  const isFavGame =
+                    Boolean(effectiveFavoriteTeam) &&
+                    (awayTeam.abbrev === effectiveFavoriteTeam ||
+                      homeTeam.abbrev === effectiveFavoriteTeam);
+
+                  const [awayColor, homeColor] = getDistinctTeamBarColors(
+                    awayTeam.abbrev,
+                    homeTeam.abbrev,
+                    isDark
+                  );
+                  const statusLabel = getGameStatusLabel(game);
+                  const awayTag = live
+                    ? getTeamSituationTag(game.situation, "away")
+                    : null;
+                  const homeTag = live
+                    ? getTeamSituationTag(game.situation, "home")
+                    : null;
+                  const awayLeading =
+                    (awayTeam.score ?? 0) > (homeTeam.score ?? 0);
+                  const homeLeading =
+                    (homeTeam.score ?? 0) > (awayTeam.score ?? 0);
+
+                  const footerText = upcoming
+                    ? getBroadcastSummary(game.tvBroadcasts) || "Broadcast TBD"
+                    : live
+                      ? getLatestGoalSummary(game.goals) ||
+                        getBroadcastSummary(game.tvBroadcasts) ||
+                        "Live action"
+                      : getFinalGameFooter(game) || "Final";
+
+                  const isCompact = density === "compact";
+                  const awayTint = finished && homeLeading ? "0d" : "24";
+                  const homeTint = finished && awayLeading ? "0d" : "24";
+
+                  return (
+                    <ViewTransition key={game.id}>
+                      <button
+                        type="button"
+                        onClick={() => openModalForGame(game)}
+                style={
+                  isDark
+                    ? {
+                        backgroundImage: `linear-gradient(180deg, ${awayColor}${awayTint} 0%, transparent 45%, transparent 55%, ${homeColor}${homeTint} 100%)`,
+                      }
+                    : undefined
+                }
                 className={cn(
                   "group flex w-full touch-manipulation flex-col overflow-hidden rounded-xl border bg-card text-left shadow-xs transition-transform active:scale-[0.985] hover:border-primary/50",
                   isCompact ? "min-h-24" : "min-h-40",
@@ -592,18 +693,6 @@ export function IcueWidgetClient() {
                     : "border-border"
                 )}
               >
-                {/* Dual-Team Broadcast Accent Stripe */}
-                <div className="flex h-1.5 w-full">
-                  <div
-                    className="w-1/2"
-                    style={{ backgroundColor: awayColor }}
-                  />
-                  <div
-                    className="w-1/2"
-                    style={{ backgroundColor: homeColor }}
-                  />
-                </div>
-
                 {/* Status Row */}
                 <div
                   className={cn(
@@ -684,7 +773,7 @@ export function IcueWidgetClient() {
                         key={`${team.abbrev}-${idx}`}
                         className={cn(
                           "flex items-center justify-between gap-2",
-                          losing && "opacity-55"
+                          losing && (isDark ? "opacity-55" : "opacity-80")
                         )}
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
@@ -759,28 +848,34 @@ export function IcueWidgetClient() {
                 {!isCompact && (
                   <>
                     <Separator />
-                    <div className="truncate px-3.5 py-2 text-xs font-medium text-muted-foreground">
+                    <div className="truncate bg-muted/50 px-3.5 py-2 text-xs font-medium text-muted-foreground dark:bg-muted/20">
                       {footerText}
                     </div>
                   </>
                 )}
-              </button>
-            );
-          })}
-        </div>
+                      </button>
+                    </ViewTransition>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </ViewTransition>
       )}
 
       {/* Unified Touch Settings Hub & 32-Team Picker Dialogs */}
-      <WidgetSettingsDialog
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        isDark={isDark}
-        effectiveFavoriteTeam={effectiveFavoriteTeam}
-        density={density}
-        onDensityChange={setDensity}
-        alertsConfig={alertsConfig}
-        urlSyncKey={urlSyncKey}
-      />
+      {settingsOpen && (
+        <WidgetSettingsDialog
+          open={settingsOpen}
+          onOpenChange={setSettingsOpen}
+          isDark={isDark}
+          effectiveFavoriteTeam={effectiveFavoriteTeam}
+          density={density}
+          onDensityChange={setDensity}
+          alertsConfig={alertsConfig}
+          urlSyncKey={urlSyncKey}
+        />
+      )}
 
       {/* Touch-Friendly Broadcast In-Widget Game Quick-View Dialog */}
       <Dialog

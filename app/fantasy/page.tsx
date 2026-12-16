@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { EspnLeagueHub } from "@/components/fantasy/espn-league-hub";
 import { FantasyTabsShell } from "@/components/fantasy/fantasy-tabs-shell";
 import { WatchlistClient } from "@/components/watchlist/watchlist-client";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -31,7 +30,6 @@ export default function FantasyPage() {
               <WatchlistClient embedded />
             </Suspense>
           }
-          espnContent={<EspnLeagueHub />}
         />
       </div>
     </main>

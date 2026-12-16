@@ -125,22 +125,35 @@ export function GameHeroBanner({
         className
       )}
     >
-      {/* Top dual-team broadcast accent bar */}
-      <div aria-hidden="true" className="flex h-1 w-full">
-        <div className="flex-1" style={{ backgroundColor: awayColor }} />
-        <div className="flex-1" style={{ backgroundColor: homeColor }} />
-      </div>
-
       {/* Broadcast Arena Split Hero */}
       <div
         className={cn(
           "relative overflow-hidden px-4 sm:px-6",
+          !isDark && "bg-muted/30",
           compact ? "py-4" : "py-5 sm:py-6"
         )}
-        style={{
-          background: `linear-gradient(105deg, ${awayColor}2e 0%, ${awayColor}0e 42%, ${homeColor}0e 58%, ${homeColor}2e 100%)`,
-        }}
+        style={
+          isDark
+            ? {
+                background: `linear-gradient(105deg, ${awayColor}2e 0%, ${awayColor}0e 42%, ${homeColor}0e 58%, ${homeColor}2e 100%)`,
+              }
+            : undefined
+        }
       >
+        {!isDark && (
+          <>
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-0 left-0 w-1.5"
+              style={{ backgroundColor: awayColor }}
+            />
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-0 right-0 w-1.5"
+              style={{ backgroundColor: homeColor }}
+            />
+          </>
+        )}
         {/* Mobile Layout (< sm) */}
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:hidden">
           <Link
@@ -182,7 +195,11 @@ export function GameHeroBanner({
               <div className="flex items-center gap-3 text-3xl font-black tabular-nums tracking-tight">
                 <span
                   className={cn(
-                    awayLeading ? "text-foreground" : "text-muted-foreground/75"
+                    awayLeading
+                      ? "text-foreground"
+                      : isDark
+                        ? "text-muted-foreground/75"
+                        : "text-muted-foreground"
                   )}
                 >
                   {awayScore}
@@ -192,7 +209,11 @@ export function GameHeroBanner({
                 </span>
                 <span
                   className={cn(
-                    homeLeading ? "text-foreground" : "text-muted-foreground/75"
+                    homeLeading
+                      ? "text-foreground"
+                      : isDark
+                        ? "text-muted-foreground/75"
+                        : "text-muted-foreground"
                   )}
                 >
                   {homeScore}
@@ -313,7 +334,11 @@ export function GameHeroBanner({
                 <span
                   className={cn(
                     "text-4xl font-black tabular-nums tracking-tight lg:text-5xl",
-                    awayLeading ? "text-foreground" : "text-muted-foreground/75"
+                    awayLeading
+                      ? "text-foreground"
+                      : isDark
+                        ? "text-muted-foreground/75"
+                        : "text-muted-foreground"
                   )}
                 >
                   {awayScore}
@@ -372,7 +397,11 @@ export function GameHeroBanner({
                 <span
                   className={cn(
                     "text-4xl font-black tabular-nums tracking-tight lg:text-5xl",
-                    homeLeading ? "text-foreground" : "text-muted-foreground/75"
+                    homeLeading
+                      ? "text-foreground"
+                      : isDark
+                        ? "text-muted-foreground/75"
+                        : "text-muted-foreground"
                   )}
                 >
                   {homeScore}

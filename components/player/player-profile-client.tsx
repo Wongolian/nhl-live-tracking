@@ -1,13 +1,24 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Award, Scale, Star } from "lucide-react";
+import { Award, Scale, Star } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import {
@@ -39,9 +50,31 @@ import {
 import { useUnitSystem } from "@/lib/units";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { toggleWatchedPlayer, useWatchlist } from "@/lib/watchlist";
-import { PlayerAdvancedStats } from "./player-advanced-stats";
-import { PlayerEdgePanel } from "./player-edge-panel";
-import { PlayerGameLog } from "./player-game-log";
+
+const PlayerAdvancedStats = dynamic(
+  () =>
+    import("./player-advanced-stats").then((m) => m.PlayerAdvancedStats),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-72 w-full rounded-xl" />,
+  }
+);
+
+const PlayerEdgePanel = dynamic(
+  () => import("./player-edge-panel").then((m) => m.PlayerEdgePanel),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-72 w-full rounded-xl" />,
+  }
+);
+
+const PlayerGameLog = dynamic(
+  () => import("./player-game-log").then((m) => m.PlayerGameLog),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-72 w-full rounded-xl" />,
+  }
+);
 
 export function PlayerProfileClient({
   player,
@@ -172,13 +205,33 @@ export function PlayerProfileClient({
 
   return (
     <div className="mx-auto w-full max-w-360 space-y-6 px-3 sm:px-5 lg:px-6">
-      <div className="flex items-center justify-between gap-2">
-        <Button asChild variant="ghost" size="sm" className="-ml-2 gap-1.5">
-          <Link href={teamAbbrev ? `/teams/${teamAbbrev}` : "/leaders"}>
-            <ArrowLeft className="size-3.5" />
-            {teamAbbrev ? `Back to ${teamAbbrev}` : "Back to leaders"}
-          </Link>
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink href="/teams" transitionTypes={["nav-back"]}>
+                Teams
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            {teamAbbrev && (
+              <>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbLink
+                    href={`/teams/${teamAbbrev}`}
+                    transitionTypes={["nav-back"]}
+                  >
+                    {teamAbbrev}
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+              </>
+            )}
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>{fullName}</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
 
         <div className="flex items-center gap-2">
           {Boolean(player.inHHOF) && (
@@ -219,9 +272,13 @@ export function PlayerProfileClient({
 
       {/* Hero Profile Card */}
       <Card
-        style={{
-          backgroundImage: `linear-gradient(115deg, ${teamBarColor}30 0%, ${teamBarColor}0d 48%, transparent 78%)`,
-        }}
+        style={
+          isDark
+            ? {
+                backgroundImage: `linear-gradient(115deg, ${teamBarColor}30 0%, ${teamBarColor}0d 48%, transparent 78%)`,
+              }
+            : undefined
+        }
         className="relative overflow-hidden"
       >
         <div
@@ -324,10 +381,27 @@ export function PlayerProfileClient({
         {currentStats && (
           <>
             <Separator />
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-muted/25 px-5 py-2 text-[0.6875rem] font-semibold tracking-tight text-muted-foreground">
-              <span>
-                {formatSeasonLabel(player.featuredStats?.season)} Regular Season
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-muted/25 px-5 py-2 text-[0.6875rem] font-semibold tracking-tight text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-3">
+                <span>
+                  {formatSeasonLabel(player.featuredStats?.season)} Regular Season
+                </span>
+                {gp > 0 && (
+                  <div className="inline-flex items-center gap-2 font-medium">
+                    <Progress
+                      value={gp}
+                      max={NHL_REGULAR_SEASON_GAMES}
+                      size="xs"
+                      indicatorColor={teamBarColor}
+                      ariaLabel="Player season games played progress"
+                      className="w-20"
+                    />
+                    <span className="tabular-nums">
+                      {gp}/{NHL_REGULAR_SEASON_GAMES} GP
+                    </span>
+                  </div>
+                )}
+              </div>
               {showPace && (
                 <span className="font-medium text-primary tabular-nums">
                   {isGoalie

@@ -459,6 +459,7 @@ export function GoalAlertWatcher() {
     <div
       aria-live="polite"
       aria-label="Live goal notifications"
+      style={{ viewTransitionName: "goal-toasts" }}
       className={
         isWidget
           ? "pointer-events-none fixed inset-x-0 bottom-4 z-50 mx-auto flex w-[min(94vw,36rem)] flex-col gap-3"
@@ -477,9 +478,13 @@ export function GoalAlertWatcher() {
             <div
               key={toast.uid}
               className="pointer-events-auto overflow-hidden rounded-2xl border border-border bg-card/95 shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-4 duration-200"
-              style={{
-                backgroundImage: `linear-gradient(115deg, ${accent}22 0%, transparent 65%)`,
-              }}
+              style={
+                isDark
+                  ? {
+                      backgroundImage: `linear-gradient(115deg, ${accent}22 0%, transparent 65%)`,
+                    }
+                  : undefined
+              }
             >
               <div className="h-1.5 w-full overflow-hidden bg-muted/60">
                 <div

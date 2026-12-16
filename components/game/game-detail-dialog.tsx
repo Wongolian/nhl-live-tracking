@@ -268,12 +268,6 @@ export function GameDetailDialog({
         }}
         className="flex max-h-[92dvh] w-[calc(100vw-0.75rem)] max-w-340 flex-col gap-0 overflow-hidden p-0 sm:w-[calc(100vw-2rem)]"
       >
-        {/* Edge-to-edge top team accent bar */}
-        <div aria-hidden="true" className="flex h-1 w-full shrink-0">
-          <div className="flex-1" style={{ backgroundColor: awayColor }} />
-          <div className="flex-1" style={{ backgroundColor: homeColor }} />
-        </div>
-
         {/* Broadcast Header */}
         <div className="shrink-0 border-b border-border bg-card">
           {/* Utility Bar */}
@@ -296,6 +290,7 @@ export function GameDetailDialog({
                 <Link
                   href={`/game/${gameId}`}
                   prefetch={true}
+                  transitionTypes={["nav-forward"]}
                   onClick={() => {
                     setActiveTab("summary");
                     onOpenChange(false);
@@ -322,11 +317,32 @@ export function GameDetailDialog({
 
           {/* Broadcast Arena Split Hero */}
           <div
-            className="relative overflow-hidden px-4 py-4 sm:px-6 sm:py-5"
-            style={{
-              background: `linear-gradient(105deg, ${awayColor}2e 0%, ${awayColor}0e 42%, ${homeColor}0e 58%, ${homeColor}2e 100%)`,
-            }}
+            className={cn(
+              "relative overflow-hidden px-4 py-4 sm:px-6 sm:py-5",
+              !isDark && "bg-muted/30"
+            )}
+            style={
+              isDark
+                ? {
+                    background: `linear-gradient(105deg, ${awayColor}2e 0%, ${awayColor}0e 42%, ${homeColor}0e 58%, ${homeColor}2e 100%)`,
+                  }
+                : undefined
+            }
           >
+            {!isDark && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-0 w-1.5"
+                  style={{ backgroundColor: awayColor }}
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 right-0 w-1.5"
+                  style={{ backgroundColor: homeColor }}
+                />
+              </>
+            )}
             <div className="mx-auto grid max-w-4xl grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-6">
               {/* Away Side */}
               <Link
@@ -382,7 +398,9 @@ export function GameDetailDialog({
                         "text-3xl font-black tabular-nums tracking-tight sm:text-5xl",
                         awayLeading
                           ? "text-foreground"
-                          : "text-muted-foreground/75"
+                          : isDark
+                            ? "text-muted-foreground/75"
+                            : "text-muted-foreground"
                       )}
                     >
                       {awayScore}
@@ -395,7 +413,9 @@ export function GameDetailDialog({
                         "text-3xl font-black tabular-nums tracking-tight sm:text-5xl",
                         homeLeading
                           ? "text-foreground"
-                          : "text-muted-foreground/75"
+                          : isDark
+                            ? "text-muted-foreground/75"
+                            : "text-muted-foreground"
                       )}
                     >
                       {homeScore}

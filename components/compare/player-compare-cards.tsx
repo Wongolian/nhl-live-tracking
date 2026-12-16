@@ -289,9 +289,13 @@ export function PlayerSlotCard({
   return (
     <Card
       className="overflow-hidden"
-      style={{
-        backgroundImage: `linear-gradient(115deg, ${teamColor}22 0%, transparent 60%)`,
-      }}
+      style={
+        isDark
+          ? {
+              backgroundImage: `linear-gradient(115deg, ${teamColor}22 0%, transparent 60%)`,
+            }
+          : undefined
+      }
     >
       <div className="h-1 w-full" style={{ backgroundColor: teamColor }} />
       <div className="flex flex-col gap-3 p-4 sm:p-5">

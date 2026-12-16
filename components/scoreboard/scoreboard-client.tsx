@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  ViewTransition,
+} from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { AlertCircle, CalendarOff } from "lucide-react";
@@ -12,6 +19,7 @@ import {
 import { PreGameWirePanel } from "@/components/news/pregame-wire-panel";
 import { WatchlistTonightStrip } from "@/components/watchlist/watchlist-tonight-strip";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import {
   Empty,
   EmptyDescription,
@@ -79,14 +87,15 @@ function GameGrid({
   return (
     <div className={`grid items-stretch gap-3.5 ${gridColsClass}`}>
       {games.map((game) => (
-        <GameCard
-          key={game.id}
-          game={game}
-          favoriteTeam={favoriteTeam}
-          onToggleFavorite={onToggleFavorite}
-          onOpenGame={onOpenGame}
-          onPreloadModal={onPreloadModal}
-        />
+        <ViewTransition key={game.id}>
+          <GameCard
+            game={game}
+            favoriteTeam={favoriteTeam}
+            onToggleFavorite={onToggleFavorite}
+            onOpenGame={onOpenGame}
+            onPreloadModal={onPreloadModal}
+          />
+        </ViewTransition>
       ))}
     </div>
   );
@@ -109,9 +118,11 @@ export function ScoreboardClient() {
 
   const handleToggleFavorite = (abbrev: string) => {
     if (!abbrev) return;
-    const next = favoriteTeam === abbrev ? null : abbrev;
-    setStoredFavoriteTeam(next);
-    if (!next) setOnlyFavorite(false);
+    startTransition(() => {
+      const next = favoriteTeam === abbrev ? null : abbrev;
+      setStoredFavoriteTeam(next);
+      if (!next) setOnlyFavorite(false);
+    });
   };
 
   const { data, error, isValidating } = useSWR<NhlScoreboardResponse>(
@@ -303,13 +314,17 @@ export function ScoreboardClient() {
         onResetToToday={handleResetToToday}
         favoriteTeam={favoriteTeam}
         onlyFavorite={onlyFavorite}
-        onToggleOnlyFavorite={() => setOnlyFavorite((prev) => !prev)}
+        onToggleOnlyFavorite={() =>
+          startTransition(() => setOnlyFavorite((prev) => !prev))
+        }
         gameCount={sortedFavoriteFiltered.length}
         liveCount={liveGames.length}
         upcomingCount={upcomingGames.length}
         finalCount={finalGames.length}
         statusFilter={effectiveFilter}
-        onStatusFilterChange={setStatusFilter}
+        onStatusFilterChange={(next) =>
+          startTransition(() => setStatusFilter(next))
+        }
         allFinished={allFinished}
         isValidating={isValidating}
       />
@@ -336,6 +351,40 @@ export function ScoreboardClient() {
                     displayData?.currentDate ?? selectedDate ?? "this date"
                   }.`}
             </EmptyDescription>
+            {(onlyFavorite || effectiveFilter !== "all" || selectedDate) && (
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                {onlyFavorite && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => startTransition(() => setOnlyFavorite(false))}
+                  >
+                    Show all teams
+                  </Button>
+                )}
+                {effectiveFilter !== "all" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => startTransition(() => setStatusFilter("all"))}
+                  >
+                    Show all games
+                  </Button>
+                )}
+                {selectedDate && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={handleResetToToday}
+                  >
+                    Jump to today
+                  </Button>
+                )}
+              </div>
+            )}
           </EmptyHeader>
         </Empty>
       ) : showGroupedSections ? (

@@ -409,7 +409,10 @@ export async function fetchEspnNews(limit = 20): Promise<LeagueNewsItem[]> {
 
   try {
     const safeLimit = Math.max(5, Math.min(50, Math.round(limit)));
-    const res = await fetchWithTimeout(`${ESPN_NHL_BASE}/news?limit=${safeLimit}`);
+    // Fetch at least 25 articles so filtering out betting content doesn't
+    // starve smaller landing-page limits.
+    const fetchLimit = Math.max(25, safeLimit);
+    const res = await fetchWithTimeout(`${ESPN_NHL_BASE}/news?limit=${fetchLimit}`);
     if (!res.ok) {
       cacheLife("liveScores");
       return [];
@@ -447,8 +450,16 @@ export async function fetchEspnNews(limit = 20): Promise<LeagueNewsItem[]> {
         tags,
       });
     }
+    items.sort((a, b) => {
+      const ta = Date.parse(a.published);
+      const tb = Date.parse(b.published);
+      const validA = Number.isFinite(ta) ? ta : 0;
+      const validB = Number.isFinite(tb) ? tb : 0;
+      return validB - validA;
+    });
+
     cacheLife("leagueData");
-    return items;
+    return items.slice(0, safeLimit);
   } catch {
     cacheLife("liveScores");
     return [];

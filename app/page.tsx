@@ -1,7 +1,8 @@
-import { Suspense } from "react";
+import { Suspense, ViewTransition } from "react";
 import { ScoreboardServer } from "@/components/scoreboard/scoreboard-server";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DirectionalTransition } from "@/components/ui/view-transition-wrappers";
 
 function ScoreboardFallback() {
   return (
@@ -61,10 +62,20 @@ export default function ScoreboardPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <main className="pt-6">
-      <Suspense fallback={<ScoreboardFallback />}>
-        <ScoreboardServer searchParams={searchParams} />
-      </Suspense>
-    </main>
+    <DirectionalTransition>
+      <main className="pt-6">
+        <Suspense
+          fallback={
+            <ViewTransition exit="slide-down">
+              <ScoreboardFallback />
+            </ViewTransition>
+          }
+        >
+          <ViewTransition enter="slide-up" default="none">
+            <ScoreboardServer searchParams={searchParams} />
+          </ViewTransition>
+        </Suspense>
+      </main>
+    </DirectionalTransition>
   );
 }

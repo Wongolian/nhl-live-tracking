@@ -3,8 +3,11 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { AppChromeShell } from "@/components/layout/app-chrome-shell";
 import { AppHeader } from "@/components/layout/app-header";
+import { AutoHideScrollbars } from "@/components/layout/auto-hide-scrollbars";
+import { CloudSyncHydrator } from "@/components/layout/cloud-sync-hydrator";
 import { GoalAlertWatcher } from "@/components/layout/goal-alert-watcher";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
+import { SiteFooter } from "@/components/layout/site-footer";
 import {
   ScoreTickerBar,
   ScoreTickerSkeleton,
@@ -51,6 +54,8 @@ export default function RootLayout({
     <html lang="en" className={inter.variable} suppressHydrationWarning>
       <body className="min-h-screen bg-background font-sans text-foreground antialiased overflow-x-clip">
         <ThemeProvider>
+          <AutoHideScrollbars />
+          <CloudSyncHydrator />
           <AppChromeShell
             header={<AppHeader />}
             ticker={
@@ -58,6 +63,7 @@ export default function RootLayout({
                 <ScoreTickerBar />
               </Suspense>
             }
+            footer={<SiteFooter />}
             overlays={
               <Suspense fallback={null}>
                 <MobileBottomNav />

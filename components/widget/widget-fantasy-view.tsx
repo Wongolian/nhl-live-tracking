@@ -52,9 +52,13 @@ interface ActiveFantasyRow {
 export function WidgetFantasyView({
   onSelectGameId,
   syncKey,
+  synced: syncedProp,
+  syncing: syncingProp,
 }: {
   onSelectGameId: (gameId: number) => void;
   syncKey?: string | null;
+  synced?: WidgetSyncPayload;
+  syncing?: boolean;
 }) {
   const isDark = useIsDarkTheme();
   const watchlist = useWatchlist();
@@ -65,14 +69,19 @@ export function WidgetFantasyView({
   const [filter, setFilter] = useState<FantasyFilter>("all");
   const [includeBench, setIncludeBench] = useState(false);
 
-  const { data: synced, isLoading: syncing } = useSWR<WidgetSyncPayload>(
-    getWidgetSyncUrl(effectiveSyncKey),
-    jsonFetcher,
-    {
-      refreshInterval: 30000,
-      revalidateOnFocus: true,
-    }
-  );
+  const useInternalSync = syncedProp === undefined && syncingProp === undefined;
+  const { data: fetchedSynced, isLoading: fetchedSyncing } =
+    useSWR<WidgetSyncPayload>(
+      useInternalSync ? getWidgetSyncUrl(effectiveSyncKey) : null,
+      jsonFetcher,
+      {
+        refreshInterval: 30000,
+        revalidateOnFocus: true,
+      }
+    );
+
+  const synced = syncedProp ?? fetchedSynced;
+  const syncing = syncingProp ?? fetchedSyncing;
 
   const effectiveWatchlist = useMemo(
     () => (synced?.watchlist?.length ? synced.watchlist : watchlist),
@@ -86,7 +95,11 @@ export function WidgetFantasyView({
 
   const weights = effectiveProfile?.weights ?? DEFAULT_FANTASY_WEIGHTS;
   const idsCsv = useMemo(
-    () => effectiveWatchlist.map((p) => p.id).join(","),
+    () =>
+      effectiveWatchlist
+        .map((p) => p.id)
+        .sort()
+        .join(","),
     [effectiveWatchlist]
   );
 
@@ -443,11 +456,13 @@ export function WidgetFantasyView({
                 key={item.id}
                 type="button"
                 onClick={() => onSelectGameId(g.gameId)}
-                style={{
-                  backgroundImage: isDark
-                    ? `linear-gradient(100deg, ${teamColor}2e 0%, ${teamColor}10 42%, transparent 78%)`
-                    : `linear-gradient(100deg, ${teamColor}1c 0%, ${teamColor}08 42%, transparent 78%)`,
-                }}
+                style={
+                  isDark
+                    ? {
+                        backgroundImage: `linear-gradient(100deg, ${teamColor}2e 0%, ${teamColor}10 42%, transparent 78%)`,
+                      }
+                    : undefined
+                }
                 className="flex w-full touch-manipulation flex-col overflow-hidden rounded-xl border border-border bg-card text-left shadow-xs transition-transform active:scale-[0.985] hover:border-primary/50"
               >
                 <div

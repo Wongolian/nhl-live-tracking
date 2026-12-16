@@ -185,9 +185,13 @@ function TeamSlotCard({
   return (
     <Card
       className="overflow-hidden"
-      style={{
-        backgroundImage: `linear-gradient(115deg, ${color}24 0%, transparent 65%)`,
-      }}
+      style={
+        isDark
+          ? {
+              backgroundImage: `linear-gradient(115deg, ${color}24 0%, transparent 65%)`,
+            }
+          : undefined
+      }
     >
       <div className="h-1 w-full" style={{ backgroundColor: color }} />
       <div className="space-y-3 p-4 sm:p-5">

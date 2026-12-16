@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, ViewTransition } from "react";
 import Link from "next/link";
 import { Search, Star, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -198,14 +198,22 @@ export function TeamsDirectoryClient({
 
                         <Link
                           href={`/teams/${team.abbrev}`}
+                          prefetch={true}
+                          transitionTypes={["nav-forward"]}
                           className="flex min-w-0 items-center gap-2.5"
                         >
-                          <TeamLogoBadge
-                            abbrev={team.abbrev}
-                            size="sm"
-                            alt={team.fullName}
-                            className="group-hover:scale-105"
-                          />
+                          <ViewTransition
+                            name={`team-crest-${team.abbrev}`}
+                            share="morph"
+                            default="none"
+                          >
+                            <TeamLogoBadge
+                              abbrev={team.abbrev}
+                              size="sm"
+                              alt={team.fullName}
+                              className="group-hover:scale-105"
+                            />
+                          </ViewTransition>
                           <div className="min-w-0">
                             <div className="truncate text-sm font-bold leading-tight text-foreground group-hover:text-primary">
                               {team.commonName}

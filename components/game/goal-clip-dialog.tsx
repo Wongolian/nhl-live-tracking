@@ -41,13 +41,17 @@ function resolveClipSource(goal: NhlGoal): ClipSource | null {
     };
   }
 
-  const directUrl =
+  const rawDirectUrl =
     (typeof brightcoveId === "string" ? brightcoveId : null) ??
     goal.highlightClipSharingUrl ??
     goal.pptReplayUrl ??
     null;
 
-  if (!directUrl) return null;
+  if (!rawDirectUrl) return null;
+
+  const directUrl = rawDirectUrl.startsWith("/")
+    ? `https://www.nhl.com${rawDirectUrl}`
+    : rawDirectUrl;
 
   if (directUrl.endsWith(".mp4")) {
     return { type: "video", src: directUrl, externalUrl: directUrl };
@@ -75,7 +79,7 @@ export function GoalClipDialog({
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Watch goal highlight"
-        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs transition-transform hover:scale-105 hover:bg-primary/90"
+        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border/80 bg-secondary text-foreground shadow-xs transition-transform hover:scale-105 hover:bg-accent dark:border-transparent dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
       >
         <Play className="size-4 translate-x-px fill-current" />
       </a>
@@ -105,7 +109,7 @@ export function GoalClipDialog({
             <button
               type="button"
               aria-label={`Watch highlight for ${scorerLabel}`}
-              className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs transition-transform hover:scale-105 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border/80 bg-secondary text-foreground shadow-xs transition-transform hover:scale-105 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-transparent dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
             >
               <Play className="size-4 translate-x-px fill-current" />
             </button>

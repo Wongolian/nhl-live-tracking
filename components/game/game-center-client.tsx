@@ -1,12 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useState, ViewTransition } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
 import useSWR from "swr";
 import { CLOSE_QUICK_VIEW_EVENT } from "@/components/layout/score-ticker-bar";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,18 +28,53 @@ import type {
   NhlShiftChartsResponse,
 } from "@/lib/nhl";
 import { cn } from "@/lib/utils";
-import { BoxscoreSheet } from "./boxscore-sheet";
 import { ThreeStarsCard } from "./game-extras";
 import { GameHeroBanner } from "./game-hero-banner";
 import { GameRightRail } from "./game-right-rail";
-import { GameStoryRecap } from "./game-story-recap";
-import { MatchupPreview } from "./matchup-preview";
 import { MomentumChart } from "./momentum-chart";
 import { PenaltiesSummary } from "./penalties-summary";
-import { PlayByPlayFeed } from "./play-by-play-feed";
 import { RinkShotMap } from "./rink-shot-map";
 import { ScoringSummary } from "./scoring-summary";
-import { ShiftChart } from "./shift-chart";
+
+const BoxscoreSheet = dynamic(
+  () => import("./boxscore-sheet").then((m) => m.BoxscoreSheet),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-96 w-full rounded-2xl" />,
+  }
+);
+
+const GameStoryRecap = dynamic(
+  () => import("./game-story-recap").then((m) => m.GameStoryRecap),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-96 w-full rounded-2xl" />,
+  }
+);
+
+const MatchupPreview = dynamic(
+  () => import("./matchup-preview").then((m) => m.MatchupPreview),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-96 w-full rounded-2xl" />,
+  }
+);
+
+const PlayByPlayFeed = dynamic(
+  () => import("./play-by-play-feed").then((m) => m.PlayByPlayFeed),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-96 w-full rounded-2xl" />,
+  }
+);
+
+const ShiftChart = dynamic(
+  () => import("./shift-chart").then((m) => m.ShiftChart),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-96 w-full rounded-2xl" />,
+  }
+);
 
 type GameCenterTab = "summary" | "story" | "boxscore" | "pbp" | "shifts";
 
@@ -73,7 +117,7 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
 
   const { data: shiftData, isLoading: shiftsLoading } =
     useSWR<NhlShiftChartsResponse>(
-      gameId && !isUpcoming ? shiftsKey(gameId) : null,
+      gameId && !isUpcoming && activeTab === "shifts" ? shiftsKey(gameId) : null,
       jsonFetcher,
       {
         revalidateOnFocus: false,
@@ -157,19 +201,29 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
     <div className="mx-auto w-full max-w-360 space-y-5 px-3 sm:px-5 lg:px-6">
       {/* Top breadcrumb + quick team links */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button asChild variant="ghost" size="sm" className="-ml-2 gap-1.5">
-          <Link
-            href="/"
-            onClick={() => {
-              if (typeof window !== "undefined") {
-                window.dispatchEvent(new Event(CLOSE_QUICK_VIEW_EVENT));
-              }
-            }}
-          >
-            <ArrowLeft className="size-3.5" />
-            Back to scoreboard
-          </Link>
-        </Button>
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink href="/" transitionTypes={["nav-back"]}>
+                <span
+                  onClick={() => {
+                    if (typeof window !== "undefined") {
+                      window.dispatchEvent(new Event(CLOSE_QUICK_VIEW_EVENT));
+                    }
+                  }}
+                >
+                  Scores
+                </span>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>
+                {awayTeam?.abbrev ?? "Away"} @ {homeTeam?.abbrev ?? "Home"}
+              </BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
 
         <div className="flex items-center gap-2">
           {awayTeam?.abbrev && (
@@ -220,7 +274,7 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
                   key={tab.id}
                   type="button"
                   disabled={tab.disabled}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => startTransition(() => setActiveTab(tab.id))}
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "relative shrink-0 cursor-pointer border-b-2 pb-2.5 text-sm font-semibold tracking-tight transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-40",
@@ -257,8 +311,14 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
               </Card>
             )
           ) : (
-            <>
-              {activeTab === "summary" && (
+            <ViewTransition
+              key={activeTab}
+              enter="fade-in"
+              exit="fade-out"
+              default="none"
+            >
+              <div className="space-y-5">
+                {activeTab === "summary" && (
                 <>
                   <ScoringSummary
                     gameId={gameId}
@@ -289,6 +349,8 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
                   gameId={gameId}
                   awayTeam={awayTeam}
                   homeTeam={homeTeam}
+                  landing={landing}
+                  rightRail={rightRail}
                 />
               )}
 
@@ -327,7 +389,8 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
                     homeTeam={homeTeam}
                   />
                 ))}
-            </>
+              </div>
+            </ViewTransition>
           )}
         </div>
 

@@ -1,10 +1,11 @@
-import { Suspense } from "react";
+import { Suspense, ViewTransition } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SWRConfig } from "swr";
 import { GameCenterClient } from "@/components/game/game-center-client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DirectionalTransition } from "@/components/ui/view-transition-wrappers";
 import { GAME_ID_REGEX, gameDetailsKey, playByPlayKey } from "@/lib/cacheKeys";
 import { fetchNhlGameDetails, fetchNhlPlayByPlay } from "@/lib/nhl";
 
@@ -109,10 +110,20 @@ async function GameCenterLoader({ params }: GameRouteProps) {
 
 export default function GameCenterRoute({ params }: GameRouteProps) {
   return (
-    <main className="pt-5">
-      <Suspense fallback={<GameCenterFallback />}>
-        <GameCenterLoader params={params} />
-      </Suspense>
-    </main>
+    <DirectionalTransition>
+      <main className="pt-5">
+        <Suspense
+          fallback={
+            <ViewTransition exit="slide-down">
+              <GameCenterFallback />
+            </ViewTransition>
+          }
+        >
+          <ViewTransition enter="slide-up" default="none">
+            <GameCenterLoader params={params} />
+          </ViewTransition>
+        </Suspense>
+      </main>
+    </DirectionalTransition>
   );
 }

@@ -168,17 +168,16 @@ function MultiViewGameTile({
 
   return (
     <Card className="flex flex-col overflow-hidden">
-      {/* Broadcast dual-team top accent stripe */}
-      <div className="flex h-1 w-full">
-        <div className="w-1/2" style={{ backgroundColor: awayColor }} />
-        <div className="w-1/2" style={{ backgroundColor: homeColor }} />
-      </div>
       {/* Top Bar: Status + Situation + Controls */}
       <div
         className="flex items-center justify-between gap-2 border-b border-border px-3.5 py-2"
-        style={{
-          backgroundImage: `linear-gradient(90deg, ${awayColor}16 0%, transparent 45%, ${homeColor}16 100%)`,
-        }}
+        style={
+          isDark
+            ? {
+                backgroundImage: `linear-gradient(90deg, ${awayColor}16 0%, transparent 45%, ${homeColor}16 100%)`,
+              }
+            : undefined
+        }
       >
         <div className="flex min-w-0 items-center gap-1.5">
           {live ? (

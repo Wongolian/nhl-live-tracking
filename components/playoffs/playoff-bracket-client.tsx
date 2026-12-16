@@ -144,7 +144,7 @@ function SeriesTeamRow({
       className={cn(
         "flex items-center justify-between gap-2 px-2.5",
         compact ? "py-1.5" : "py-2",
-        isLoser && "opacity-50"
+        isLoser && (isDark ? "opacity-50" : "opacity-75")
       )}
     >
       <div className="flex min-w-0 items-center gap-2.5">
@@ -245,7 +245,7 @@ function SeriesCard({
           : "border-border"
       )}
       style={
-        highlightFinal && winnerColor
+        isDark && highlightFinal && winnerColor
           ? {
               backgroundImage: `linear-gradient(135deg, ${winnerColor}1f 0%, transparent 65%)`,
             }
@@ -655,9 +655,13 @@ export function PlayoffBracketClient({
       {champion && cupFinal && (
         <Card
           className="overflow-hidden border-amber-500/35"
-          style={{
-            backgroundImage: `linear-gradient(105deg, ${champColor}26 0%, transparent 65%)`,
-          }}
+          style={
+            isDark
+              ? {
+                  backgroundImage: `linear-gradient(105deg, ${champColor}26 0%, transparent 65%)`,
+                }
+              : undefined
+          }
         >
           <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-6">
             <div className="flex items-center gap-3.5">

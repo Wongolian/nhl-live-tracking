@@ -184,6 +184,8 @@ export interface NhlBoxscoreResponse {
   clock?: NhlClock;
   situation?: NhlSituation;
   tvBroadcasts?: NhlBroadcast[];
+  threeMinRecap?: number | string;
+  condensedGame?: number | string;
   awayTeam?: NhlTeamSummary;
   homeTeam?: NhlTeamSummary;
   playerByGameStats?: {
@@ -331,6 +333,12 @@ export interface NhlRightRailResponse {
   };
   shotsByPeriod?: NhlLinescorePeriod[];
   teamGameStats?: NhlRightRailTeamStat[];
+  gameVideo?: {
+    threeMinRecap?: number | string;
+    threeMinRecapFr?: number | string;
+    condensedGame?: number | string;
+    condensedGameFr?: number | string;
+  };
   gameInfo?: {
     referees?: NhlRightRailOfficial[];
     linesmen?: NhlRightRailOfficial[];
@@ -369,6 +377,8 @@ export interface NhlLandingResponse {
   clock?: NhlClock;
   situation?: NhlSituation;
   tvBroadcasts?: NhlBroadcast[];
+  threeMinRecap?: number | string;
+  condensedGame?: number | string;
   awayTeam?: NhlTeamSummary;
   homeTeam?: NhlTeamSummary;
   seasonSeries?: NhlSeasonSeriesGame[];

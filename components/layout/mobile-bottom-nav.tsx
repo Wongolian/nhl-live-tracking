@@ -23,7 +23,10 @@ export function MobileBottomNav() {
     <nav
       aria-label="Mobile quick navigation"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur-md md:hidden"
-      style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+      style={{
+        paddingBottom: "env(safe-area-inset-bottom, 0px)",
+        viewTransitionName: "mobile-nav",
+      }}
     >
       <div className="grid h-14 grid-cols-5 items-center px-1">
         {MOBILE_TABS.map((tab) => {
@@ -43,12 +46,18 @@ export function MobileBottomNav() {
               }}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex h-full flex-col items-center justify-center gap-0.5 rounded-md text-[0.625rem] font-semibold transition-colors",
+                "relative flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-md text-[0.625rem] font-semibold transition-colors",
                 active
                   ? "text-primary"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 h-0.5 w-8 rounded-full bg-primary"
+                />
+              )}
               <span className="relative">
                 <Icon className="size-4.5" />
                 {tab.href === "/fantasy" && watchlist.length > 0 && (

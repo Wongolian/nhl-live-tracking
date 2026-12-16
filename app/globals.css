@@ -39,6 +39,15 @@
 }
 
 :root {
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-overlay: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+  --duration-exit: 140ms;
+  --duration-enter: 200ms;
+  --duration-move: 340ms;
   --radius: 0.625rem;
   --background: oklch(0.962 0.006 248);
   --foreground: oklch(0.16 0.015 255);
@@ -144,52 +153,183 @@
   }
 }
 
-/* Auto-hide scrollbars in /widget mode: invisible at rest, visible while scrolling */
-html[data-widget-mode="true"],
-html[data-widget-mode="true"] * {
+/* Auto-hide scrollbars site-wide: invisible at rest, visible while scrolling */
+html,
+* {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
 
-html[data-widget-mode="true"]::-webkit-scrollbar,
-html[data-widget-mode="true"] *::-webkit-scrollbar {
+html::-webkit-scrollbar,
+*::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
-html[data-widget-mode="true"]::-webkit-scrollbar-track,
-html[data-widget-mode="true"] *::-webkit-scrollbar-track,
-html[data-widget-mode="true"]::-webkit-scrollbar-corner,
-html[data-widget-mode="true"] *::-webkit-scrollbar-corner {
+html::-webkit-scrollbar-track,
+*::-webkit-scrollbar-track,
+html::-webkit-scrollbar-corner,
+*::-webkit-scrollbar-corner {
   background: transparent;
 }
 
-html[data-widget-mode="true"]::-webkit-scrollbar-thumb,
-html[data-widget-mode="true"] *::-webkit-scrollbar-thumb {
+html::-webkit-scrollbar-thumb,
+*::-webkit-scrollbar-thumb {
   background-color: transparent;
   border-radius: 9999px;
 }
 
-html[data-widget-mode="true"][data-widget-scrolling="true"],
-html[data-widget-mode="true"] [data-widget-scrolling="true"] {
+[data-scrolling="true"] {
   scrollbar-color: color-mix(in oklch, var(--muted-foreground) 45%, transparent) transparent;
 }
 
-html[data-widget-mode="true"][data-widget-scrolling="true"]::-webkit-scrollbar-thumb,
-html[data-widget-mode="true"] [data-widget-scrolling="true"]::-webkit-scrollbar-thumb {
+[data-scrolling="true"]::-webkit-scrollbar-thumb {
   background-color: color-mix(in oklch, var(--muted-foreground) 45%, transparent);
 }
 
-html[data-widget-mode="true"][data-widget-scrolling="true"]::-webkit-scrollbar-thumb:hover,
-html[data-widget-mode="true"] [data-widget-scrolling="true"]::-webkit-scrollbar-thumb:hover {
+[data-scrolling="true"]::-webkit-scrollbar-thumb:hover {
   background-color: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
 }
 
-html[data-widget-mode="true"] .no-scrollbar {
+.no-scrollbar,
+.no-scrollbar[data-scrolling="true"] {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
 
-html[data-widget-mode="true"] .no-scrollbar::-webkit-scrollbar {
+.no-scrollbar::-webkit-scrollbar,
+.no-scrollbar[data-scrolling="true"]::-webkit-scrollbar {
   display: none;
+}
+
+/* -------------------------------------------------------------------------- */
+/* React <ViewTransition> Animation Recipes & Persistent Chrome Isolation     */
+/* -------------------------------------------------------------------------- */
+
+@keyframes vt-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes vt-slide {
+  from {
+    translate: var(--slide-offset);
+  }
+  to {
+    translate: 0;
+  }
+}
+
+@keyframes vt-slide-y {
+  from {
+    transform: translateY(var(--slide-y-offset, 10px));
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes vt-via-blur {
+  30% {
+    filter: blur(2.5px);
+  }
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+/* Fade (tabs & mode switches) */
+::view-transition-old(.fade-out) {
+  animation: var(--duration-exit) ease-in vt-fade reverse;
+}
+::view-transition-new(.fade-in) {
+  animation: var(--duration-enter) ease-out var(--duration-exit) both vt-fade;
+}
+
+/* Vertical Suspense reveal */
+::view-transition-old(.slide-down) {
+  animation:
+    var(--duration-exit) ease-out both vt-fade reverse,
+    var(--duration-exit) ease-out both vt-slide-y reverse;
+}
+::view-transition-new(.slide-up) {
+  animation:
+    var(--duration-enter) ease-in var(--duration-exit) both vt-fade,
+    var(--duration-move) ease-out both vt-slide-y;
+}
+
+/* Directional navigation (hierarchical forward / back) */
+::view-transition-old(.nav-forward) {
+  --slide-offset: -48px;
+  animation:
+    var(--duration-exit) ease-in both vt-fade reverse,
+    var(--duration-move) cubic-bezier(0.22, 1, 0.36, 1) both vt-slide reverse;
+}
+::view-transition-new(.nav-forward) {
+  --slide-offset: 48px;
+  animation:
+    var(--duration-enter) ease-out var(--duration-exit) both vt-fade,
+    var(--duration-move) cubic-bezier(0.22, 1, 0.36, 1) both vt-slide;
+}
+
+::view-transition-old(.nav-back) {
+  --slide-offset: 48px;
+  animation:
+    var(--duration-exit) ease-in both vt-fade reverse,
+    var(--duration-move) cubic-bezier(0.22, 1, 0.36, 1) both vt-slide reverse;
+}
+::view-transition-new(.nav-back) {
+  --slide-offset: -48px;
+  animation:
+    var(--duration-enter) ease-out var(--duration-exit) both vt-fade,
+    var(--duration-move) cubic-bezier(0.22, 1, 0.36, 1) both vt-slide;
+}
+
+/* Shared element morph (team crests) */
+::view-transition-group(.morph) {
+  animation-duration: var(--duration-move);
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-image-pair(.morph) {
+  animation-name: vt-via-blur;
+}
+
+/* Persistent chrome isolation (backdrop-blur safe) */
+::view-transition-group(site-header),
+::view-transition-group(mobile-nav) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(site-header),
+::view-transition-old(mobile-nav) {
+  display: none;
+}
+::view-transition-new(site-header),
+::view-transition-new(mobile-nav) {
+  animation: none;
+}
+
+::view-transition-group(goal-toasts) {
+  animation: none;
+  z-index: 200;
+}
+::view-transition-old(goal-toasts) {
+  display: none;
+}
+::view-transition-new(goal-toasts) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
 }

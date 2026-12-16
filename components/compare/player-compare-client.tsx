@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import {
@@ -34,7 +35,6 @@ import {
 import { setStoredUnitSystem, useUnitSystem } from "@/lib/units";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
-import { TeamCompareClient } from "./team-compare-client";
 import {
   ComparisonMetricRow,
   formatNumber,
@@ -42,6 +42,14 @@ import {
   PlayerSlotCard,
   type ComparePlayerPayload,
 } from "./player-compare-cards";
+
+const TeamCompareClient = dynamic(
+  () => import("./team-compare-client").then((m) => m.TeamCompareClient),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-96 w-full rounded-xl" />,
+  }
+);
 
 interface QuickPreset {
   label: string;

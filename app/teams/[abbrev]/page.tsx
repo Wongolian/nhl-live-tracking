@@ -1,8 +1,9 @@
-import { Suspense } from "react";
+import { Suspense, ViewTransition } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TeamHubClient } from "@/components/teams/team-hub-client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DirectionalTransition } from "@/components/ui/view-transition-wrappers";
 import { fetchEspnInjuriesByTeam } from "@/lib/espn/nhl";
 import {
   fetchEdgeTeamDetail,
@@ -93,10 +94,20 @@ async function TeamHubLoader({ params }: TeamHubRouteProps) {
 
 export default function TeamHubPage({ params }: TeamHubRouteProps) {
   return (
-    <main className="pt-5">
-      <Suspense fallback={<TeamHubFallback />}>
-        <TeamHubLoader params={params} />
-      </Suspense>
-    </main>
+    <DirectionalTransition>
+      <main className="pt-5">
+        <Suspense
+          fallback={
+            <ViewTransition exit="slide-down">
+              <TeamHubFallback />
+            </ViewTransition>
+          }
+        >
+          <ViewTransition enter="slide-up" default="none">
+            <TeamHubLoader params={params} />
+          </ViewTransition>
+        </Suspense>
+      </main>
+    </DirectionalTransition>
   );
 }

@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 import Image from "next/image";
 import { useTheme } from "next-themes";
 import {
+  CloudDownload,
+  CloudUpload,
   Download,
   Monitor,
   Moon,
@@ -41,7 +43,16 @@ import {
   importSettingsBackup,
 } from "@/lib/settings-backup";
 import {
+  useLeagueScoringProfile,
+  useWatchlist,
+  useWatchlistCategories,
+} from "@/lib/watchlist";
+import {
+  applyWidgetSyncPayload,
+  fetchWidgetSync,
+  hasCloudSyncData,
   publishWidgetSync,
+  sanitizeSyncKey,
   setStoredWidgetSyncKey,
   useWidgetSyncKey,
 } from "@/lib/widget-sync";
@@ -68,10 +79,92 @@ export function SettingsPopover() {
   const isDark = useIsDarkTheme();
   const favoriteTeam = useFavoriteTeam();
   const syncKey = useWidgetSyncKey();
+  const watchlist = useWatchlist();
+  const categories = useWatchlistCategories();
+  const scoringProfile = useLeagueScoringProfile();
   const [syncKeyDraft, setSyncKeyDraft] = useState<string | null>(null);
+  const [syncBusy, setSyncBusy] = useState<"pull" | "push" | null>(null);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleCommitSyncKey = async (raw: string) => {
+    const cleaned = sanitizeSyncKey(raw);
+    setStoredWidgetSyncKey(cleaned);
+    setSyncKeyDraft(null);
+    if (!cleaned) {
+      setSyncNotice("Cleared sync key.");
+      return;
+    }
+
+    setSyncBusy("pull");
+    const cloud = await fetchWidgetSync(cleaned);
+    setSyncBusy(null);
+
+    if (hasCloudSyncData(cloud)) {
+      if (watchlist.length === 0) {
+        applyWidgetSyncPayload(cloud!);
+        setSyncNotice(
+          `Pulled ${cloud!.watchlist.length} players${
+            cloud!.favoriteTeam ? ` • ${cloud!.favoriteTeam}` : ""
+          } from cloud.`
+        );
+      } else {
+        setSyncNotice(
+          `Cloud has ${cloud!.watchlist.length} players, this device has ${watchlist.length}. Choose Pull or Push below.`
+        );
+      }
+      return;
+    }
+
+    setSyncNotice(
+      watchlist.length > 0
+        ? `Key saved. Click Push to upload ${watchlist.length} players.`
+        : "Key saved. Cloud is currently empty."
+    );
+  };
+
+  const handleManualPull = async () => {
+    if (!syncKey) return;
+    setSyncBusy("pull");
+    const cloud = await fetchWidgetSync(syncKey);
+    setSyncBusy(null);
+    if (!hasCloudSyncData(cloud)) {
+      setSyncNotice("Nothing saved in cloud for this key yet.");
+      return;
+    }
+    const { playersApplied, favoriteTeamApplied } = applyWidgetSyncPayload(
+      cloud!
+    );
+    setSyncNotice(
+      `Pulled ${playersApplied} players${
+        favoriteTeamApplied && cloud!.favoriteTeam
+          ? ` • ${cloud!.favoriteTeam}`
+          : ""
+      } from cloud.`
+    );
+  };
+
+  const handleManualPush = async () => {
+    if (!syncKey) return;
+    setSyncBusy("push");
+    const ok = await publishWidgetSync(
+      {
+        watchlist,
+        categories,
+        scoringProfile,
+        favoriteTeam,
+      },
+      syncKey
+    );
+    setSyncBusy(null);
+    setSyncNotice(
+      ok
+        ? `Pushed ${watchlist.length} players to cloud.`
+        : "Cloud push failed — check connection."
+    );
+  };
 
   const favLogo = favoriteTeam
     ? getTeamLogoUrl(favoriteTeam, isDark ? "dark" : "light")
@@ -209,26 +302,77 @@ export function SettingsPopover() {
         </div>
 
         {/* Widget Sync Key (for Vercel / Multi-Device Pairing) */}
-        <div className="space-y-1.5 border-t border-border pt-3">
+        <div className="space-y-2 border-t border-border pt-3">
           <div className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
             Widget Sync Key
           </div>
-          <Input
-            value={syncKeyDraft ?? syncKey ?? ""}
-            placeholder="e.g. my-edge-key"
-            aria-label="Widget sync key"
-            onChange={(e) => setSyncKeyDraft(e.target.value)}
-            onBlur={() => {
-              if (syncKeyDraft !== null) {
-                setStoredWidgetSyncKey(syncKeyDraft || null);
-                setSyncKeyDraft(null);
-              }
-            }}
-            className="h-8 text-xs"
-          />
+          <div className="flex items-center gap-1.5">
+            <Input
+              value={syncKeyDraft ?? syncKey ?? ""}
+              placeholder="e.g. my-edge-key"
+              aria-label="Widget sync key"
+              onChange={(e) => setSyncKeyDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && syncKeyDraft !== null) {
+                  e.preventDefault();
+                  void handleCommitSyncKey(syncKeyDraft);
+                }
+              }}
+              onBlur={() => {
+                if (syncKeyDraft !== null) {
+                  void handleCommitSyncKey(syncKeyDraft);
+                }
+              }}
+              className="h-8 text-xs"
+            />
+            {syncKeyDraft !== null && (
+              <Button
+                type="button"
+                size="xs"
+                variant="secondary"
+                disabled={syncBusy !== null}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => void handleCommitSyncKey(syncKeyDraft)}
+                className="h-8 shrink-0 px-2.5 text-xs font-semibold"
+              >
+                Save
+              </Button>
+            )}
+          </div>
+          {syncKey && (
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={syncBusy !== null}
+                onClick={() => void handleManualPull()}
+                className="h-8 gap-1.5 text-xs font-semibold"
+              >
+                <CloudDownload className="size-3.5" />
+                {syncBusy === "pull" ? "Pulling…" : "Pull"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={syncBusy !== null}
+                onClick={() => void handleManualPush()}
+                className="h-8 gap-1.5 text-xs font-semibold"
+              >
+                <CloudUpload className="size-3.5" />
+                {syncBusy === "push" ? "Pushing…" : "Push"}
+              </Button>
+            </div>
+          )}
+          {syncNotice && (
+            <p className="text-[0.6875rem] font-medium text-primary">
+              {syncNotice}
+            </p>
+          )}
           <p className="text-[0.625rem] text-muted-foreground">
-            Optional key for pairing{" "}
-            <span className="font-mono">/widget?sync=…</span> across browsers.
+            Pairs <span className="font-mono">/widget?sync=…</span> and devices
+            via cloud without overwriting populated rosters.
           </p>
         </div>
 
