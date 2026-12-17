@@ -3,23 +3,15 @@ import { DATE_REGEX, scoresKey } from "@/lib/cacheKeys";
 import { fetchNhlScores } from "@/lib/nhl";
 import { ScoreboardClient } from "./scoreboard-client";
 
-interface ScoreboardServerProps {
-  searchParams?: Promise<Record<string, string | string[] | undefined>>;
-}
-
 export async function ScoreboardServer({
   searchParams,
-}: ScoreboardServerProps) {
-  const resolvedParams = searchParams ? await searchParams : {};
-  const rawDate = Array.isArray(resolvedParams.date)
-    ? resolvedParams.date[0]
-    : resolvedParams.date;
-  const initialDate = rawDate && DATE_REGEX.test(rawDate) ? rawDate : null;
-
-  const initialData = await fetchNhlScores(initialDate);
-
+}: Pick<PageProps<"/">, "searchParams">) {
+  const { date } = await searchParams;
+  const day = typeof date === "string" && DATE_REGEX.test(date) ? date : null;
+  const scores = await fetchNhlScores(day).catch(() => null);
+  const fallback = scores ? { [scoresKey(day)]: scores } : {};
   return (
-    <SWRConfig value={{ fallback: { [scoresKey(initialDate)]: initialData } }}>
+    <SWRConfig value={{ fallback }}>
       <ScoreboardClient />
     </SWRConfig>
   );

@@ -421,7 +421,7 @@ export function IcueWidgetClient() {
         >
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-lg font-extrabold tracking-tight text-foreground">
-            NHL Live
+            Rinkside
           </span>
 
           {liveCount > 0 && (

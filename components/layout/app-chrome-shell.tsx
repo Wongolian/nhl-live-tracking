@@ -9,6 +9,10 @@ function ChromeGate({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+function AwayTicker({ children }: { children: ReactNode }) {
+  return usePathname() === "/" ? null : children;
+}
+
 export function AppChromeShell({
   header,
   ticker,
@@ -27,7 +31,7 @@ export function AppChromeShell({
       <Suspense fallback={null}>
         <ChromeGate>
           {header}
-          {ticker}
+          <AwayTicker>{ticker}</AwayTicker>
         </ChromeGate>
       </Suspense>
       <div className="flex-1">{children}</div>

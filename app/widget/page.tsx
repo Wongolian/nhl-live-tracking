@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export const metadata: Metadata = {
   title: "iCUE Widget",
   description:
-    "Chromeless, touch-friendly NHL Live scoreboard grid for Corsair iCUE and XENEON EDGE displays.",
+    "Chromeless, touch-friendly Rinkside scoreboard grid for Corsair iCUE and XENEON EDGE displays.",
 };
 
 function WidgetFallback() {

@@ -1,12 +1,18 @@
-# NHL Live — Design System (shadcn/ui + Tailwind CSS v4)
+# Rinkside design
 
-## Overview
-- **UI Primitives:** Owned shadcn/ui components in `components/ui/` backed by `radix-ui`, `lucide-react`, and `class-variance-authority`.
-- **Styling & Theme:** Custom OKLCH semantic tokens in `app/globals.css` supporting automatic system preference (`next-themes`) with manual Light/Dark toggling.
-- **Typography:** `Inter` with strict `tabular-nums` on every score, game clock, shot count, and stat table column.
+The scoreboard is the home screen. Use the horizontal game ticker on other pages so fans can check scores without leaving their current view. Keep the iCUE widget independent of the site header and footer.
 
-## Responsive Layout Contract
-- **Container Max Width:** `max-w-360` (`1440px`) across header, live ticker bar, scoreboard, and Game Center so large/ultrawide monitors stay balanced and readable.
-- **Scoreboard Grid:** `1` column on mobile, `2` on `sm`, `3` on `lg`, `4` on `2xl`.
-- **Live Ticker Bar:** Persistent NHL-style horizontal score ticker directly under the sticky header, with left/right scroll buttons, vertical date pill, and compact calendar date picker.
-- **Mobile Ergonomics:** Bottom `Sheet` team picker, tabbed Game Quick-View and Game Center views, sticky player/goalie first columns in horizontally scrollable stat tables.
+## Typography and color
+
+- Use Barlow Condensed for scores and display headings. Use Inter with tabular numerals for dates, game clocks, records and data tables.
+- Use the dark navy masthead and lime puck mark in both themes. Reserve red for live or urgent states and add a text label wherever color carries meaning.
+- Define semantic tokens in the global styles. The Rinkside overrides and layouts live in `app/rinkside.css`. Reuse the shadcn primitives in `components/ui`.
+
+## Layout and interactions
+
+- Center the header, score rail and content in a 1440px container.
+- Keep the weekly date selector on the scoreboard. At narrow widths show the five central days with previous, next and calendar controls.
+- Show one card per row on phones, two from 640px, three from 1024px and four from 1536px. A four-game day can use a single row from 1280px.
+- Give quick view, favorites and the direct game link separate keyboard targets. Keep team links in the Game Center banner.
+- Retain mobile bottom navigation, sticky table columns, automatic system theme detection and manual appearance settings.
+- Exclude gambling and betting content from the app and news feeds.

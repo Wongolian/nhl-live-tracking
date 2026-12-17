@@ -15,7 +15,7 @@ export interface WidgetSyncPayload {
   scoringProfile: LeagueScoringProfile | null;
   favoriteTeam: string | null;
   updatedAt: string | null;
-  storage?: "redis" | "local";
+  storage?: "local";
 }
 
 const EMPTY_PAYLOAD: WidgetSyncPayload = {
@@ -35,19 +35,6 @@ function getLocalSyncPath(syncKey: string): string {
   return path.join(os.tmpdir(), `nhl-live-widget-sync-${syncKey}.json`);
 }
 
-function getRedisConfig(): { url: string; token: string } | null {
-  const url = (
-    process.env.UPSTASH_REDIS_REST_URL ??
-    process.env.KV_REST_API_URL ??
-    ""
-  ).replace(/\/+$/, "");
-  const token =
-    process.env.UPSTASH_REDIS_REST_TOKEN ??
-    process.env.KV_REST_API_TOKEN ??
-    "";
-  return url && token ? { url, token } : null;
-}
-
 function sanitizeWatchlist(raw: unknown): WatchedPlayer[] {
   if (!Array.isArray(raw)) return [];
   const result: WatchedPlayer[] = [];
@@ -61,9 +48,7 @@ function sanitizeWatchlist(raw: unknown): WatchedPlayer[] {
         ? rec.teamAbbrev.trim().toUpperCase()
         : "";
     const position =
-      typeof rec.position === "string"
-        ? rec.position.trim().toUpperCase()
-        : "";
+      typeof rec.position === "string" ? rec.position.trim().toUpperCase() : "";
     const headshot =
       typeof rec.headshot === "string" && rec.headshot.trim()
         ? rec.headshot.trim()
@@ -97,7 +82,7 @@ function sanitizeCategories(raw: unknown): FantasyCategoryKey[] | null {
   if (!Array.isArray(raw)) return null;
   const cleaned = raw.filter(
     (item): item is FantasyCategoryKey =>
-      typeof item === "string" && item.trim().length > 0
+      typeof item === "string" && item.trim().length > 0,
   );
   return cleaned.length > 0 ? cleaned.slice(0, 16) : null;
 }
@@ -147,7 +132,7 @@ function sanitizeFavoriteTeam(raw: unknown): string | null {
 }
 
 function normalizePayload(
-  parsed: Partial<WidgetSyncPayload> | null | undefined
+  parsed: Partial<WidgetSyncPayload> | null | undefined,
 ): WidgetSyncPayload {
   if (!parsed || typeof parsed !== "object") return EMPTY_PAYLOAD;
   return {
@@ -160,30 +145,6 @@ function normalizePayload(
 }
 
 async function readStoredPayload(syncKey: string): Promise<WidgetSyncPayload> {
-  const redis = getRedisConfig();
-  if (redis) {
-    try {
-      const res = await fetch(
-        `${redis.url}/get/${encodeURIComponent(`nhl-widget-sync:${syncKey}`)}`,
-        {
-          headers: { Authorization: `Bearer ${redis.token}` },
-          cache: "no-store",
-        }
-      );
-      if (res.ok) {
-        const data = (await res.json()) as { result?: string | null };
-        if (typeof data.result === "string" && data.result) {
-          return normalizePayload(
-            JSON.parse(data.result) as Partial<WidgetSyncPayload>
-          );
-        }
-      }
-      return EMPTY_PAYLOAD;
-    } catch {
-      return EMPTY_PAYLOAD;
-    }
-  }
-
   try {
     const raw = await fs.readFile(getLocalSyncPath(syncKey), "utf8");
     return normalizePayload(JSON.parse(raw) as Partial<WidgetSyncPayload>);
@@ -194,29 +155,9 @@ async function readStoredPayload(syncKey: string): Promise<WidgetSyncPayload> {
 
 async function writeStoredPayload(
   syncKey: string,
-  payload: WidgetSyncPayload
+  payload: WidgetSyncPayload,
 ): Promise<void> {
   const serialized = JSON.stringify(payload);
-  const redis = getRedisConfig();
-  if (redis) {
-    const res = await fetch(
-      `${redis.url}/set/${encodeURIComponent(`nhl-widget-sync:${syncKey}`)}?EX=2592000`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${redis.token}`,
-          "Content-Type": "application/json",
-        },
-        body: serialized,
-        cache: "no-store",
-      }
-    );
-    if (!res.ok) {
-      throw new Error(`Upstash Redis write failed (HTTP ${res.status})`);
-    }
-    return;
-  }
-
   const targetPath = getLocalSyncPath(syncKey);
   const tempPath = `${targetPath}.${process.pid}.tmp`;
   await fs.writeFile(tempPath, serialized, "utf8");
@@ -229,11 +170,11 @@ export async function GET(request: Request) {
   return NextResponse.json(
     {
       ...payload,
-      storage: getRedisConfig() ? "redis" : "local",
+      storage: "local",
     },
     {
       headers: { "Cache-Control": "no-store" },
-    }
+    },
   );
 }
 
@@ -245,7 +186,7 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json(
       { error: "Invalid widget sync payload" },
-      { status: 400, headers: { "Cache-Control": "no-store" } }
+      { status: 400, headers: { "Cache-Control": "no-store" } },
     );
   }
 
@@ -284,16 +225,16 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ...nextPayload,
-        storage: getRedisConfig() ? "redis" : "local",
+        storage: "local",
       },
       {
         headers: { "Cache-Control": "no-store" },
-      }
+      },
     );
   } catch {
     return NextResponse.json(
       { error: "Failed to persist widget sync state" },
-      { status: 502, headers: { "Cache-Control": "no-store" } }
+      { status: 502, headers: { "Cache-Control": "no-store" } },
     );
   }
 }

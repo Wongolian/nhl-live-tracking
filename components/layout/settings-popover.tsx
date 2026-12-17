@@ -108,11 +108,11 @@ export function SettingsPopover() {
         setSyncNotice(
           `Pulled ${cloud!.watchlist.length} players${
             cloud!.favoriteTeam ? ` • ${cloud!.favoriteTeam}` : ""
-          } from cloud.`
+          } from this server.`
         );
       } else {
         setSyncNotice(
-          `Cloud has ${cloud!.watchlist.length} players, this device has ${watchlist.length}. Choose Pull or Push below.`
+          `This server has ${cloud!.watchlist.length} players, this device has ${watchlist.length}. Choose Pull or Push below.`
         );
       }
       return;
@@ -121,7 +121,7 @@ export function SettingsPopover() {
     setSyncNotice(
       watchlist.length > 0
         ? `Key saved. Click Push to upload ${watchlist.length} players.`
-        : "Key saved. Cloud is currently empty."
+        : "Key saved. No data saved on this server."
     );
   };
 
@@ -131,7 +131,7 @@ export function SettingsPopover() {
     const cloud = await fetchWidgetSync(syncKey);
     setSyncBusy(null);
     if (!hasCloudSyncData(cloud)) {
-      setSyncNotice("Nothing saved in cloud for this key yet.");
+      setSyncNotice("Nothing saved on this server for this key yet.");
       return;
     }
     const { playersApplied, favoriteTeamApplied } = applyWidgetSyncPayload(
@@ -142,7 +142,7 @@ export function SettingsPopover() {
         favoriteTeamApplied && cloud!.favoriteTeam
           ? ` • ${cloud!.favoriteTeam}`
           : ""
-      } from cloud.`
+      } from this server.`
     );
   };
 
@@ -161,8 +161,8 @@ export function SettingsPopover() {
     setSyncBusy(null);
     setSyncNotice(
       ok
-        ? `Pushed ${watchlist.length} players to cloud.`
-        : "Cloud push failed — check connection."
+        ? `Pushed ${watchlist.length} players to this server.`
+        : "Local push failed — check connection."
     );
   };
 
@@ -301,7 +301,7 @@ export function SettingsPopover() {
           </Select>
         </div>
 
-        {/* Widget Sync Key (for Vercel / Multi-Device Pairing) */}
+        {/* Widget pairing */}
         <div className="space-y-2 border-t border-border pt-3">
           <div className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
             Widget Sync Key
@@ -372,7 +372,7 @@ export function SettingsPopover() {
           )}
           <p className="text-[0.625rem] text-muted-foreground">
             Pairs <span className="font-mono">/widget?sync=…</span> and devices
-            via cloud without overwriting populated rosters.
+            on this server. Temporary data can be cleared on restart.
           </p>
         </div>
 

@@ -230,7 +230,7 @@ export function WidgetSettingsDialog({
               <p className="text-xs text-muted-foreground">
                 Match the same key on your main browser (or{" "}
                 <span className="font-mono">?sync=…</span>) to isolate your
-                roster &amp; favorite team on Vercel.
+                roster &amp; favorite team on this server. Storage is temporary.
               </p>
             </div>
 

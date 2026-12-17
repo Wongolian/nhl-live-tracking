@@ -1,442 +1,167 @@
 "use client";
 
-import {
-  startTransition,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  ViewTransition,
-} from "react";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, CalendarOff } from "lucide-react";
 import useSWR from "swr";
-import {
-  CLOSE_QUICK_VIEW_EVENT,
-  OPEN_QUICK_VIEW_EVENT,
-} from "@/components/layout/score-ticker-bar";
+import { CLOSE_QUICK_VIEW_EVENT } from "@/components/layout/score-ticker-bar";
 import { PreGameWirePanel } from "@/components/news/pregame-wire-panel";
 import { WatchlistTonightStrip } from "@/components/watchlist/watchlist-tonight-strip";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
 import { DATE_REGEX, scoresKey } from "@/lib/cacheKeys";
 import { setStoredFavoriteTeam, useFavoriteTeam } from "@/lib/favorites";
 import { jsonFetcher } from "@/lib/fetcher";
 import {
   areAllGamesFinished,
-  getGameSortPriority,
-  isGameFinished,
   isGameLive,
+  isGameFinished,
   isGameUpcoming,
 } from "@/lib/gameStatus";
-import type { NhlScoreboardGame, NhlScoreboardResponse } from "@/lib/nhl";
+import type { NhlScoreboardResponse } from "@/lib/nhl";
+import { orderGames } from "@/lib/slate";
 import { GameCard } from "./game-card";
-import {
-  ScoreboardToolbar,
-  type ScoreboardStatusFilter,
-} from "./scoreboard-toolbar";
+import { ScoreboardToolbar, type Filter } from "./scoreboard-toolbar";
 
-const loadGameDetailDialog = () =>
-  import("@/components/game/game-detail-dialog").then((m) => ({
-    default: m.GameDetailDialog,
-  }));
-
-const GameDetailDialog = dynamic(loadGameDetailDialog, { ssr: false });
-
-function hasFavoriteTeam(
-  game: NhlScoreboardGame,
-  favoriteTeam: string | null
-): boolean {
-  if (!favoriteTeam) return false;
-  return (
-    game.awayTeam.abbrev === favoriteTeam ||
-    game.homeTeam.abbrev === favoriteTeam
-  );
-}
-
-function GameGrid({
-  games,
-  favoriteTeam,
-  onToggleFavorite,
-  onOpenGame,
-  onPreloadModal,
-}: {
-  games: NhlScoreboardGame[];
-  favoriteTeam: string | null;
-  onToggleFavorite: (abbrev: string) => void;
-  onOpenGame: (game: NhlScoreboardGame) => void;
-  onPreloadModal: () => void;
-}) {
-  const gridColsClass =
-    games.length === 1
-      ? "grid-cols-1 md:grid-cols-2"
-      : games.length === 2
-        ? "grid-cols-1 sm:grid-cols-2"
-        : games.length === 3
-          ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
-          : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
-
-  return (
-    <div className={`grid items-stretch gap-3.5 ${gridColsClass}`}>
-      {games.map((game) => (
-        <ViewTransition key={game.id}>
-          <GameCard
-            game={game}
-            favoriteTeam={favoriteTeam}
-            onToggleFavorite={onToggleFavorite}
-            onOpenGame={onOpenGame}
-            onPreloadModal={onPreloadModal}
-          />
-        </ViewTransition>
-      ))}
-    </div>
-  );
-}
+const QuickView = dynamic(
+  () =>
+    import("@/components/game/game-detail-dialog").then(
+      (m) => m.GameDetailDialog,
+    ),
+  { ssr: false },
+);
 
 export function ScoreboardClient() {
-  const searchParams = useSearchParams();
-  const favoriteTeam = useFavoriteTeam();
-
-  const [onlyFavorite, setOnlyFavorite] = useState(false);
-  const [statusFilter, setStatusFilter] =
-    useState<ScoreboardStatusFilter>("all");
-  const [activeGameSnapshot, setActiveGameSnapshot] =
-    useState<NhlScoreboardGame | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-
-  const rawDateParam = searchParams.get("date");
-  const selectedDate =
-    rawDateParam && DATE_REGEX.test(rawDateParam) ? rawDateParam : null;
-
-  const handleToggleFavorite = (abbrev: string) => {
-    if (!abbrev) return;
-    startTransition(() => {
-      const next = favoriteTeam === abbrev ? null : abbrev;
-      setStoredFavoriteTeam(next);
-      if (!next) setOnlyFavorite(false);
-    });
-  };
-
-  const { data, error, isValidating } = useSWR<NhlScoreboardResponse>(
-    scoresKey(selectedDate),
+  const raw = useSearchParams().get("date");
+  const date = raw && DATE_REGEX.test(raw) ? raw : null;
+  const team = useFavoriteTeam();
+  const [filter, filterBy] = useState<Filter>("all");
+  const [compact, setCompact] = useState(false);
+  const [selected, select] = useState<number | null>(null);
+  const { data, error, mutate, isValidating } = useSWR<NhlScoreboardResponse>(
+    scoresKey(date),
     jsonFetcher,
     {
-      refreshInterval: (latestData) => {
-        const latestGames = latestData?.games ?? [];
-        if (areAllGamesFinished(latestGames)) return 0;
-        return latestGames.some(isGameLive) ? 15000 : 60000;
+      refreshInterval: (response) => {
+        const games = response?.games ?? [];
+        if (date && areAllGamesFinished(games)) return 0;
+        return games.some(isGameLive) ? 15000 : 60000;
       },
-      revalidateOnFocus: true,
-      revalidateIfStale: false,
       dedupingInterval: 5000,
-    }
+    },
   );
 
-  // Preserve previous slate only while an uncached date fetch is in flight,
-  // without overriding fresh SSR fallback data.
-  const [previousData, setPreviousData] = useState<
-    NhlScoreboardResponse | undefined
-  >(data);
-  if (data && data !== previousData) {
-    setPreviousData(data);
-  }
-  const displayData = error ? data : (data ?? previousData);
-
-  const games = useMemo(() => displayData?.games ?? [], [displayData?.games]);
-  const allFinished = areAllGamesFinished(games);
-
-  const activeGame = useMemo(() => {
-    if (!activeGameSnapshot) return null;
-    return (
-      games.find((g) => g.id === activeGameSnapshot.id) ?? activeGameSnapshot
-    );
-  }, [activeGameSnapshot, games]);
-
-  const handleOpenGame = useCallback((game: NhlScoreboardGame) => {
-    setActiveGameSnapshot(game);
-    setIsModalOpen(true);
-  }, []);
-
-  const handleCloseModal = useCallback(() => {
-    setIsModalOpen(false);
-    setActiveGameSnapshot(null);
-  }, []);
-
-  const handlePreloadModal = useCallback(() => {
-    void loadGameDetailDialog();
-  }, []);
-
-  // Bridge clicks from the persistent ScoreTickerBar into the Quick-View dialog,
-  // and always dismiss the modal on home/back navigation or popstate.
   useEffect(() => {
-    const onOpenFromTicker = (event: Event) => {
-      const customEvent = event as CustomEvent<NhlScoreboardGame>;
-      if (customEvent.detail) {
-        handleOpenGame(customEvent.detail);
-      }
-    };
-    const onClose = () => {
-      handleCloseModal();
-    };
-    window.addEventListener(OPEN_QUICK_VIEW_EVENT, onOpenFromTicker);
-    window.addEventListener(CLOSE_QUICK_VIEW_EVENT, onClose);
-    window.addEventListener("popstate", onClose);
-    return () => {
-      window.removeEventListener(OPEN_QUICK_VIEW_EVENT, onOpenFromTicker);
-      window.removeEventListener(CLOSE_QUICK_VIEW_EVENT, onClose);
-      window.removeEventListener("popstate", onClose);
-    };
-  }, [handleOpenGame, handleCloseModal]);
-
-  const sortedFavoriteFiltered = useMemo(() => {
-    const filtered =
-      onlyFavorite && favoriteTeam
-        ? games.filter((g) => hasFavoriteTeam(g, favoriteTeam))
-        : games;
-
-    return [...filtered].sort((a, b) => {
-      const favA = hasFavoriteTeam(a, favoriteTeam) ? 0 : 1;
-      const favB = hasFavoriteTeam(b, favoriteTeam) ? 0 : 1;
-      if (favA !== favB) return favA - favB;
-
-      const priorityDiff =
-        getGameSortPriority(a.gameState) - getGameSortPriority(b.gameState);
-      if (priorityDiff !== 0) return priorityDiff;
-
-      const timeA = a.startTimeUTC ? Date.parse(a.startTimeUTC) : 0;
-      const timeB = b.startTimeUTC ? Date.parse(b.startTimeUTC) : 0;
-      if (timeA !== timeB) return timeA - timeB;
-
-      return a.id - b.id;
-    });
-  }, [games, favoriteTeam, onlyFavorite]);
-
-  const liveGames = useMemo(
-    () => sortedFavoriteFiltered.filter(isGameLive),
-    [sortedFavoriteFiltered]
-  );
-  const upcomingGames = useMemo(
-    () => sortedFavoriteFiltered.filter(isGameUpcoming),
-    [sortedFavoriteFiltered]
-  );
-  const finalGames = useMemo(
-    () => sortedFavoriteFiltered.filter(isGameFinished),
-    [sortedFavoriteFiltered]
-  );
-  const otherGames = useMemo(
-    () =>
-      sortedFavoriteFiltered.filter(
-        (g) => !isGameLive(g) && !isGameUpcoming(g) && !isGameFinished(g)
-      ),
-    [sortedFavoriteFiltered]
-  );
-
-  const effectiveFilter: ScoreboardStatusFilter =
-    (statusFilter === "live" && liveGames.length === 0) ||
-    (statusFilter === "upcoming" && upcomingGames.length === 0) ||
-    (statusFilter === "final" && finalGames.length === 0)
-      ? "all"
-      : statusFilter;
-
-  const updateDateParam = (nextDate: string | null) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (nextDate) {
-      params.set("date", nextDate);
-    } else {
-      params.delete("date");
+    function reset() {
+      select(null);
+      filterBy("all");
     }
-    const query = params.toString();
-    window.history.replaceState(null, "", query ? `/?${query}` : "/");
-  };
+    window.addEventListener("popstate", reset);
+    window.addEventListener(CLOSE_QUICK_VIEW_EVENT, reset);
+    return () => {
+      window.removeEventListener("popstate", reset);
+      window.removeEventListener(CLOSE_QUICK_VIEW_EVENT, reset);
+    };
+  }, []);
 
-  const handleSelectDate = (date: string) => {
-    const nextDate =
-      date === displayData?.currentDate && !selectedDate ? null : date;
-    setStatusFilter("all");
-    updateDateParam(nextDate);
-  };
-
-  const handleResetToToday = () => {
-    setStatusFilter("all");
-    updateDateParam(null);
-  };
-
-  if (error && games.length === 0) {
-    return (
-      <div className="mx-auto w-full max-w-2xl px-3 sm:px-5">
-        <Alert variant="destructive">
-          <AlertCircle />
-          <AlertTitle>Unable to load scores</AlertTitle>
-          <AlertDescription>
-            Could not load NHL scores for {selectedDate ?? "today"}.
-          </AlertDescription>
-        </Alert>
-      </div>
-    );
+  function navigate(day: string | null) {
+    filterBy("all");
+    select(null);
+    window.history.pushState(null, "", day ? "/?date=" + day : "/");
   }
 
-  const sections = [
-    { id: "live", label: "Live now", isLive: true, items: liveGames },
-    { id: "upcoming", label: "Upcoming", isLive: false, items: upcomingGames },
-    { id: "final", label: "Final", isLive: false, items: finalGames },
-    { id: "other", label: "Other", isLive: false, items: otherGames },
-  ].filter((section) => section.items.length > 0);
-
-  const visibleGames =
-    effectiveFilter === "live"
-      ? liveGames
-      : effectiveFilter === "upcoming"
-        ? upcomingGames
-        : effectiveFilter === "final"
-          ? finalGames
-          : sortedFavoriteFiltered;
-
-  const showGroupedSections =
-    effectiveFilter === "all" && sections.length > 1;
+  const games = data?.games ?? [];
+  const groups = {
+    all: games,
+    live: games.filter(isGameLive),
+    upcoming: games.filter(isGameUpcoming),
+    final: games.filter(isGameFinished),
+    favorite: games.filter(
+      (g) => g.homeTeam.abbrev === team || g.awayTeam.abbrev === team,
+    ),
+  };
+  const current = filter === "favorite" && !team ? "all" : filter;
+  const visible = orderGames(groups[current], team);
+  const active = games.find((game) => game.id === selected);
 
   return (
-    <div className="mx-auto w-full max-w-360 px-3 sm:px-5 lg:px-6">
+    <>
       <ScoreboardToolbar
-        currentDate={displayData?.currentDate}
-        prevDate={displayData?.prevDate}
-        nextDate={displayData?.nextDate}
-        gameWeek={displayData?.gameWeek ?? []}
-        selectedDate={selectedDate}
-        onSelectDate={handleSelectDate}
-        onResetToToday={handleResetToToday}
-        favoriteTeam={favoriteTeam}
-        onlyFavorite={onlyFavorite}
-        onToggleOnlyFavorite={() =>
-          startTransition(() => setOnlyFavorite((prev) => !prev))
-        }
-        gameCount={sortedFavoriteFiltered.length}
-        liveCount={liveGames.length}
-        upcomingCount={upcomingGames.length}
-        finalCount={finalGames.length}
-        statusFilter={effectiveFilter}
-        onStatusFilterChange={(next) =>
-          startTransition(() => setStatusFilter(next))
-        }
-        allFinished={allFinished}
-        isValidating={isValidating}
+        data={data}
+        date={date}
+        navigate={navigate}
+        team={team}
+        groups={groups}
+        filter={current}
+        filterBy={filterBy}
+        compact={compact}
+        toggle={() => setCompact(!compact)}
+        busy={isValidating}
+        refresh={() => void mutate()}
       />
-
-      {!selectedDate && (
-        <div className="mb-4">
-          <WatchlistTonightStrip />
-        </div>
-      )}
-
-      {visibleGames.length === 0 ? (
-        <Empty className="border border-border bg-card">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <CalendarOff />
-            </EmptyMedia>
-            <EmptyTitle>No games scheduled</EmptyTitle>
-            <EmptyDescription>
-              {onlyFavorite && favoriteTeam
-                ? `No ${favoriteTeam} games scheduled on ${
-                    displayData?.currentDate ?? selectedDate ?? "this date"
-                  }.`
-                : `No NHL games scheduled on ${
-                    displayData?.currentDate ?? selectedDate ?? "this date"
-                  }.`}
-            </EmptyDescription>
-            {(onlyFavorite || effectiveFilter !== "all" || selectedDate) && (
-              <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-                {onlyFavorite && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => startTransition(() => setOnlyFavorite(false))}
-                  >
-                    Show all teams
-                  </Button>
-                )}
-                {effectiveFilter !== "all" && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => startTransition(() => setStatusFilter("all"))}
-                  >
-                    Show all games
-                  </Button>
-                )}
-                {selectedDate && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={handleResetToToday}
-                  >
-                    Jump to today
-                  </Button>
-                )}
-              </div>
+      <div className="wrap">
+        {!date && <WatchlistTonightStrip />}
+        {error && (
+          <div role="alert" className="flex items-center gap-3 py-5">
+            {data ? "Scores may be out of date." : "Scores are unavailable."}
+            <Button variant="outline" onClick={() => void mutate()}>
+              Retry
+            </Button>
+          </div>
+        )}
+        {!data && !error && (
+          <div className="matches" aria-busy="true">
+            {[1, 2, 3, 4].map((id) => (
+              <Skeleton key={id} className="h-60" />
+            ))}
+          </div>
+        )}
+        {data && !visible.length && (
+          <div className="flex flex-col items-center gap-4 rounded-xl border bg-card py-12">
+            <h2>
+              {current === "all" ? "No games scheduled" : "No matching games"}
+            </h2>
+            {current !== "all" ? (
+              <Button onClick={() => filterBy("all")}>Show all games</Button>
+            ) : date ? (
+              <Button onClick={() => navigate(null)}>Today</Button>
+            ) : (
+              data.nextDate && (
+                <Button onClick={() => navigate(data.nextDate!)}>
+                  Next date
+                </Button>
+              )
             )}
-          </EmptyHeader>
-        </Empty>
-      ) : showGroupedSections ? (
-        <div className="space-y-7">
-          {sections.map((section) => (
-            <section key={section.id} className="space-y-3">
-              <div className="flex items-center gap-2">
-                {section.isLive && (
-                  <span
-                    aria-hidden="true"
-                    className="size-2 rounded-full bg-live animate-pulse motion-reduce:animate-none"
-                  />
-                )}
-                <h2 className="text-sm font-semibold tracking-tight text-foreground">
-                  {section.label}
-                </h2>
-                <span className="text-xs font-medium tabular-nums text-muted-foreground">
-                  ({section.items.length})
-                </span>
-              </div>
-              <GameGrid
-                games={section.items}
-                favoriteTeam={favoriteTeam}
-                onToggleFavorite={handleToggleFavorite}
-                onOpenGame={handleOpenGame}
-                onPreloadModal={handlePreloadModal}
-              />
-            </section>
+          </div>
+        )}
+        <div
+          className={compact ? "matches compact" : "matches"}
+          data-count={visible.length}
+        >
+          {visible.map((game) => (
+            <GameCard
+              key={game.id}
+              game={game}
+              favorite={team}
+              open={() => select(game.id)}
+              follow={(code) =>
+                setStoredFavoriteTeam(team === code ? null : code)
+              }
+            />
           ))}
         </div>
-      ) : (
-        <GameGrid
-          games={visibleGames}
-          favoriteTeam={favoriteTeam}
-          onToggleFavorite={handleToggleFavorite}
-          onOpenGame={handleOpenGame}
-          onPreloadModal={handlePreloadModal}
-        />
-      )}
-
-      <PreGameWirePanel />
-
-      {activeGame && (
-        <GameDetailDialog
-          gameId={activeGame.id}
-          game={activeGame}
-          open={isModalOpen}
-          onOpenChange={(open) => {
-            if (!open) handleCloseModal();
-          }}
-        />
-      )}
-    </div>
+        <PreGameWirePanel />
+        {active && (
+          <QuickView
+            gameId={active.id}
+            game={active}
+            open
+            onOpenChange={(open) => {
+              if (!open) select(null);
+            }}
+          />
+        )}
+      </div>
+    </>
   );
 }

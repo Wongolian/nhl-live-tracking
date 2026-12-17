@@ -1,36 +1,24 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Rinkside
 
-## Getting Started
+A live NHL scoreboard and league browser built with Next.js, React, SWR and shadcn/ui. This is the GPT branch of nhl-live-tracking.
 
-First, run the development server:
+![Desktop scoreboard](docs/desktop.png)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+[Mobile scoreboard](docs/mobile.png) · [Game Center](docs/game.png) · [Design notes](DESIGN.md) · [NHL API reference](NHLAPI.md)
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Run locally
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+Install the locked dependencies with `npm ci`, then run `npm run dev` and open [localhost:3000](http://localhost:3000). NHL and ESPN feeds require internet access. No Vercel database credentials are needed.
 
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
+- Choose a date or open a shared URL such as `/?date=2026-12-15`.
+- Click a matchup for quick view or follow the direct link to its full preview or Game Center.
+- Star a team to sort its games first. Use the compact view for a full league schedule.
+- Use Ctrl+K or Command+K to search. More opens the additional league, fantasy, and comparison tools.
 
-## Learn More
+## Data and storage
 
-To learn more about Next.js, take a look at the following resources:
+The scoreboard refreshes every 15 seconds during play and every minute otherwise. Completed date-specific slates stop polling. Local preferences stay in browser storage. Widget pairing uses temporary files on the same server and can lose data when the server is replaced. It does not provide durable cross-instance sync.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Checks
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+Run `npm test`, `npm run lint`, `npm run typecheck` and `npm run build`. Use `npm start` to serve the production build.

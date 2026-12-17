@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "NHL Live — Scoreboard & Game Center",
-    short_name: "NHL Live",
+    name: "Rinkside - Scoreboard & Game Center",
+    short_name: "Rinkside",
     description:
       "Real-time NHL scoreboard, multi-game command center, player watchlist, NHL EDGE tracking, standings, and playoff brackets.",
     start_url: "/",
