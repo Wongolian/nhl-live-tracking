@@ -15,7 +15,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { StatComparisonBar } from "@/components/ui/stat-comparison-bar";
+import Link from "next/link";
+import { jersey } from "@/lib/jersey";
 import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import {
   Table,
@@ -75,7 +76,7 @@ const ROSTER_COLUMNS: { key: RosterSortKey; label: string }[] = [
 
 function getRosterStatValue(
   player: NhlSeasonSkaterStat,
-  key: RosterSortKey
+  key: RosterSortKey,
 ): number {
   if (key === "avgTimeOnIce") return parseToiSeconds(player.avgTimeOnIce);
   return Number(player[key] ?? 0);
@@ -88,7 +89,8 @@ function SeasonRosterTable({ skaters }: { skaters: NhlSeasonSkaterStat[] }) {
   const sortedSkaters = useMemo(() => {
     const dir = sortDir === "asc" ? 1 : -1;
     return [...skaters].sort((a, b) => {
-      const diff = getRosterStatValue(a, sortKey) - getRosterStatValue(b, sortKey);
+      const diff =
+        getRosterStatValue(a, sortKey) - getRosterStatValue(b, sortKey);
       if (diff !== 0) return diff * dir;
       return (b.points ?? 0) - (a.points ?? 0);
     });
@@ -126,7 +128,7 @@ function SeasonRosterTable({ skaters }: { skaters: NhlSeasonSkaterStat[] }) {
                 }
                 className={cn(
                   "px-1.5 text-right",
-                  idx === ROSTER_COLUMNS.length - 1 && "pr-4"
+                  idx === ROSTER_COLUMNS.length - 1 && "pr-4",
                 )}
               >
                 <button
@@ -136,7 +138,7 @@ function SeasonRosterTable({ skaters }: { skaters: NhlSeasonSkaterStat[] }) {
                     "inline-flex cursor-pointer items-center gap-0.5 rounded px-1 py-0.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     isActive
                       ? "font-semibold text-foreground"
-                      : "text-muted-foreground hover:text-foreground"
+                      : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   <span>{col.label}</span>
@@ -354,17 +356,18 @@ export function MatchupPreview({
 }: MatchupPreviewProps) {
   const isDark = useIsDarkTheme();
   const watchlist = useWatchlist();
-  const awayColor = getTeamBarColor(awayTeam?.abbrev, isDark);
-  const homeColor = getTeamBarColor(homeTeam?.abbrev, isDark);
 
+  const [category, choose] = useState("");
   const skaterLeaders = landing.matchup?.skaterComparison?.leaders ?? [];
+  const leading =
+    skaterLeaders.find((row) => row.category === category) ?? skaterLeaders[0];
   const contextLabel =
     landing.matchup?.skaterComparison?.contextLabel?.replaceAll("_", " ") ??
     "Recent";
   const goalieComp = landing.matchup?.goalieComparison;
   const seasonSkaters = useMemo(
     () => landing.skaterSeasonStats?.skaters ?? [],
-    [landing.skaterSeasonStats?.skaters]
+    [landing.skaterSeasonStats?.skaters],
   );
 
   const awayKey = String(awayTeam?.id ?? "away");
@@ -374,7 +377,7 @@ export function MatchupPreview({
   const espnKey =
     awayTeam?.abbrev && homeTeam?.abbrev
       ? `/api/espn/matchup?away=${encodeURIComponent(
-          awayTeam.abbrev
+          awayTeam.abbrev,
         )}&home=${encodeURIComponent(homeTeam.abbrev)}${
           landing.gameDate
             ? `&date=${encodeURIComponent(landing.gameDate)}`
@@ -398,14 +401,14 @@ export function MatchupPreview({
       seasonSkaters
         .filter((s) => s.teamId === awayTeam?.id)
         .sort((a, b) => (b.points ?? 0) - (a.points ?? 0)),
-    [seasonSkaters, awayTeam?.id]
+    [seasonSkaters, awayTeam?.id],
   );
   const homeSkaters = useMemo(
     () =>
       seasonSkaters
         .filter((s) => s.teamId === homeTeam?.id)
         .sort((a, b) => (b.points ?? 0) - (a.points ?? 0)),
-    [seasonSkaters, homeTeam?.id]
+    [seasonSkaters, homeTeam?.id],
   );
 
   const fantasyMatchupPlayers = useMemo(() => {
@@ -440,10 +443,81 @@ export function MatchupPreview({
         skater: skaterById.get(p.id) ?? null,
         goalie: goalieById.get(p.id) ?? null,
       }));
-  }, [watchlist, awayTeam?.abbrev, homeTeam?.abbrev, seasonSkaters, goalieComp]);
+  }, [
+    watchlist,
+    awayTeam?.abbrev,
+    homeTeam?.abbrev,
+    seasonSkaters,
+    goalieComp,
+  ]);
 
   return (
     <div className="space-y-4">
+      {leading && (
+        <section className="mc-duo">
+          <header>
+            <h2>Players to watch</h2>
+            <small>{contextLabel}</small>
+          </header>
+          <div role="group" aria-label="Leader category">
+            {skaterLeaders.map((row) => (
+              <button
+                key={row.category}
+                aria-pressed={leading.category === row.category}
+                onClick={() => choose(row.category)}
+              >
+                {row.category.replaceAll("_", " ")}
+              </button>
+            ))}
+          </div>
+          <div className="mc-pair">
+            {[leading.awayLeader, leading.homeLeader].map((player, i) => {
+              const code = (i === 0 ? awayTeam : homeTeam)?.abbrev;
+              const name =
+                [player?.firstName?.default, player?.lastName?.default]
+                  .filter(Boolean)
+                  .join(" ") || player?.name?.default;
+              const body = (
+                <>
+                  <Avatar>
+                    <AvatarImage src={player?.headshot} alt="" />
+                    <AvatarFallback>{code}</AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <small>
+                      {[
+                        code,
+                        player?.positionCode,
+                        player?.sweaterNumber != null
+                          ? "#" + player.sweaterNumber
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </small>
+                    <strong>{name || "Pending"}</strong>
+                  </div>
+                  <b>{player?.value ?? "–"}</b>
+                </>
+              );
+              return player?.playerId ? (
+                <Link
+                  prefetch={false}
+                  href={"/player/" + player.playerId}
+                  key={i}
+                  style={jersey(code)}
+                >
+                  {body}
+                </Link>
+              ) : (
+                <div key={i} style={jersey(code)}>
+                  {body}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
       {/* Your Fantasy / Watched Players in This Matchup */}
       {fantasyMatchupPlayers.length > 0 && (
         <Card className="overflow-hidden">
@@ -513,7 +587,8 @@ export function MatchupPreview({
                       </div>
                     ) : goalie ? (
                       <div className="font-bold text-foreground">
-                        {goalie.record ?? "—"} • {formatSavePct(goalie.savePctg)}
+                        {goalie.record ?? "—"} •{" "}
+                        {formatSavePct(goalie.savePctg)}
                         <div className="text-[0.6875rem] font-normal text-muted-foreground">
                           {formatGaa(goalie.gaa)} GAA
                         </div>
@@ -618,127 +693,6 @@ export function MatchupPreview({
             compact
           />
         </div>
-      )}
-
-      {/* Players to Watch */}
-      {skaterLeaders.length > 0 && (
-        <Card>
-          <CardHeader className="flex-row items-center justify-between gap-2 pb-3">
-            <div>
-              <CardTitle>Players to watch</CardTitle>
-              <CardDescription className="mt-0.5 capitalize">
-                {contextLabel}
-              </CardDescription>
-            </div>
-            <Badge variant="secondary">
-              {awayTeam?.abbrev} vs {homeTeam?.abbrev}
-            </Badge>
-          </CardHeader>
-
-          <Separator />
-
-          <CardContent className="space-y-4 pt-4">
-            {skaterLeaders.map((row) => {
-              const awayL = row.awayLeader;
-              const homeL = row.homeLeader;
-              const awayVal = Number(awayL?.value ?? 0);
-              const homeVal = Number(homeL?.value ?? 0);
-
-              return (
-                <div key={row.category} className="space-y-2">
-                  <div className="text-center text-xs font-medium capitalize text-muted-foreground sm:hidden">
-                    {row.category}
-                  </div>
-
-                  <div className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[1fr_auto_1fr] sm:gap-4">
-                    <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-                      <Avatar
-                        className="size-11 shrink-0 border sm:size-12"
-                        style={{
-                          borderColor: `${awayColor}66`,
-                          backgroundColor: `${awayColor}18`,
-                        }}
-                      >
-                        <AvatarImage
-                          src={awayL?.headshot}
-                          alt={awayL?.name?.default ?? ""}
-                          className="object-cover"
-                        />
-                        <AvatarFallback className="text-xs font-bold">
-                          {awayTeam?.abbrev}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0 flex-1">
-                        {awayL?.firstName?.default && (
-                          <div className="truncate text-[0.6875rem] leading-tight text-muted-foreground">
-                            {awayL.firstName.default}
-                          </div>
-                        )}
-                        <div className="truncate text-xs font-semibold leading-tight text-foreground sm:text-sm">
-                          {awayL?.lastName?.default ?? awayL?.name?.default}
-                        </div>
-                        <div className="truncate text-[0.625rem] text-muted-foreground sm:text-[0.6875rem]">
-                          #{awayL?.sweaterNumber ?? "—"} •{" "}
-                          {awayL?.positionCode ?? awayTeam?.abbrev}
-                        </div>
-                      </div>
-                      <span className="ml-auto shrink-0 text-base font-bold tabular-nums text-foreground sm:text-xl">
-                        {awayVal}
-                      </span>
-                    </div>
-
-                    <span className="hidden px-2 text-center text-xs font-medium capitalize text-muted-foreground sm:inline">
-                      {row.category}
-                    </span>
-
-                    <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
-                      <span className="mr-auto shrink-0 text-base font-bold tabular-nums text-foreground sm:text-xl">
-                        {homeVal}
-                      </span>
-                      <div className="min-w-0 flex-1 text-right">
-                        {homeL?.firstName?.default && (
-                          <div className="truncate text-[0.6875rem] leading-tight text-muted-foreground">
-                            {homeL.firstName.default}
-                          </div>
-                        )}
-                        <div className="truncate text-xs font-semibold leading-tight text-foreground sm:text-sm">
-                          {homeL?.lastName?.default ?? homeL?.name?.default}
-                        </div>
-                        <div className="truncate text-[0.625rem] text-muted-foreground sm:text-[0.6875rem]">
-                          #{homeL?.sweaterNumber ?? "—"} •{" "}
-                          {homeL?.positionCode ?? homeTeam?.abbrev}
-                        </div>
-                      </div>
-                      <Avatar
-                        className="size-11 shrink-0 border sm:size-12"
-                        style={{
-                          borderColor: `${homeColor}66`,
-                          backgroundColor: `${homeColor}18`,
-                        }}
-                      >
-                        <AvatarImage
-                          src={homeL?.headshot}
-                          alt={homeL?.name?.default ?? ""}
-                          className="object-cover"
-                        />
-                        <AvatarFallback className="text-xs font-bold">
-                          {homeTeam?.abbrev}
-                        </AvatarFallback>
-                      </Avatar>
-                    </div>
-                  </div>
-
-                  <StatComparisonBar
-                    awayValue={awayVal}
-                    homeValue={homeVal}
-                    awayColor={awayColor}
-                    homeColor={homeColor}
-                  />
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
       )}
 
       {/* Goaltending Comparison */}

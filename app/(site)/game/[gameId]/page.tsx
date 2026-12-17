@@ -3,8 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SWRConfig } from "swr";
 import { GameCenterClient } from "@/components/game/game-center-client";
-import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { GameCenterFallback } from "@/components/game/game-center-fallback";
 import { DirectionalTransition } from "@/components/ui/view-transition-wrappers";
 import { GAME_ID_REGEX, gameDetailsKey } from "@/lib/cacheKeys";
 import { fetchNhlGameDetails } from "@/lib/nhl";
@@ -44,32 +43,6 @@ export async function generateMetadata({
     description:
       "NHL live game center, interactive shot map, play-by-play, boxscore, and matchup preview.",
   };
-}
-
-function GameCenterFallback() {
-  return (
-    <div className="mx-auto w-full max-w-360 space-y-5 px-3 py-5 sm:px-5 lg:px-6">
-      <div className="flex items-center justify-between">
-        <Skeleton className="h-8 w-36" />
-        <Skeleton className="h-6 w-24" />
-      </div>
-      <Skeleton className="h-28 w-full rounded-2xl" />
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.65fr_1fr]">
-        <Card>
-          <CardContent className="space-y-3 py-5">
-            <Skeleton className="h-5 w-40" />
-            <Skeleton className="h-72 w-full" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="space-y-3 py-5">
-            <Skeleton className="h-5 w-32" />
-            <Skeleton className="h-72 w-full" />
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
 }
 
 async function GameCenterLoader({ params }: GameRouteProps) {

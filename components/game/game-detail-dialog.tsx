@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
+
 import useSWR from "swr";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,10 +15,9 @@ import type {
   NhlScoreboardGame,
   NhlPlayByPlayResponse,
 } from "@/lib/nhl";
-import { GameHeroBanner } from "./game-hero-banner";
+import { MatchBoard } from "./match-board";
 import { ScoringSummary } from "./scoring-summary";
 import { PenaltiesSummary } from "./penalties-summary";
-import { PeriodLinescoreCard } from "./game-extras";
 import { GameStatsBarCard } from "./game-right-rail";
 
 const BoxscoreSheet = dynamic(() =>
@@ -98,126 +97,130 @@ export function GameDetailDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="quick-panel"
+        className="mc-dialog"
         aria-describedby={undefined}
         onClick={(e) => {
-          if ((e.target as Element).closest("a[href]")) onOpenChange(false);
+          if (
+            !e.metaKey &&
+            !e.ctrlKey &&
+            !e.shiftKey &&
+            (e.target as Element).closest('a[href^="/"]')
+          )
+            onOpenChange(false);
         }}
       >
-        <div className="quick-title">
-          <DialogTitle>
-            {away.abbrev} at {home.abbrev}
-          </DialogTitle>
-          <Link href={"/game/" + gameId}>Game Center ↗</Link>
-        </div>
-        <div className="quick-body">
-          <GameHeroBanner
-            source={source}
-            awayTeam={away}
-            homeTeam={home}
-            compact
-            isUpcoming={upcoming}
-            showBroadcasts
-            linescorePeriods={
-              rightRail?.linescore?.byPeriod ??
-              landing?.summary?.linescore?.byPeriod
-            }
-          />
-          {error && (
-            <div role="alert">
-              Game feed unavailable.{" "}
-              <Button onClick={() => void mutate()}>Retry</Button>
+        <DialogTitle className="sr-only">
+          {away.abbrev} at {home.abbrev} · Quick view
+        </DialogTitle>
+        <MatchBoard
+          ticket
+          source={source}
+          away={away}
+          home={home}
+          goals={
+            rightRail?.linescore?.byPeriod ??
+            landing?.summary?.linescore?.byPeriod
+          }
+          shots={rightRail?.shotsByPeriod}
+        />
+        <div className="mc-reader">
+          {!upcoming ? (
+            <div
+              className="mc-sections"
+              role="group"
+              aria-label="Quick view sections"
+            >
+              {Object.entries({
+                summary: "Events",
+                stats: "Team stats",
+                boxscore: "Box score",
+                shotmap: "Shot map",
+              }).map(([key, label]) => (
+                <button
+                  key={key}
+                  disabled={key === "boxscore" && !hasBoxscorePlayers}
+                  aria-pressed={activeTab === key}
+                  onClick={() => setActiveTab(key)}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-          )}
-          {isLoading && !data ? (
-            <Skeleton className="h-48" />
-          ) : upcoming ? (
-            landing?.matchup ? (
-              <MatchupPreview
-                landing={landing}
-                awayTeam={away}
-                homeTeam={home}
-                compactRoster
-              />
-            ) : (
-              <p>Pregame statistics are pending.</p>
-            )
           ) : (
-            <>
-              <div className="switch-row">
-                {Object.entries({
-                  summary: "Summary",
-                  stats: "Team stats",
-                  boxscore: "Box score",
-                  shotmap: "Shot map",
-                }).map(([key, label]) => (
-                  <button
-                    key={key}
-                    disabled={key === "boxscore" && !hasBoxscorePlayers}
-                    aria-pressed={activeTab === key}
-                    onClick={() => setActiveTab(key)}
-                  >
-                    {label}
-                  </button>
-                ))}
+            <h2 className="mc-preview-title">Matchup preview</h2>
+          )}
+          <div
+            className="mc-contents"
+            key={activeTab}
+            tabIndex={0}
+            role="region"
+            aria-label="Game details"
+          >
+            {error && (
+              <div role="alert">
+                Game feed unavailable.{" "}
+                <Button onClick={() => void mutate()}>Retry</Button>
               </div>
-              {activeTab === "summary" && (
-                <>
-                  <ScoringSummary
-                    landing={landing}
-                    fallbackGoals={game.goals ?? []}
-                    awayTeam={away}
-                    homeTeam={home}
-                  />
-                  <PenaltiesSummary penalties={landing?.summary?.penalties} />
-                </>
-              )}
-              {activeTab === "stats" && (
-                <>
-                  <PeriodLinescoreCard
-                    landing={
-                      rightRail?.linescore
-                        ? {
-                            ...(landing ?? { id: gameId }),
-                            summary: {
-                              ...landing?.summary,
-                              linescore: rightRail.linescore,
-                            },
-                          }
-                        : landing
-                    }
-                    awayTeam={away}
-                    homeTeam={home}
-                  />
-                  <GameStatsBarCard
-                    teamGameStats={rightRail?.teamGameStats}
+            )}
+            {isLoading && !data ? (
+              <Skeleton className="h-48" />
+            ) : upcoming ? (
+              landing && (landing.matchup || landing.skaterSeasonStats) ? (
+                <MatchupPreview
+                  landing={landing}
+                  awayTeam={away}
+                  homeTeam={home}
+                  compactRoster
+                />
+              ) : (
+                <p>Pregame statistics are pending.</p>
+              )
+            ) : (
+              <>
+                {activeTab === "summary" && (
+                  <>
+                    <ScoringSummary
+                      gameId={gameId}
+                      landing={landing}
+                      fallbackGoals={game.goals ?? []}
+                      awayTeam={away}
+                      homeTeam={home}
+                    />
+                    <PenaltiesSummary penalties={landing?.summary?.penalties} />
+                  </>
+                )}
+                {activeTab === "stats" && (
+                  <>
+                    <GameStatsBarCard
+                      teamGameStats={rightRail?.teamGameStats}
+                      awayTeam={away}
+                      homeTeam={home}
+                      awayStats={awayStats}
+                      homeStats={homeStats}
+                    />
+                  </>
+                )}
+                {activeTab === "boxscore" && (
+                  <BoxscoreSheet
                     awayTeam={away}
                     homeTeam={home}
                     awayStats={awayStats}
                     homeStats={homeStats}
+                    awayScratches={rightRail?.gameInfo?.awayTeam?.scratches}
+                    homeScratches={rightRail?.gameInfo?.homeTeam?.scratches}
                   />
-                </>
-              )}
-              {activeTab === "boxscore" && (
-                <BoxscoreSheet
-                  awayTeam={away}
-                  homeTeam={home}
-                  awayStats={awayStats}
-                  homeStats={homeStats}
-                  awayScratches={rightRail?.gameInfo?.awayTeam?.scratches}
-                  homeScratches={rightRail?.gameInfo?.homeTeam?.scratches}
-                />
-              )}
-              {activeTab === "shotmap" &&
-                (playByPlay ? (
-                  <RinkShotMap playByPlay={playByPlay} />
-                ) : pbpLoading ? (
-                  <Skeleton className="h-52" />
-                ) : (
-                  <p>Shot map unavailable.</p>
-                ))}
-            </>
-          )}
+                )}
+                {activeTab === "shotmap" &&
+                  (playByPlay ? (
+                    <RinkShotMap playByPlay={playByPlay} />
+                  ) : pbpLoading ? (
+                    <Skeleton className="h-52" />
+                  ) : (
+                    <p>Shot map unavailable.</p>
+                  ))}
+              </>
+            )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>

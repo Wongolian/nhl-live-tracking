@@ -4,6 +4,7 @@ import { Manrope, Space_Grotesk } from "next/font/google";
 import { GoalAlertWatcher } from "@/components/layout/goal-alert-watcher";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import "./globals.css";
+import "./match.css";
 
 const display = Space_Grotesk({
   subsets: ["latin"],

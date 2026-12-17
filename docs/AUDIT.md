@@ -2,6 +2,13 @@
 
 Reviewed against the bundled Web Interface Guidelines and Vercel React best practices. Production browser checks used headless Edge on Windows. The 375px and 1440px route sweep covered Game day, the directory, team and player details, standings, Game Center, fantasy, watchlist, EDGE, leaders, compare, news, Multi-View and playoffs. No document-width overflow was observed. The widget was also checked at 1920 × 480.
 
+## Game detail checks
+
+- `components/game/game-detail-dialog.tsx:100` — The named shadcn dialog keeps its close control and score panel accessible while the event feed scrolls. Tested Escape from the widget and navigation from a matchup into Game Center.
+- `components/game/game-center-client.tsx:142` — Opening the overview no longer requests play-by-play. Shot map, play-by-play and shifts request it on demand.
+- `components/game/scoring-summary.tsx:234` — Opening a replay requests player metadata and loads the tracking component. The production check for game 2026020547 reached the replay controls.
+- `components/game/game-center-client.tsx:234` — The six section choices wrap into two rows on phones so an active deep link stays visible.
+
 ## Findings and changes
 
 - `components/scoreboard/game-card.tsx:70` — The quick-view layer intercepted favorite clicks. The crest and score layers now pass through pointer events while the stars retain their own targets.

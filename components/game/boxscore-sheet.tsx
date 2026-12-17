@@ -28,6 +28,7 @@ import type {
   NhlTeamBoxscoreStats,
   NhlTeamSummary,
 } from "@/lib/nhl";
+import { jersey } from "@/lib/jersey";
 import { cn } from "@/lib/utils";
 
 type SheetSortKey =
@@ -136,7 +137,7 @@ function SkaterGroupTable({
                     }
                     className={cn(
                       "px-1.5 text-right",
-                      idx === SHEET_COLS.length - 1 && "pr-4"
+                      idx === SHEET_COLS.length - 1 && "pr-4",
                     )}
                   >
                     <button
@@ -146,7 +147,7 @@ function SkaterGroupTable({
                         "inline-flex cursor-pointer items-center gap-0.5 rounded px-1 py-0.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         isActive
                           ? "font-bold text-foreground"
-                          : "text-muted-foreground hover:text-foreground"
+                          : "text-muted-foreground hover:text-foreground",
                       )}
                     >
                       <span>{col.label}</span>
@@ -197,7 +198,7 @@ function SkaterGroupTable({
                       ? "text-success"
                       : (p.plusMinus ?? 0) < 0
                         ? "text-destructive"
-                        : "text-muted-foreground"
+                        : "text-muted-foreground",
                   )}
                 >
                   {formatPlusMinus(p.plusMinus)}
@@ -351,71 +352,80 @@ export function BoxscoreSheet({
   const activeScratches =
     selectedSide === "away" ? awayScratches : homeScratches;
 
+  const skaters = [
+    ...(activeStats?.forwards ?? []),
+    ...(activeStats?.defense ?? []),
+  ];
+  const activeTeam = selectedSide === "away" ? awayTeam : homeTeam;
   return (
-    <div className="min-w-0 space-y-4">
-      {/* NHL.com Game Sheet Header + Team Segmented Switcher */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-base font-bold tracking-tight text-foreground">
-            Game Sheet
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Click any stat column to sort • Click any player for their profile
-          </p>
-        </div>
-
-        <div
-          role="group"
-          aria-label="Select team boxscore"
-          className="inline-grid w-full grid-cols-2 rounded-xl border border-border bg-muted/60 p-1 sm:w-auto sm:min-w-72.5"
-        >
-          {[
-            { side: "away" as const, team: awayTeam },
-            { side: "home" as const, team: homeTeam },
-          ].map(({ side, team }) => {
-            const active = selectedSide === side;
+    <div
+      className="mc-sheet min-w-0 space-y-4"
+      style={jersey(activeTeam?.abbrev)}
+    >
+      {" "}
+      <div role="group" aria-label="Select team boxscore" className="mc-pick">
+        {[
+          { side: "away" as const, team: awayTeam },
+          { side: "home" as const, team: homeTeam },
+        ].map(({ side, team }) => {
+          const active = selectedSide === side;
+          return (
+            <button
+              key={side}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setSelectedSide(side)}
+              style={jersey(team?.abbrev)}
+            >
+              <TeamLogoBadge
+                abbrev={team?.abbrev}
+                logoUrl={team?.logo}
+                size="md"
+                alt=""
+              />
+              <span className="truncate">
+                {team?.commonName?.default ?? team?.abbrev ?? side}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {skaters.length > 0 && (
+        <div className="mc-leaders">
+          {(["points", "sog", "toi"] as const).map((stat) => {
+            const metric = (p: NhlBoxscoreSkater) =>
+              stat === "toi" ? parseToiSeconds(p.toi) : (p[stat] ?? 0);
+            const best = skaters.reduce((a, b) =>
+              metric(a) >= metric(b) ? a : b,
+            );
+            if (!metric(best)) return null;
             return (
-              <button
-                key={side}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setSelectedSide(side)}
-                className={cn(
-                  "inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-xs font-bold transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  active
-                    ? "bg-foreground text-background shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
+              <Link
+                key={stat}
+                prefetch={false}
+                href={"/player/" + best.playerId}
               >
-                <TeamLogoBadge
-                  abbrev={team?.abbrev}
-                  logoUrl={team?.logo}
-                  size="xs"
-                  alt={team?.abbrev ?? side}
-                />
-                <span className="truncate">
-                  {team?.commonName?.default ?? team?.abbrev}
-                </span>
-              </button>
+                <small>
+                  {{ points: "Points", sog: "Shots", toi: "Ice time" }[stat]}
+                </small>
+                <b>{best[stat]}</b>
+                <span>{best.name?.default ?? best.sweaterNumber}</span>
+              </Link>
             );
           })}
         </div>
-      </div>
-
+      )}
       <SkaterGroupTable
         label="Forwards"
         skaters={activeStats?.forwards ?? []}
         showPosition
       />
-
       <SkaterGroupTable
         label="Defensemen"
         skaters={activeStats?.defense ?? []}
         showPosition={false}
       />
-
       <GoalieGroupTable goalies={activeStats?.goalies ?? []} />
-
       {activeScratches.length > 0 && (
         <Card>
           <CardContent className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 text-xs">

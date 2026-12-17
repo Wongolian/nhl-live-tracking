@@ -3,9 +3,12 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
+import { useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import useSWR from "swr";
+import { playByPlayKey } from "@/lib/cacheKeys";
+import { jsonFetcher } from "@/lib/fetcher";
+import { jersey } from "@/lib/jersey";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPeriodLabel } from "@/lib/gameStatus";
 import { getGoalScorerName, getGoalTeamAbbrev } from "@/lib/game-helpers";
@@ -14,11 +17,8 @@ import type {
   NhlLandingResponse,
   NhlPlayByPlayResponse,
   NhlScoringPeriodBlock,
-  NhlShiftEntry,
   NhlTeamSummary,
 } from "@/lib/nhl";
-import { getTeamBarColor, getTeamLogoUrl } from "@/lib/teams";
-import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { GoalClipDialog } from "./goal-clip-dialog";
 
 const GoalSequenceVisualizer = dynamic(
@@ -27,17 +27,17 @@ const GoalSequenceVisualizer = dynamic(
   {
     ssr: false,
     loading: () => <Skeleton className="h-64 w-full rounded-xl" />,
-  }
+  },
 );
 
 function getPeriodHeading(
   periodBlock: NhlScoringPeriodBlock,
-  fallbackIndex: number
+  fallbackIndex: number,
 ): string {
   return formatPeriodLabel(
     periodBlock.periodDescriptor,
     fallbackIndex + 1,
-    "long"
+    "long",
   );
 }
 
@@ -64,28 +64,7 @@ function groupFallbackGoals(goals: NhlGoal[] = []): NhlScoringPeriodBlock[] {
 
 function formatShotLabel(raw?: string): string {
   if (!raw) return "—";
-  return raw
-    .replaceAll("-", " ")
-    .replace(/\b\w/g, (ch) => ch.toUpperCase());
-}
-
-function getScoreBadgeText(
-  g: NhlGoal,
-  awayAbbrev?: string,
-  homeAbbrev?: string
-): string {
-  const away = g.awayScore ?? 0;
-  const home = g.homeScore ?? 0;
-  if (away === home) return `${away}-${home} TIE`;
-  const leading =
-    (typeof g.leadingTeamAbbrev === "string"
-      ? g.leadingTeamAbbrev
-      : g.leadingTeamAbbrev?.default) ??
-    (away > home ? awayAbbrev : homeAbbrev) ??
-    "";
-  const high = Math.max(away, home);
-  const low = Math.min(away, home);
-  return leading ? `${high}-${low} ${leading}` : `${away}-${home}`;
+  return raw.replaceAll("-", " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
 interface ScoringSummaryProps {
@@ -94,8 +73,6 @@ interface ScoringSummaryProps {
   fallbackGoals?: NhlGoal[];
   awayTeam?: NhlTeamSummary | null;
   homeTeam?: NhlTeamSummary | null;
-  playByPlay?: NhlPlayByPlayResponse | null;
-  shifts?: NhlShiftEntry[];
 }
 
 export function ScoringSummary({
@@ -104,226 +81,176 @@ export function ScoringSummary({
   fallbackGoals = [],
   awayTeam,
   homeTeam,
-  playByPlay,
-  shifts = [],
 }: ScoringSummaryProps) {
-  const isDark = useIsDarkTheme();
+  const [period, setPeriod] = useState(-1);
   const periods: NhlScoringPeriodBlock[] =
     landing?.summary?.scoring && landing.summary.scoring.length > 0
       ? landing.summary.scoring
       : groupFallbackGoals(fallbackGoals);
 
+  const selected = period < periods.length ? period : -1;
+  const count = periods.reduce((sum, b) => sum + (b.goals?.length ?? 0), 0);
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between gap-2 pb-3">
-        <CardTitle className="text-base font-bold">Scoring</CardTitle>
-        <span className="text-xs font-medium text-muted-foreground">
-          {awayTeam?.abbrev} @ {homeTeam?.abbrev}
-        </span>
-      </CardHeader>
-
-      <Separator />
-
-      <CardContent className="space-y-5 pt-4">
-        {periods.length === 0 ? (
-          <p className="py-6 text-center text-xs text-muted-foreground">
-            No goals scored yet.
-          </p>
-        ) : (
-          periods.map((block, idx) => {
-            const heading = getPeriodHeading(block, idx);
-            const goals = block.goals ?? [];
-
-            return (
-              <div key={`${heading}-${idx}`} className="space-y-2.5">
-                <div className="flex items-center justify-between border-b border-border/70 pb-1.5">
-                  <h4 className="text-xs font-bold tracking-tight text-foreground">
-                    {heading}
-                  </h4>
-                  <span className="text-[0.6875rem] font-medium tabular-nums text-muted-foreground">
-                    {goals.length} {goals.length === 1 ? "goal" : "goals"}
-                  </span>
-                </div>
-
-                {goals.length === 0 ? (
-                  <p className="py-2 text-xs text-muted-foreground">
-                    No goals in this period.
-                  </p>
-                ) : (
-                  <div className="space-y-2.5">
-                    {goals.map((g, gIdx) => {
-                      const teamCode = getGoalTeamAbbrev(g);
-                      const brandColor = getTeamBarColor(
-                        teamCode,
-                        isDark,
-                        "#525252"
-                      );
-
-                      const fullScorerName =
-                        g.firstName?.default && g.lastName?.default
-                          ? `${g.firstName.default} ${g.lastName.default}`
-                          : (getGoalScorerName(g) ?? "Goal");
-                      const goalCount =
-                        g.goalsToDate != null ? ` (${g.goalsToDate})` : "";
-
-                      const assistsList = (g.assists ?? [])
-                        .map((a) => {
-                          const label = a.name?.default ?? a.playerName?.default;
-                          if (!label) return null;
-                          return a.assistsToDate != null
-                            ? `${label} (${a.assistsToDate})`
-                            : label;
-                        })
-                        .filter((v): v is string => Boolean(v));
-
-                      const headshot = g.headshot ?? g.playerHeadshot ?? "";
-                      const logo =
-                        getTeamLogoUrl(teamCode, isDark ? "dark" : "light") ||
-                        (teamCode === awayTeam?.abbrev
-                          ? awayTeam?.logo
-                          : homeTeam?.logo);
-
-                      const strengthTag =
-                        g.strength && g.strength !== "ev"
-                          ? g.strength.toUpperCase()
-                          : g.goalModifier === "empty-net"
-                            ? "EN"
-                            : null;
-
-                      const scoreText = getScoreBadgeText(
-                        g,
-                        awayTeam?.abbrev,
-                        homeTeam?.abbrev
-                      );
-
-                      return (
-                        <div
-                          key={g.eventId ?? `${heading}-${gIdx}`}
-                          style={{ borderLeftColor: brandColor }}
-                          className="rounded-xl border border-border border-l-4 bg-card p-3"
-                        >
-                          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                          {/* Left: Scorer + assists */}
-                          <div className="flex min-w-0 flex-1 items-center gap-3">
-                            <Avatar
-                              className="size-14 shrink-0 border-2"
-                              style={{
-                                borderColor: `${brandColor}77`,
-                                backgroundColor: `${brandColor}1a`,
-                              }}
-                            >
-                              <AvatarImage
-                                src={headshot || logo}
-                                alt={fullScorerName}
-                                className={
-                                  headshot
-                                    ? "object-cover"
-                                    : "object-contain p-1.5"
-                                }
-                              />
-                              <AvatarFallback>{teamCode}</AvatarFallback>
-                            </Avatar>
-
-                            <div className="min-w-0 flex-1 space-y-0.5">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                {g.playerId ? (
-                                  <Link
-                                    href={`/player/${g.playerId}`}
-                                    className="truncate text-sm font-bold tracking-tight text-foreground hover:text-primary hover:underline sm:text-base"
-                                  >
-                                    {fullScorerName}
-                                  </Link>
-                                ) : (
-                                  <span className="truncate text-sm font-bold tracking-tight text-foreground sm:text-base">
-                                    {fullScorerName}
-                                  </span>
-                                )}
-                                {goalCount && (
-                                  <span className="text-xs font-medium tabular-nums text-muted-foreground">
-                                    {goalCount}
-                                  </span>
-                                )}
-                                {strengthTag && (
-                                  <Badge
-                                    variant={
-                                      strengthTag === "PPG" ||
-                                      strengthTag === "PP"
-                                        ? "live-solid"
-                                        : "warning"
-                                    }
-                                    className="px-1.5 py-0 text-[0.625rem]"
-                                  >
-                                    {strengthTag}
-                                  </Badge>
-                                )}
-                              </div>
-
-                              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                <span
-                                  aria-hidden="true"
-                                  className="size-2 shrink-0 rounded-full"
-                                  style={{ backgroundColor: brandColor }}
-                                />
-                                <span className="truncate">
-                                  {assistsList.length > 0
-                                    ? assistsList.join(", ")
-                                    : "Unassisted"}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Right: NHL.com Score / Time / Shot stat tiles + circular Play button */}
-                          <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end">
-                            <div className="grid flex-1 grid-cols-3 gap-1.5 sm:flex-none">
-                              <div className="rounded-lg bg-muted/65 px-2.5 py-1.5 text-center sm:min-w-19.5">
-                                <div className="text-xs font-bold tabular-nums text-foreground">
-                                  {scoreText}
-                                </div>
-                                <div className="text-[0.625rem] text-muted-foreground">
-                                  Score
-                                </div>
-                              </div>
-
-                              <div className="rounded-lg bg-muted/65 px-2.5 py-1.5 text-center sm:min-w-16.5">
-                                <div className="text-xs font-bold tabular-nums text-foreground">
-                                  {g.timeInPeriod ?? "—"}
-                                </div>
-                                <div className="text-[0.625rem] text-muted-foreground">
-                                  Time
-                                </div>
-                              </div>
-
-                              <div className="rounded-lg bg-muted/65 px-2.5 py-1.5 text-center sm:min-w-17">
-                                <div className="truncate text-xs font-bold text-foreground">
-                                  {formatShotLabel(g.shotType)}
-                                </div>
-                                <div className="text-[0.625rem] text-muted-foreground">
-                                  Shot
-                                </div>
-                              </div>
-                            </div>
-
-                            <GoalClipDialog goal={g} variant="circle" />
-                          </div>
-                          </div>
-
-                          <GoalSequenceVisualizer
-                            gameId={gameId ?? landing?.id}
-                            goal={g}
-                            playByPlay={playByPlay}
-                            shifts={shifts}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })
+    <section className="mc-events">
+      <header>
+        <h2>
+          Goals <span>{count}</span>
+        </h2>
+        {periods.length > 1 && (
+          <div role="group" aria-label="Scoring period">
+            <button
+              aria-pressed={selected === -1}
+              onClick={() => setPeriod(-1)}
+            >
+              All
+            </button>
+            {periods.map((b, i) => (
+              <button
+                key={i}
+                aria-pressed={selected === i}
+                onClick={() => setPeriod(i)}
+              >
+                {formatPeriodLabel(b.periodDescriptor, i + 1)}
+              </button>
+            ))}
+          </div>
         )}
-      </CardContent>
-    </Card>
+      </header>
+      {!count && <p className="mc-muted">No goals yet.</p>}
+      {periods.map((b, i) => {
+        if (!count || (selected !== -1 && selected !== i)) return null;
+        const goals = b.goals ?? [];
+        if (!goals.length && selected === -1) return null;
+        return (
+          <div key={i} className="mc-period">
+            <h3>{getPeriodHeading(b, i)}</h3>
+            {!goals.length && (
+              <p className="mc-muted">No goals in this period.</p>
+            )}
+            {goals.map((g, j) => {
+              const code = getGoalTeamAbbrev(g);
+              const scorer =
+                g.firstName?.default && g.lastName?.default
+                  ? g.firstName.default + " " + g.lastName.default
+                  : (getGoalScorerName(g) ?? "Goal");
+              const assists = g.assists
+                ?.map((a) => {
+                  const label = a.name?.default ?? a.playerName?.default;
+                  return label
+                    ? label +
+                        (a.assistsToDate != null
+                          ? " (" + a.assistsToDate + ")"
+                          : "")
+                    : null;
+                })
+                .filter(Boolean)
+                .join(" · ");
+              const tag =
+                g.strength && g.strength !== "ev"
+                  ? g.strength.toUpperCase()
+                  : g.goalModifier === "empty-net"
+                    ? "EN"
+                    : null;
+              return (
+                <article
+                  key={g.eventId ?? j}
+                  className="mc-goal"
+                  style={jersey(code)}
+                >
+                  <div className="mc-stamp">
+                    <b>{g.timeInPeriod ?? "–"}</b>
+                    <small>{code}</small>
+                  </div>
+                  <Avatar>
+                    <AvatarImage src={g.headshot ?? g.playerHeadshot} alt="" />
+                    <AvatarFallback>{code}</AvatarFallback>
+                  </Avatar>
+                  <div className="mc-author">
+                    <h4>
+                      {g.playerId ? (
+                        <Link prefetch={false} href={"/player/" + g.playerId}>
+                          {scorer}
+                        </Link>
+                      ) : (
+                        scorer
+                      )}{" "}
+                      {g.goalsToDate != null && (
+                        <small>({g.goalsToDate})</small>
+                      )}
+                    </h4>
+                    <p>{assists || "Unassisted"}</p>
+                    {(tag || g.shotType) && (
+                      <small>
+                        {[tag, g.shotType && formatShotLabel(g.shotType)]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </small>
+                    )}
+                  </div>
+                  <div className="mc-result">
+                    {g.awayScore != null && g.homeScore != null && (
+                      <b
+                        aria-label={
+                          awayTeam?.abbrev +
+                          " " +
+                          g.awayScore +
+                          ", " +
+                          homeTeam?.abbrev +
+                          " " +
+                          g.homeScore
+                        }
+                      >
+                        {g.awayScore}–{g.homeScore}
+                      </b>
+                    )}
+                    <GoalClipDialog goal={g} variant="circle" />
+                  </div>
+                  {!!g.eventId && (
+                    <Replay
+                      gameId={gameId ?? landing?.id}
+                      goal={g}
+                      scorer={scorer}
+                    />
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+function Replay({
+  gameId,
+  goal,
+  scorer,
+}: {
+  gameId?: string | number;
+  goal: NhlGoal;
+  scorer: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const { data } = useSWR<NhlPlayByPlayResponse>(
+    open && gameId ? playByPlayKey(gameId) : null,
+    jsonFetcher,
+    { revalidateOnFocus: false, dedupingInterval: 15000 },
+  );
+  if (!gameId) return null;
+  return (
+    <div className="mc-replay">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={"2D Goal Replay for " + scorer}
+        onClick={() => setOpen((v) => !v)}
+      >
+        2D Goal Replay{" "}
+        {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+      </button>
+      {open && (
+        <GoalSequenceVisualizer gameId={gameId} goal={goal} playByPlay={data} />
+      )}
+    </div>
   );
 }

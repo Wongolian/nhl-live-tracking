@@ -1,30 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { jersey } from "@/lib/jersey";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { formatGaa, formatSavePct } from "@/lib/formatters";
 import { getBroadcastNetworks } from "@/lib/game-helpers";
 import {
   getFinalPeriodLabel,
   isGameFinished,
   isGameLive,
-  PERIOD_NAMES,
 } from "@/lib/gameStatus";
 import type {
   NhlLandingResponse,
-  NhlLinescorePeriod,
   NhlRightRailOfficial,
   NhlRightRailResponse,
   NhlRightRailTeamStat,
@@ -33,15 +22,6 @@ import type {
 } from "@/lib/nhl";
 import { getDistinctTeamBarColors, getTeamBarColor } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
-import { cn } from "@/lib/utils";
-
-function periodLabel(p: NhlLinescorePeriod, idx: number): string {
-  const type = p.periodDescriptor?.periodType;
-  if (type === "SO") return "SO";
-  if (type === "OT") return "OT";
-  const num = p.periodDescriptor?.number ?? idx + 1;
-  return PERIOD_NAMES[num] ?? `P${num}`;
-}
 
 function officialName(o: NhlRightRailOfficial): string {
   const name = o.fullName?.default ?? o.default ?? "";
@@ -51,7 +31,7 @@ function officialName(o: NhlRightRailOfficial): string {
 
 function sumBoxStat(
   stats: NhlTeamBoxscoreStats | undefined,
-  field: "pim" | "hits" | "blockedShots" | "giveaways" | "takeaways"
+  field: "pim" | "hits" | "blockedShots" | "giveaways" | "takeaways",
 ): number {
   if (!stats) return 0;
   const skaters = [...(stats.forwards ?? []), ...(stats.defense ?? [])];
@@ -80,7 +60,7 @@ function buildGameStatRows(
   awayTeam?: NhlTeamSummary | null,
   homeTeam?: NhlTeamSummary | null,
   awayStats?: NhlTeamBoxscoreStats,
-  homeStats?: NhlTeamBoxscoreStats
+  homeStats?: NhlTeamBoxscoreStats,
 ): StatBarDisplayRow[] {
   if (teamGameStats && teamGameStats.length > 0) {
     const byCat = new Map(teamGameStats.map((s) => [s.category, s]));
@@ -186,7 +166,7 @@ export function GameStatsBarCard({
   const [awayColor, homeColor] = getDistinctTeamBarColors(
     awayTeam?.abbrev,
     homeTeam?.abbrev,
-    isDark
+    isDark,
   );
 
   const rows = buildGameStatRows(
@@ -194,155 +174,94 @@ export function GameStatsBarCard({
     awayTeam,
     homeTeam,
     awayStats,
-    homeStats
+    homeStats,
   );
-  if (rows.length === 0) return null;
+  if (rows.length === 0)
+    return <p className="mc-muted">Team stats are pending.</p>;
 
   return (
-    <Card>
-      <CardHeader className="pb-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="h-3.5 w-1 shrink-0 rounded-full"
-              style={{ backgroundColor: awayColor }}
-            />
-            <span className="text-xs font-extrabold tracking-tight text-foreground">
-              {awayTeam?.abbrev}
-            </span>
-          </div>
-
-          <CardTitle className="text-sm font-bold">Game Stats</CardTitle>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-extrabold tracking-tight text-foreground">
-              {homeTeam?.abbrev}
-            </span>
-            <span
-              aria-hidden="true"
-              className="h-3.5 w-1 shrink-0 rounded-full"
-              style={{ backgroundColor: homeColor }}
-            />
-          </div>
+    <section className="mc-stats">
+      <header>
+        <h2>Team comparison</h2>
+        <div>
+          {[awayTeam, homeTeam].map((t, i) => (
+            <b
+              key={i}
+              style={{
+                ...jersey(t?.abbrev),
+                borderColor: i === 0 ? awayColor : homeColor,
+              }}
+            >
+              {t?.abbrev}
+            </b>
+          ))}
         </div>
-      </CardHeader>
-
-      <Separator />
-
-      <CardContent className="space-y-3.5 pt-3.5">
+      </header>
+      <div className="mc-gauges">
         {rows.map((row) => {
-          const total = row.awayNum + row.homeNum;
-          const awayPct = total > 0 ? Math.round((row.awayNum / total) * 100) : 50;
-          const homePct = 100 - awayPct;
-
+          const pct = row.label.includes("%");
+          const limit = pct ? 100 : Math.max(1, row.awayNum + row.homeNum);
           return (
-            <div key={row.label} className="space-y-1">
-              <div className="grid grid-cols-[1fr_auto_1fr] items-baseline gap-2">
-                <span
-                  className={cn(
-                    "text-sm tabular-nums",
-                    row.awayNum >= row.homeNum
-                      ? "font-extrabold text-foreground"
-                      : "font-semibold text-muted-foreground"
-                  )}
-                >
+            <div className="mc-measure" key={row.label}>
+              <svg viewBox="0 0 120 64" aria-hidden="true">
+                {[awayColor, homeColor].map((color, i) => {
+                  const value = i === 0 ? row.awayNum : row.homeNum;
+                  const fill = Number.isFinite(value)
+                    ? Math.min(100, Math.max(0, (100 * value) / limit))
+                    : 0;
+                  const path =
+                    i === 0
+                      ? "M 7 59 A 53 53 0 0 1 113 59"
+                      : "M 99 59 A 39 39 0 0 0 21 59";
+                  return (
+                    <g key={i} fill="none" strokeWidth={9}>
+                      <path d={path} stroke="var(--border)" />
+                      <path
+                        d={path}
+                        pathLength="100"
+                        stroke={color}
+                        strokeDasharray={fill + " 100"}
+                      />
+                    </g>
+                  );
+                })}
+              </svg>
+              <strong>{row.label}</strong>
+              <div>
+                <b>
+                  <span className="sr-only">{awayTeam?.abbrev} </span>
                   {row.awayDisplay}
-                </span>
-                <span className="text-center text-[0.6875rem] font-medium text-muted-foreground">
-                  {row.label}
-                </span>
-                <span
-                  className={cn(
-                    "text-right text-sm tabular-nums",
-                    row.homeNum >= row.awayNum
-                      ? "font-extrabold text-foreground"
-                      : "font-semibold text-muted-foreground"
-                  )}
-                >
+                  <small>{row.awaySub}</small>
+                </b>
+                <b>
+                  <span className="sr-only">{homeTeam?.abbrev} </span>
                   {row.homeDisplay}
-                </span>
+                  <small>{row.homeSub}</small>
+                </b>
               </div>
-
-              {/* Dual-color NHL split bar */}
-              <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                <div
-                  className="h-full transition-all duration-300"
-                  style={{
-                    width: `${total > 0 ? awayPct : 0}%`,
-                    backgroundColor: awayColor,
-                  }}
-                />
-                <div className="w-0.5 shrink-0 bg-card" />
-                <div
-                  className="h-full transition-all duration-300"
-                  style={{
-                    width: `${total > 0 ? homePct : 0}%`,
-                    backgroundColor: homeColor,
-                  }}
-                />
-              </div>
-
-              {(row.awaySub || row.homeSub) && (
-                <div className="flex items-center justify-between text-[0.625rem] font-medium tabular-nums text-muted-foreground">
-                  <span>{row.awaySub ?? ""}</span>
-                  <span>{row.homeSub ?? ""}</span>
-                </div>
-              )}
             </div>
           );
         })}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }
-
 export function GameRightRail({
   landing,
   rightRail,
   awayTeam,
   homeTeam,
-  awayStats,
-  homeStats,
+
   isUpcoming,
 }: {
   landing: NhlLandingResponse | null;
   rightRail: NhlRightRailResponse | null;
   awayTeam?: NhlTeamSummary | null;
   homeTeam?: NhlTeamSummary | null;
-  awayStats?: NhlTeamBoxscoreStats;
-  homeStats?: NhlTeamBoxscoreStats;
+
   isUpcoming: boolean;
 }) {
   const isDark = useIsDarkTheme();
-  const [periodView, setPeriodView] = useState<"goals" | "shots">("goals");
-  const [awayColor, homeColor] = getDistinctTeamBarColors(
-    awayTeam?.abbrev,
-    homeTeam?.abbrev,
-    isDark
-  );
-
-  const linescorePeriods =
-    rightRail?.linescore?.byPeriod ?? landing?.summary?.linescore?.byPeriod ?? [];
-  const awayTotalGoals =
-    rightRail?.linescore?.totals?.away ??
-    landing?.summary?.linescore?.totals?.away ??
-    awayTeam?.score ??
-    0;
-  const homeTotalGoals =
-    rightRail?.linescore?.totals?.home ??
-    landing?.summary?.linescore?.totals?.home ??
-    homeTeam?.score ??
-    0;
-
-  const shotsByPeriod = rightRail?.shotsByPeriod ?? [];
-  const totalAwayShots =
-    awayTeam?.sog ??
-    shotsByPeriod.reduce((acc, p) => acc + (p.away ?? 0), 0);
-  const totalHomeShots =
-    homeTeam?.sog ??
-    shotsByPeriod.reduce((acc, p) => acc + (p.home ?? 0), 0);
-
   const seriesGames =
     rightRail?.seasonSeries && rightRail.seasonSeries.length > 0
       ? rightRail.seasonSeries
@@ -378,135 +297,7 @@ export function GameRightRail({
   const homeCoach = rightRail?.gameInfo?.homeTeam?.headCoach?.default;
 
   return (
-    <aside className="space-y-4 lg:sticky lg:top-36.5">
-      {/* 1. Combined Linescore & Shots On Goal by Period */}
-      {!isUpcoming &&
-        (linescorePeriods.length > 0 || shotsByPeriod.length > 0) &&
-        (() => {
-          const activeView =
-            periodView === "shots" && shotsByPeriod.length > 0
-              ? "shots"
-              : linescorePeriods.length > 0
-                ? "goals"
-                : "shots";
-          const periods =
-            activeView === "shots" ? shotsByPeriod : linescorePeriods;
-          const awayTotal =
-            activeView === "shots" ? totalAwayShots : awayTotalGoals;
-          const homeTotal =
-            activeView === "shots" ? totalHomeShots : homeTotalGoals;
-
-          return (
-            <Card className="overflow-hidden">
-              <CardHeader className="flex flex-row items-center justify-between gap-2 px-4 pt-3 pb-2">
-                <CardTitle className="text-sm font-bold">
-                  {activeView === "shots" ? "Shots On Goal" : "Linescore"}
-                </CardTitle>
-                {linescorePeriods.length > 0 && shotsByPeriod.length > 0 && (
-                  <ToggleGroup
-                    type="single"
-                    variant="outline"
-                    size="sm"
-                    value={activeView}
-                    onValueChange={(val) => {
-                      if (val === "goals" || val === "shots") {
-                        setPeriodView(val);
-                      }
-                    }}
-                  >
-                    <ToggleGroupItem
-                      value="goals"
-                      className="h-6 px-2 text-[0.6875rem] font-semibold"
-                    >
-                      Goals
-                    </ToggleGroupItem>
-                    <ToggleGroupItem
-                      value="shots"
-                      className="h-6 px-2 text-[0.6875rem] font-semibold"
-                    >
-                      Shots
-                    </ToggleGroupItem>
-                  </ToggleGroup>
-                )}
-              </CardHeader>
-              <CardContent className="px-0 pt-0 pb-2">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead className="pl-4">Team</TableHead>
-                      {periods.map((p, idx) => (
-                        <TableHead key={idx} className="text-center">
-                          {periodLabel(p, idx)}
-                        </TableHead>
-                      ))}
-                      <TableHead className="pr-4 text-right font-bold text-foreground">
-                        T
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {[
-                      {
-                        team: awayTeam,
-                        color: awayColor,
-                        total: awayTotal,
-                        side: "away" as const,
-                      },
-                      {
-                        team: homeTeam,
-                        color: homeColor,
-                        total: homeTotal,
-                        side: "home" as const,
-                      },
-                    ].map(({ team, color, total, side }) => (
-                      <TableRow key={side}>
-                        <TableCell className="pl-4">
-                          <Link
-                            href={
-                              team?.abbrev ? `/teams/${team.abbrev}` : "/teams"
-                            }
-                            className="inline-flex items-center gap-2 font-bold text-foreground hover:text-primary"
-                          >
-                            <span
-                              aria-hidden="true"
-                              className="h-3.5 w-1 shrink-0 rounded-full"
-                              style={{ backgroundColor: color }}
-                            />
-                            <span>{team?.abbrev}</span>
-                          </Link>
-                        </TableCell>
-                        {periods.map((p, idx) => (
-                          <TableCell
-                            key={idx}
-                            className="text-center tabular-nums text-muted-foreground"
-                          >
-                            {p[side] ?? "—"}
-                          </TableCell>
-                        ))}
-                        <TableCell className="pr-4 text-right text-sm font-extrabold tabular-nums text-foreground">
-                          {total}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          );
-        })()}
-
-      {/* 3. Full Game Stats Comparison (SOG, FO%, PP%, PIM, Hits, Blocks, GV, TK) */}
-      {!isUpcoming && (
-        <GameStatsBarCard
-          teamGameStats={rightRail?.teamGameStats}
-          awayTeam={awayTeam}
-          homeTeam={homeTeam}
-          awayStats={awayStats}
-          homeStats={homeStats}
-        />
-      )}
-
-      {/* Upcoming Team Averages */}
+    <aside className="mc-notes">
       {isUpcoming && (awayTotals || homeTotals) && (
         <Card>
           <CardHeader className="pb-3">
@@ -634,9 +425,7 @@ export function GameRightRail({
             </dd>
 
             <dt className="font-medium text-muted-foreground">Networks</dt>
-            <dd className="font-medium text-foreground">
-              {networks || "TBD"}
-            </dd>
+            <dd className="font-medium text-foreground">{networks || "TBD"}</dd>
 
             {(awayCoach || homeCoach) && (
               <>

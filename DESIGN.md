@@ -14,7 +14,11 @@ Game day features a single matchup over the remaining schedule, with a separate 
 
 ## League pages
 
-The club directory groups jersey tiles by division. Team and player profiles pair a crest or portrait with a team-colored header, a row of key numbers and a section index. Keep section navigation vertical on large displays and above the data on narrow screens. The Game Center moves summary statistics to the left on desktop. Leave long tables horizontally scrollable inside their own panels.
+The club directory groups jersey tiles by division. Team and player profiles pair a crest or portrait with a team-colored header, a row of key numbers and a section index. Keep section navigation vertical on large displays and above the data on narrow screens. Game Center pairs a period table with a scoring timeline and team comparison gauges. Counts use each team’s share of the combined total. Percentages use a fixed 100% scale. The outer arc represents the visiting club and the inner arc represents the home club. Leave long tables horizontally scrollable inside their own panels.
+
+## Game details
+
+The quick-view dialog keeps the score and the Game Center link visible beside a separately scrolling event feed. On phones, stack the score above the feed. The full page offers shareable sections through the `section` query parameter. Load the tracking replay only when a goal is expanded. Share matchup and event styles through `app/match.css` so the widget uses the same controls.
 
 ## Second screen
 

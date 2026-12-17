@@ -123,12 +123,12 @@
   background: var(--muted);
 }
 .studio [data-slot="card"]:not(.match),
-.quick-body [data-slot="card"] {
+.mc-contents [data-slot="card"] {
   box-shadow: none;
   border-radius: 12px;
 }
 .studio [data-slot="card-title"],
-.quick-body [data-slot="card-title"],
+.mc-contents [data-slot="card-title"],
 .site [data-slot="card-title"] {
   font:
     700 21px/1.08 var(--font-display),
@@ -144,7 +144,7 @@
   overscroll-behavior-x: contain;
 }
 .site [data-slot="table-head"],
-.quick-body th {
+.mc-contents th {
   background: var(--muted);
   color: var(--muted-foreground);
   letter-spacing: 0.06em;

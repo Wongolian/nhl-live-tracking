@@ -17,6 +17,12 @@ Install the locked dependencies with `npm ci`, then run `npm run dev` and open [
 
 [Favorite club](docs/favorite.png) · [All clubs](docs/clubs.png) · [Team hub](docs/toronto.png) · [Player profile](docs/player.png) · [News](docs/news.png)
 
+## Game details
+
+[Mobile Game Center](docs/game-mobile.png) · [Quick view](docs/quick-view.png) · [Mobile quick view](docs/quick-mobile.png) · [Box score](docs/box-score.png) · [Pregame comparison](docs/pregame.png)
+
+Select a period to filter goals or switch between goals and shots in the period table. Open Game Center to explore the shot map, momentum, game story, box score, play-by-play and shift chart. Share the current section by copying its URL.
+
 ## Second screen
 
 Open [/widget](http://localhost:3000/widget) in a browser source or on a second display. Use the arrows or swipe between pages. Tap a game to open its details. The layout measures the available space and adjusts when the display rotates or resizes.
