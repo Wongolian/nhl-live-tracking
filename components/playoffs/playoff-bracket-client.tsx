@@ -1,4 +1,5 @@
 "use client";
+import { jersey } from "@/lib/jersey";
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -145,8 +146,9 @@ function SeriesTeamRow({
 
   return (
     <div
+      style={jersey(team?.abbrev)}
       className={cn(
-        "flex items-center justify-between gap-2 px-2.5",
+        "ot-seed flex items-center justify-between gap-2 px-2.5",
         compact ? "py-1.5" : "py-2",
         isLoser && (isDark ? "opacity-50" : "opacity-75"),
       )}
@@ -637,8 +639,9 @@ export function PlayoffBracketClient({
         </select>
       </div>
       {champion && (
-        <div className="champ">
-          <Trophy />
+        <div className="champ" style={jersey(champion.abbrev)}>
+          <TeamLogoBadge abbrev={champion.abbrev} size="2xl" />
+          <Trophy aria-hidden="true" />
           <strong>{year} champions</strong>
           <Link href={"/teams/" + champion.abbrev}>
             {champion.name?.default ?? champion.abbrev} →

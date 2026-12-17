@@ -1,4 +1,5 @@
 "use client";
+import { jersey } from "@/lib/jersey";
 import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 
 import { useEffect, useMemo, useState } from "react";
@@ -458,6 +459,7 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
             {STARTER_PLAYERS.map((p) => (
               <button
                 key={p.id}
+                style={jersey(p.teamAbbrev)}
                 disabled={watchedIdSet.has(p.id)}
                 onClick={() => addWatchedPlayer(p)}
               >

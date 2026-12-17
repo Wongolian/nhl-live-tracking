@@ -2,7 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, Menu } from "lucide-react";
+import {
+  Menu,
+  Radio,
+  ListOrdered,
+  Shield,
+  Trophy,
+  Newspaper,
+  ChartNoAxesColumn,
+  Gauge,
+  Columns2,
+  Sparkles,
+  PanelsTopLeft,
+  Bookmark,
+  Monitor,
+  type LucideIcon,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,6 +25,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { jersey } from "@/lib/jersey";
+import { getTeamByAbbrev } from "@/lib/teams";
+import { useFavoriteTeam } from "@/lib/favorites";
+import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import { NAV_ITEMS } from "./nav-config";
 import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
@@ -36,6 +55,8 @@ const GoalAlertsPopover = dynamic(
   { ssr: false },
 );
 function Tools() {
+  const path = usePathname();
+  const [scores, openScores] = useState(false);
   const [search, show] = useState(false);
   const [alert, setAlert] = useState(false);
   const [settings, configure] = useState(false);
@@ -62,6 +83,20 @@ function Tools() {
         <span className="hidden md:inline">Search teams, players…</span>
         <kbd className="hidden rounded border px-1 text-xs lg:inline">⌘K</kbd>
       </Button>
+      {path !== "/" && (
+        <Dialog open={scores} onOpenChange={openScores}>
+          <DialogTrigger asChild>
+            <Button variant="outline" aria-label="Open scores">
+              <Radio aria-hidden="true" />
+              <span className="hidden sm:inline">Scores</span>
+            </Button>
+          </DialogTrigger>
+          <DialogContent aria-describedby={undefined} className="ot-panel">
+            <DialogTitle>Today’s games</DialogTitle>
+            {scores && <ScorePanel close={() => openScores(false)} />}
+          </DialogContent>
+        </Dialog>
+      )}
       {search && <QuickSearchDialog setOpen={show} />}
       <Dialog open={alert} onOpenChange={setAlert}>
         <DialogTrigger asChild>
@@ -92,73 +127,104 @@ function Tools() {
     </>
   );
 }
-import { CLOSE_QUICK_VIEW_EVENT } from "./score-ticker-bar";
+import { CLOSE_QUICK_VIEW_EVENT } from "./quick-view-event";
+const ScorePanel = dynamic(() =>
+  import("./score-panel").then((m) => m.ScorePanel),
+);
 
-const primary = ["/", "/standings", "/teams", "/leaders", "/news"];
+const sections: [string, string[], LucideIcon[]][] = [
+  [
+    "League",
+    ["/", "/multiview", "/standings", "/playoffs", "/teams", "/news"],
+    [Radio, PanelsTopLeft, ListOrdered, Trophy, Shield, Newspaper],
+  ],
+  [
+    "Analytics",
+    ["/leaders", "/edge", "/compare"],
+    [ChartNoAxesColumn, Gauge, Columns2],
+  ],
+  [
+    "Personal",
+    ["/fantasy", "/watchlist", "/widget"],
+    [Sparkles, Bookmark, Monitor],
+  ],
+];
 const links = [
   ...NAV_ITEMS,
   { href: "/watchlist", label: "Watchlist" },
-  { href: "/widget", label: "iCUE widget" },
+  { href: "/widget", label: "Display" },
 ];
-
 function dismiss() {
   window.dispatchEvent(new Event(CLOSE_QUICK_VIEW_EVENT));
 }
-
 export function AppHeader() {
-  const path = usePathname();
+  const path = usePathname(),
+    favorite = useFavoriteTeam();
   const active = (href: string) => path === href || path.startsWith(href + "/");
+  const logo = (
+    <Link href="/" onClick={dismiss} className="ot-logo" translate="no">
+      <svg
+        width="37"
+        height="37"
+        viewBox="0 0 40 40"
+        fill="none"
+        aria-hidden="true"
+      >
+        <g stroke="currentColor" strokeWidth="5" transform="rotate(36 20 20)">
+          <ellipse cx="20" cy="20" rx="13" ry="18" />
+          <path d="M20 11v18" />
+        </g>
+      </svg>
+      Overtime
+    </Link>
+  );
   return (
-    <header className="mast">
-      <div className="wrap flex h-16 items-center gap-4 lg:gap-10">
-        <Link
-          href="/"
-          onClick={dismiss}
-          className="wordmark"
-          aria-label="Rinkside scores"
-        >
-          <svg viewBox="0 0 50 36" width="42" aria-hidden="true">
-            <path
-              fill="currentColor"
-              d="M10 6h24v4H10zm-6 8h22v4H4zm-4 8h16v4H0z"
-            />
-            <g
-              transform="rotate(-22 31 18)"
-              fill="currentColor"
-              stroke="#0a1422"
-              strokeWidth="2"
-            >
-              <path d="M14 12v12a17 7 0 0 0 34 0V12" />
-              <ellipse cx="31" cy="12" rx="17" ry="7" />
-            </g>
-          </svg>
-          RINKSIDE
-        </Link>
-        <nav
-          aria-label="Main"
-          className="hidden h-full items-stretch gap-6 lg:flex"
-        >
-          {links
-            .filter((item) => primary.includes(item.href))
-            .map(({ href, label }) => (
-              <Link
-                key={href}
-                href={href}
-                onClick={dismiss}
-                aria-current={active(href) ? "page" : undefined}
-              >
-                {href === "/news" ? "News" : label}
-              </Link>
-            ))}
+    <>
+      <aside
+        className="ot-rail"
+        data-following={!!favorite}
+        style={jersey(favorite)}
+      >
+        {logo}
+        <nav aria-label="Primary">
+          {sections.map(([label, paths, icons]) => (
+            <section key={label}>
+              <h2>{label}</h2>
+              {paths.map((href, i) => {
+                const Icon = icons[i];
+                return (
+                  <Link
+                    prefetch={false}
+                    key={href}
+                    href={href}
+                    aria-current={active(href) ? "page" : undefined}
+                    onClick={dismiss}
+                  >
+                    <Icon size={18} aria-hidden="true" />
+                    {links.find((item) => item.href === href)?.label}
+                  </Link>
+                );
+              })}
+            </section>
+          ))}
         </nav>
-        <div className="mast-tools ml-auto flex items-center gap-1 sm:gap-2">
+        <Link
+          className="ot-club"
+          href={favorite ? "/teams/" + favorite : "/teams"}
+        >
+          {favorite ? <TeamLogoBadge abbrev={favorite} /> : <Shield />}
+          {favorite
+            ? (getTeamByAbbrev(favorite)?.commonName ?? favorite)
+            : "Choose a club"}
+        </Link>
+      </aside>
+      <header className="ot-head">
+        {logo}
+        <div className="ot-tools">
           <Tools />
           <DropdownMenu>
-            <DropdownMenuTrigger className="more" aria-label="All sections">
-              <Menu className="size-5 lg:hidden" />
-              <span className="hidden items-center gap-1 lg:flex">
-                More <ChevronDown size={14} />
-              </span>
+            <DropdownMenuTrigger className="ot-more" aria-label="All sections">
+              <Menu size={21} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
               <DropdownMenuGroup>
@@ -177,7 +243,7 @@ export function AppHeader() {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-      </div>
-    </header>
+      </header>
+    </>
   );
 }

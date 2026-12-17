@@ -15,17 +15,17 @@ export function PreGameWirePanel() {
     jsonFetcher,
     { refreshInterval: 900000, revalidateOnFocus: false },
   );
-  if (isLoading) return <Skeleton className="mt-8 h-56" />;
+  if (isLoading) return <Skeleton className="h-56" />;
   if (!data?.news?.length && !data?.transactions?.length) return null;
   return (
-    <section aria-label="League wire" className="mt-8">
+    <section aria-label="League wire" className="ot-wire">
       <div className="mb-4 flex items-center justify-between">
-        <h2>League Wire</h2>
+        <h2>Headlines</h2>
         <Link
           className="flex items-center gap-2 text-xs font-bold text-primary"
           href="/news"
         >
-          All coverage <ArrowRight size={15} />
+          All news <ArrowRight size={15} />
         </Link>
       </div>
       <div className="wire">

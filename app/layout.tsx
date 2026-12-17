@@ -1,18 +1,18 @@
 import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
-import { Inter, Barlow_Condensed } from "next/font/google";
+import { Manrope, Space_Grotesk } from "next/font/google";
 import { GoalAlertWatcher } from "@/components/layout/goal-alert-watcher";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import "./globals.css";
 
-const display = Barlow_Condensed({
+const display = Space_Grotesk({
   subsets: ["latin"],
-  weight: ["700", "800"],
+  weight: "700",
   variable: "--font-display",
   display: "swap",
 });
 
-const inter = Inter({
+const inter = Manrope({
   subsets: ["latin"],
   variable: "--font-inter",
   display: "swap",
@@ -20,15 +20,15 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "Rinkside - NHL Scoreboard & Game Center",
-    template: "%s - Rinkside",
+    default: "Overtime - NHL Scoreboard & Game Center",
+    template: "%s - Overtime",
   },
   description:
     "Clean, real-time NHL scoreboard, live boxscores, multi-game command center, player watchlist, NHL EDGE tracking, and playoff brackets.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Rinkside",
+    title: "Overtime",
   },
 };
 
@@ -37,8 +37,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#0a1422" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a1422" },
+    { media: "(prefers-color-scheme: light)", color: "#101015" },
+    { media: "(prefers-color-scheme: dark)", color: "#101015" },
   ],
 };
 

@@ -8,14 +8,14 @@ export default function Scores({ searchParams }: PageProps<"/">) {
       <Suspense
         fallback={
           <div aria-label="Loading scoreboard" aria-busy="true">
-            <div className="arena">
+            <div className="ot-agenda">
               <div className="wrap">
-                <h1>Scoreboard</h1>
+                <h1>Game day</h1>
               </div>
             </div>
-            <div className="wrap matches py-8">
+            <div className="wrap grid gap-3 py-8">
               {[1, 2, 3, 4].map((id) => (
-                <Skeleton key={id} className="h-60" />
+                <Skeleton key={id} className={id === 1 ? "h-80" : "h-24"} />
               ))}
             </div>
           </div>

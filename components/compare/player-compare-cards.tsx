@@ -1,4 +1,5 @@
 "use client";
+import { jersey } from "@/lib/jersey";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -306,10 +307,7 @@ export function PlayerSlotCard({
   return (
     <article
       className="opponent"
-      style={{
-        backgroundImage:
-          "linear-gradient(120deg," + teamColor + "99,transparent 68%)",
-      }}
+      style={{ ...jersey(teamAbbrev), borderColor: teamColor }}
     >
       <Avatar>
         <AvatarImage src={player.headshot} alt="" />
@@ -473,7 +471,7 @@ export function ComparisonMetricRow({
       <div className="grid grid-cols-2 gap-1">
         <div className="flex h-1.5 justify-end overflow-hidden rounded-l-full bg-muted/70">
           <div
-            className="h-full rounded-l-full transition-all duration-300"
+            className="h-full rounded-l-full"
             style={{
               width: hasA ? `${aPct}%` : "0%",
               backgroundColor: aColor,
@@ -483,7 +481,7 @@ export function ComparisonMetricRow({
         </div>
         <div className="flex h-1.5 justify-start overflow-hidden rounded-r-full bg-muted/70">
           <div
-            className="h-full rounded-r-full transition-all duration-300"
+            className="h-full rounded-r-full"
             style={{
               width: hasB ? `${bPct}%` : "0%",
               backgroundColor: bColor,

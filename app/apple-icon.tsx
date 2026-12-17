@@ -12,7 +12,7 @@ export default function AppleIcon() {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        background: "#0a1422",
+        background: "#101015",
       }}
     >
       <div
@@ -20,7 +20,7 @@ export default function AppleIcon() {
           width: 138,
           height: 95,
           display: "flex",
-          background: "#c1ff50",
+          background: "#beabff",
           borderRadius: "50%",
           transform: "rotate(-22deg)",
         }}
@@ -29,8 +29,8 @@ export default function AppleIcon() {
           style={{
             width: 138,
             height: 65,
-            background: "#c1ff50",
-            border: "7px solid #0a1422",
+            background: "#beabff",
+            border: "7px solid #101015",
             borderRadius: "50%",
           }}
         />

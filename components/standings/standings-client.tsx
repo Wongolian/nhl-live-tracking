@@ -1,4 +1,6 @@
 "use client";
+import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
+import { jersey } from "@/lib/jersey";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -71,8 +73,10 @@ export function StandingsClient() {
           {league.slice(0, 3).map((t) => (
             <Link
               key={t.leagueSequence}
+              style={jersey(t.teamAbbrev.default)}
               href={"/teams/" + t.teamAbbrev.default}
             >
+              <TeamLogoBadge size="xl" abbrev={t.teamAbbrev.default} />
               <b>#{t.leagueSequence}</b>
               <strong>{t.teamName.default}</strong>
               <span>{t.points} PTS</span>

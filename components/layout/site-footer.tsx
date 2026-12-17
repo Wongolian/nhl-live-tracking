@@ -6,7 +6,7 @@ export function SiteFooter() {
     <footer className="mt-12 border-t bg-card">
       <div className="wrap flex flex-wrap items-center justify-between gap-5 py-8 text-xs text-muted-foreground">
         <p>
-          <strong className="text-foreground">Rinkside</strong> &nbsp; / &nbsp;
+          <strong className="text-foreground">Overtime</strong> &nbsp; / &nbsp;
           Data from NHL and ESPN
         </p>
         <nav className="flex flex-wrap gap-4" aria-label="Explore">

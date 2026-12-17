@@ -145,7 +145,7 @@ export function QuickSearchDialog({
           <div className="flex items-center gap-2 border-b border-border px-3.5 py-2.5">
             <Search className="size-4 shrink-0 text-muted-foreground" />
             <Input
-              aria-label="Search Rinkside"
+              aria-label="Search Overtime"
               role="combobox"
               aria-expanded={open}
               aria-controls="quick-search-results"

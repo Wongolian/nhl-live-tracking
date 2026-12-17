@@ -65,16 +65,15 @@ export function ScoreboardToolbar({
   }
   return (
     <>
-      <section className="arena">
+      <section className="ot-agenda">
         <div className="wrap">
-          <div className="kicker">
-            NHL &nbsp; / &nbsp;{" "}
+          <div className="ot-date">
             {selected
               ? formatSlateHeading(selected) + ", " + selected.slice(0, 4)
               : "Today"}
           </div>
-          <h1>Scoreboard</h1>
-          <div className="week" aria-label="Game dates">
+          <h1>Game day</h1>
+          <div className="ot-week" aria-label="Game dates">
             <button
               aria-label="Previous date"
               disabled={!data?.prevDate}
@@ -127,7 +126,7 @@ export function ScoreboardToolbar({
           </div>
         </div>
       </section>
-      <div className="wrap board-controls">
+      <div className="wrap ot-controls">
         <div
           className="filters no-scrollbar"
           role="group"
@@ -153,7 +152,7 @@ export function ScoreboardToolbar({
             ),
           )}
         </div>
-        <div className="views">
+        <div className="ot-views">
           {date && <button onClick={() => pick(null)}>Today</button>}
           <button aria-label="Refresh scores" onClick={refresh} disabled={busy}>
             <RefreshCw
@@ -162,7 +161,7 @@ export function ScoreboardToolbar({
             />
           </button>
           <button
-            aria-label="Card view"
+            aria-label="Featured view"
             aria-pressed={!compact}
             onClick={() => compact && toggle()}
           >

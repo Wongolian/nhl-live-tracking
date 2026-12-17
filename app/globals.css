@@ -192,11 +192,11 @@ button:enabled {
   align-items: center;
   justify-content: space-between;
   padding: 14px 60px 14px 20px;
-  background: #091522;
+  background: #171620;
   color: white;
 }
 .quick-title a {
-  color: #c1ff50;
+  color: #c1adff;
   font-weight: 700;
   font-size: 13px;
 }

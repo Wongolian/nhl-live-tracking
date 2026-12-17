@@ -1,4 +1,5 @@
 "use client";
+import { jersey } from "@/lib/jersey";
 
 import { useState } from "react";
 import Image from "next/image";
@@ -9,7 +10,6 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { setStoredFavoriteTeam, useFavoriteTeam } from "@/lib/favorites";
 import type { NhlStandingsTeam } from "@/lib/nhl";
 import { NHL_TEAMS, getTeamLogoUrl } from "@/lib/teams";
-import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 
 const options = ["All", "Eastern", "Western"].map((value) => ({
   value,
@@ -27,7 +27,6 @@ export function TeamsDirectoryClient({
   const [query, search] = useState("");
   const [region, choose] = useState("All");
   const favorite = useFavoriteTeam();
-  const dark = useIsDarkTheme();
   const records = new Map(standings.map((s) => [s.teamAbbrev.default, s]));
   const teams = NHL_TEAMS.filter(
     (t) =>
@@ -74,11 +73,15 @@ export function TeamsDirectoryClient({
                 const row = records.get(code);
                 const pinned = favorite === code;
                 return (
-                  <div className="directory-row" key={code}>
-                    <Link href={"/teams/" + code}>
+                  <div
+                    className="directory-row"
+                    style={jersey(code)}
+                    key={code}
+                  >
+                    <Link prefetch={false} href={"/teams/" + code}>
                       <span>{row?.divisionSequence}</span>
                       <Image
-                        src={getTeamLogoUrl(code, dark ? "dark" : "light")}
+                        src={getTeamLogoUrl(code, "dark")}
                         unoptimized
                         alt={code}
                         width={48}

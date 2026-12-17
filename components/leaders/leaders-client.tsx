@@ -1,4 +1,5 @@
 "use client";
+import { jersey } from "@/lib/jersey";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -112,13 +113,9 @@ export function LeadersClient({
             {players.slice(0, 3).map((p, i) => (
               <Link
                 key={p.id}
+                prefetch={false}
                 href={"/player/" + p.id}
-                style={{
-                  backgroundImage:
-                    "linear-gradient(110deg," +
-                    getTeamBarColor(p.teamAbbrev, true) +
-                    "99,transparent)",
-                }}
+                style={jersey(p.teamAbbrev)}
               >
                 <Avatar className="size-16">
                   <AvatarImage src={p.headshot} alt="" />
@@ -139,7 +136,12 @@ export function LeadersClient({
           <Card>
             <h2 className="division-title border-b p-4">{active.name}</h2>
             {players.map((p, i) => (
-              <Link className="rank-row" key={p.id} href={"/player/" + p.id}>
+              <Link
+                className="rank-row"
+                key={p.id}
+                prefetch={false}
+                href={"/player/" + p.id}
+              >
                 <small>{i + 1}</small>
                 <b>
                   {p.firstName?.default} {p.lastName?.default}

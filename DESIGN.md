@@ -1,26 +1,25 @@
-# Rinkside design
+# Overtime
 
-The scoreboard is the home screen. Use the horizontal game ticker on other pages so fans can check scores without leaving their current view. Keep the iCUE widget independent of the site header and footer.
+## Identity
 
-## Typography and color
+Give each game its own palette. Use `lib/jersey.ts` to supply the official primary and secondary colors from the club directory. Gradients darken toward scores and type. Paired sleeve stripes use the secondary color. Always include a team name or abbreviation alongside the crest. Mark favorites with a filled star and an accessible pressed state.
 
-- Use Barlow Condensed for scores and display headings. Use Inter with tabular numerals for dates, game clocks, records and data tables.
-- Use the dark navy masthead and lime puck mark in both themes. Reserve red for live or urgent states and add a text label wherever color carries meaning.
-- Define semantic tokens in the global styles. The Rinkside overrides and layouts live in `app/rinkside.css`. Reuse the shadcn primitives in `components/ui`.
+Use Space Grotesk for titles and scores, Manrope for controls and reading, and tabular numbers for fast comparisons. The default appearance is charcoal with lavender controls. Light and system appearance remain available in settings. Red labels identify live games.
 
-## Layout and interactions
+## Navigation and scores
 
-- Center the header, score rail and content in a 1440px container.
-- Keep the weekly date selector on the scoreboard. At narrow widths show the five central days with previous, next and calendar controls.
-- Show one card per row on phones, two from 640px, three from 1024px and four from 1536px. A four-game day can use a single row from 1280px.
-- Give quick view, favorites and the direct game link separate keyboard targets. Keep team links in the Game Center banner.
-- Retain mobile bottom navigation, sticky table columns, automatic system theme detection and manual appearance settings.
-- Exclude gambling and betting content from the app and news feeds.
+The desktop rail groups League, Analytics and Personal destinations. On small screens use the menu for all pages and the bottom dock for frequent destinations. Keep the search shortcut and skip link available. Open the scores panel on demand from detail pages.
 
-## Detail pages
+Game day features a single matchup over the remaining schedule, with a separate headlines column on wide screens. Compact mode puts every matchup in the schedule. Make the game surface, club stars, arrows and direct game link separate keyboard targets. Preserve the date, filter, featured game and density in the URL.
 
-Site routes share navigation through `app/(site)/layout.tsx`. Use `app/studio.css` for profiles, comparisons, game sections, Multi-View and the playoff bracket. Start a profile with a team color, identity and the most useful numbers. Put long tables below the section controls. Preserve the active section in the URL on profiles and EDGE. On phones, stack opponents and keep full names visible.
+## League pages
 
-## Widget
+The club directory groups jersey tiles by division. Team and player profiles pair a crest or portrait with a team-colored header, a row of key numbers and a section index. Keep section navigation vertical on large displays and above the data on narrow screens. The Game Center moves summary statistics to the left on desktop. Leave long tables horizontally scrollable inside their own panels.
 
-The widget owns its controls and layout in `app/widget/widget.css`. Keep the game clock, team, score and status readable from a distance. Reserve lime for selections on the navy control strip. Make every game reachable by keyboard and touch. Size the grid against the measured panel using `lib/widget-layout.ts`. Check the first and last pages with an uneven game count, both densities at 1920 × 480, and a phone viewport. Keep pairing optional.
+## Second screen
+
+At ultrawide aspect ratios, keep widget controls in a dedicated left column. At smaller sizes place them across the top. Color both team rows independently. Use the actual panel bounds when calculating page capacity. Always provide buttons alongside swipe navigation. Test an uneven slate, a single active fantasy player and both densities at 1920 × 480.
+
+## Files
+
+Shared controls use shadcn primitives in `components/ui`. The site imports league, detail and Overtime styles in that order in `app/(site)/layout.tsx`. The independent display uses `app/widget/widget.css`. Keep gambling and betting content out of views and feeds.

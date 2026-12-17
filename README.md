@@ -1,6 +1,6 @@
-# Rinkside
+# Overtime
 
-A live NHL scoreboard and league browser built with Next.js, React, SWR and shadcn/ui. This is the GPT branch of nhl-live-tracking.
+A team-first NHL scoreboard and league browser built with Next.js, React, SWR and shadcn/ui. This is the GPT branch of nhl-live-tracking.
 
 ![Desktop scoreboard](docs/desktop.png)
 
@@ -11,9 +11,11 @@ A live NHL scoreboard and league browser built with Next.js, React, SWR and shad
 Install the locked dependencies with `npm ci`, then run `npm run dev` and open [localhost:3000](http://localhost:3000). NHL and ESPN feeds require internet access. No Vercel database credentials are needed.
 
 - Choose a date or open a shared URL such as `/?date=2026-12-15`.
-- Click a matchup for quick view or follow the direct link to its full preview or Game Center.
-- Star a team to sort its games first. Use the compact view for a full league schedule.
-- Use Ctrl+K or Command+K to search. More opens the additional league, fantasy, and comparison tools.
+- Use the arrows to change the featured matchup. Click the matchup for quick view or use its direct link to open Game Center.
+- Star a team to prioritize it and personalize the sidebar. The compact view shows the entire slate. Share the URL to preserve the date, game, view and status filter.
+- Use Ctrl+K or Command+K to search. Open Scores on any detail page to check the rest of the league. Use the sidebar or mobile menu to navigate.
+
+[Favorite club](docs/favorite.png) · [All clubs](docs/clubs.png) · [Team hub](docs/toronto.png) · [Player profile](docs/player.png) · [News](docs/news.png)
 
 ## Second screen
 
@@ -26,7 +28,7 @@ Open [/widget](http://localhost:3000/widget) in a browser source or on a second 
 - [Fantasy](http://localhost:3000/widget?mode=fantasy) follows tonight’s watchlist. Build it in [Fantasy](http://localhost:3000/fantasy) in the same browser or pair the displays in settings. Bench and injured reserve players are optional.
 - Save the resulting widget URL to keep the chosen mode and density. Use settings to export local preferences before moving devices.
 
-[Spotlight preview](docs/spotlight.png) · [Performance audit](docs/AUDIT.md)
+[Spotlight preview](docs/spotlight.png) · [Browser checks and previous performance audit](docs/AUDIT.md)
 
 ## Data and storage
 

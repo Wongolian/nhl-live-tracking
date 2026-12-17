@@ -1,4 +1,5 @@
 "use client";
+import { jersey } from "@/lib/jersey";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play, Star } from "lucide-react";
@@ -334,10 +335,10 @@ export function WidgetSpotlightView({
     const team = side === "away" ? awayTeam : homeTeam;
     const tag = live && getTeamSituationTag(activeGame?.situation, side);
     return (
-      <span className={"spot-team " + side}>
+      <span style={jersey(team.abbrev)} className={"spot-team " + side}>
         <Image
           unoptimized
-          src={getTeamLogoUrl(team.abbrev, isDark ? "dark" : "light")}
+          src={getTeamLogoUrl(team.abbrev, "dark")}
           alt=""
           width={80}
           height={80}

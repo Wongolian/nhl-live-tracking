@@ -1,6 +1,6 @@
 .console {
-  --volt: #c1ff50;
-  --ink: #091522;
+  --volt: #c1adff;
+  --ink: #171620;
   --wash: color-mix(in oklch, var(--foreground) 6%, var(--card));
   height: 100dvh;
   min-height: 270px;
@@ -551,7 +551,7 @@
   border-radius: 14px;
 }
 .device-settings > [data-slot="dialog-header"] {
-  background: #091522;
+  background: #171620;
   color: white;
   padding: 12px 18px;
   flex: none;
@@ -606,7 +606,7 @@
 }
 
 .device-options [data-variant="secondary"] {
-  background: #c3ff48;
+  background: #c1adff;
   color: #081523;
 }
 .opponent-crest {
@@ -650,5 +650,174 @@
   .lineup button:only-child b,
   .lineup button:only-child > small {
     order: 2;
+  }
+}
+
+.console .deck,
+.console .roster aside {
+  background: #201e2b;
+}
+.console .deck strong {
+  font: 700 24px var(--font-display);
+  letter-spacing: -0.05em;
+  transform: none;
+}
+.console .matrix .tile {
+  border-radius: 18px;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  gap: 0;
+}
+.console .tile-top,
+.console .tile-note {
+  padding-inline: 14px;
+}
+.console .unit,
+.console .spot-team {
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--club) 86%, #121018),
+    #16141e 89%
+  );
+  color: white;
+  border: none;
+  border-left: 7px solid var(--trim);
+  padding: 0 10px;
+  letter-spacing: -0.03em;
+  text-shadow: 0 2px 6px #0005;
+}
+.console .unit small,
+.console .spot-team small {
+  color: #ffffffdc;
+  letter-spacing: 0;
+}
+.console .unit strong,
+.console .spot-team {
+  text-transform: none;
+}
+.console .spot-team {
+  align-self: stretch;
+  border-radius: 14px;
+  align-items: center;
+}
+.console .spot-team.home {
+  background: linear-gradient(
+    -115deg,
+    color-mix(in srgb, var(--club) 86%, #121018),
+    #16141e 89%
+  );
+  border-left: 0;
+  border-right: 7px solid var(--trim);
+}
+.console .lineup button {
+  background: linear-gradient(115deg, var(--club), #151420 86%);
+  color: white;
+  border: 0;
+  border-bottom: 5px solid var(--trim);
+  border-radius: 16px;
+}
+.console .lineup button small,
+.console .lineup button b {
+  color: white;
+}
+.console .lineup button:only-child {
+  background: linear-gradient(110deg, var(--club), #151420 80%);
+}
+.console .lineup [data-slot="avatar"] {
+  background: #ffffff24;
+}
+@media (max-width: 700px) {
+  .console .unit,
+  .console .spot-team {
+    padding-inline: 4px;
+    border-width: 4px;
+  }
+  .console .tile-top,
+  .console .tile-note {
+    padding-inline: 9px;
+  }
+}
+
+.deck nav svg {
+  display: none;
+}
+.deck[data-following="true"] {
+  background: linear-gradient(110deg, var(--club), #171620 70%);
+  border-left: 5px solid var(--trim);
+}
+@media (min-width: 1450px) and (min-height: 425px) and (min-aspect-ratio: 5/2) {
+  .console {
+    flex-direction: row;
+  }
+  .console .deck {
+    width: 218px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: auto auto auto auto 1fr auto;
+    align-content: start;
+    align-items: center;
+    justify-items: stretch;
+    gap: 10px;
+    padding: 14px;
+    overflow: hidden;
+    border-radius: 18px;
+  }
+  .console .deck :is(strong, nav, .wheel, select, span) {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+  .console .deck strong {
+    font-size: 29px;
+    padding: 0 5px;
+  }
+  .console .deck nav {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 5px;
+    background: none;
+  }
+  .console .deck nav button {
+    display: flex;
+    justify-content: start;
+    padding-inline: 12px;
+    gap: 14px;
+    border-radius: 12px;
+    font-size: 16px;
+  }
+  .console .deck nav svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+  }
+  .console .wheel {
+    justify-content: space-between;
+  }
+  .console .wheel button {
+    font-size: 12px;
+    min-width: 26px;
+    padding: 1px;
+  }
+  .console .deck span {
+    grid-row: 5;
+    align-self: end;
+    text-align: center;
+  }
+  .console .deck > button {
+    grid-row: 6;
+    background: #ffffff10;
+    border-radius: 12px;
+  }
+  .console .deck > button:hover {
+    background: #ffffff22;
+  }
+  .console .matrix {
+    width: auto;
+    height: 100%;
+  }
+  .console .spot,
+  .console .roster {
+    width: auto;
+    max-width: calc(100% - 226px);
   }
 }

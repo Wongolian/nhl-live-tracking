@@ -1,11 +1,11 @@
 import { Suspense, type ReactNode } from "react";
-import { AppChromeShell } from "@/components/layout/app-chrome-shell";
 import { AppHeader } from "@/components/layout/app-header";
 import { CloudSyncHydrator } from "@/components/layout/cloud-sync-hydrator";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { SiteFooter } from "@/components/layout/site-footer";
-import "../rinkside.css";
+import "../league.css";
 import "../studio.css";
+import "../overtime.css";
 
 export default function SiteLayout({ children }: { children: ReactNode }) {
   return (
@@ -17,9 +17,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
       <Suspense fallback={<div className="h-16" />}>
         <AppHeader />
       </Suspense>
-      <Suspense fallback={null}>
-        <AppChromeShell />
-      </Suspense>
+
       <div id="content" tabIndex={-1} className="flex-1">
         {children}
       </div>

@@ -1,4 +1,5 @@
 "use client";
+import { jersey } from "@/lib/jersey";
 
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
@@ -516,13 +517,7 @@ export function TeamHubClient({
         </Breadcrumb>
       </div>
 
-      <section
-        className="profile"
-        style={{
-          backgroundImage:
-            "linear-gradient(115deg," + teamBarColor + "99,transparent 62%)",
-        }}
-      >
+      <section className="profile" style={jersey(team.abbrev)}>
         <Image
           src={getTeamLogoUrl(team.abbrev, "dark")}
           width={164}

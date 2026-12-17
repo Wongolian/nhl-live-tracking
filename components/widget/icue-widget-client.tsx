@@ -1,4 +1,6 @@
 "use client";
+import { LayoutGrid, ScanEye, UsersRound } from "lucide-react";
+import { jersey } from "@/lib/jersey";
 
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -71,7 +73,6 @@ function Grid({
   favorite: string | null;
   open: (id: number) => void;
 }) {
-  const dark = useIsDarkTheme();
   const area = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const [size, resize] = useState({ width: 1200, height: 360 });
@@ -144,10 +145,14 @@ function Grid({
               {[g.awayTeam, g.homeTeam].map((team, i) => {
                 const club = getTeamByAbbrev(team.abbrev);
                 return (
-                  <span className="unit" key={team.abbrev}>
+                  <span
+                    className="unit"
+                    style={jersey(team.abbrev)}
+                    key={team.abbrev}
+                  >
                     <Image
                       unoptimized
-                      src={getTeamLogoUrl(team.abbrev, dark ? "dark" : "light")}
+                      src={getTeamLogoUrl(team.abbrev, "dark")}
                       alt=""
                       width={62}
                       height={62}
@@ -297,8 +302,12 @@ export function IcueWidgetClient() {
   const day = data?.currentDate ?? date;
   return (
     <>
-      <header className="deck">
-        <strong>RINKSIDE</strong>
+      <header
+        className="deck"
+        style={jersey(favorite)}
+        data-following={!!favorite}
+      >
+        <strong>Overtime</strong>
         <nav aria-label="Widget mode">
           {["grid", "spotlight", "fantasy"].map((name) => (
             <button
@@ -306,6 +315,13 @@ export function IcueWidgetClient() {
               aria-pressed={view === name}
               onClick={() => update("mode", name)}
             >
+              {name === "grid" ? (
+                <LayoutGrid />
+              ) : name === "spotlight" ? (
+                <ScanEye />
+              ) : (
+                <UsersRound />
+              )}
               {name}
             </button>
           ))}

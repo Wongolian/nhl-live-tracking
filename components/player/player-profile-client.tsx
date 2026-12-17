@@ -1,4 +1,5 @@
 "use client";
+import { jersey } from "@/lib/jersey";
 
 import dynamic from "next/dynamic";
 import Image from "next/image";
@@ -36,7 +37,7 @@ import {
   projectSeasonPace,
   shouldShowPlayerPace,
 } from "@/lib/schedule-strength";
-import { getTeamBarColor, getTeamLogoUrl } from "@/lib/teams";
+import { getTeamLogoUrl } from "@/lib/teams";
 import { useUnitSystem } from "@/lib/units";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { toggleWatchedPlayer, useWatchlist } from "@/lib/watchlist";
@@ -82,7 +83,7 @@ export function PlayerProfileClient({
     player.lastName?.default ?? ""
   }`.trim();
   const teamAbbrev = player.currentTeamAbbrev;
-  const teamBarColor = getTeamBarColor(teamAbbrev, isDark, "#334155");
+
   const teamLogo = teamAbbrev
     ? getTeamLogoUrl(teamAbbrev, isDark ? "dark" : "light")
     : null;
@@ -253,13 +254,7 @@ export function PlayerProfileClient({
         </div>
       </div>
 
-      <section
-        className="profile portrait"
-        style={{
-          backgroundImage:
-            "linear-gradient(110deg," + teamBarColor + "99,transparent 70%)",
-        }}
-      >
+      <section className="profile portrait" style={jersey(teamAbbrev)}>
         <Avatar className="size-32">
           <AvatarImage alt={fullName} src={player.headshot} />
           <AvatarFallback>{teamAbbrev}</AvatarFallback>

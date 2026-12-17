@@ -1,4 +1,5 @@
 "use client";
+import { jersey } from "@/lib/jersey";
 
 import Link from "next/link";
 import Image from "next/image";
@@ -19,7 +20,7 @@ import type {
   NhlSituation,
   NhlTeamSummary,
 } from "@/lib/nhl";
-import { getDistinctTeamBarColors, getTeamLogoUrl } from "@/lib/teams";
+import { getTeamPrimaryColor, getTeamLogoUrl } from "@/lib/teams";
 
 import { cn } from "@/lib/utils";
 
@@ -58,11 +59,8 @@ export function GameHeroBanner({
   situation,
   className,
 }: GameHeroBannerProps) {
-  const [left, right] = getDistinctTeamBarColors(
-    awayTeam?.abbrev,
-    homeTeam?.abbrev,
-    true,
-  );
+  const left = getTeamPrimaryColor(awayTeam?.abbrev),
+    right = getTeamPrimaryColor(homeTeam?.abbrev);
   const live = isGameLive(source);
   const networks = showBroadcasts
     ? getBroadcastNetworks(source?.tvBroadcasts)
@@ -77,6 +75,7 @@ export function GameHeroBanner({
       <Link
         href={team?.abbrev ? "/teams/" + team.abbrev : "/teams"}
         className="banner-side"
+        style={jersey(team?.abbrev)}
       >
         {team?.abbrev && (
           <Image
@@ -111,11 +110,11 @@ export function GameHeroBanner({
       className={cn("broadcast", compact && "mini", className)}
       style={{
         backgroundImage:
-          "linear-gradient(110deg," +
+          "linear-gradient(100deg," +
           left +
-          "66,transparent 44%,transparent 56%," +
+          ",#16141f 45%,#16141f 55%," +
           right +
-          "66)",
+          ")",
       }}
     >
       <div className="broadcast-grid">

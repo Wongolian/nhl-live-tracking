@@ -1,8 +1,7 @@
 "use client";
-
 import Link from "next/link";
-import { ArrowUpRight, Tv, Radio } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import Image from "next/image";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import {
   getBroadcastSummary,
@@ -16,92 +15,126 @@ import {
   isGameUpcoming,
 } from "@/lib/gameStatus";
 import type { NhlScoreboardGame } from "@/lib/nhl";
-import { getTeamBarColor } from "@/lib/teams";
-import { useIsDarkTheme } from "@/lib/use-resolved-dark";
-import { TeamSide } from "./team-score-row";
+import { getTeamByAbbrev, getTeamLogoUrl } from "@/lib/teams";
+import { jersey } from "@/lib/jersey";
 
 interface Props {
   game: NhlScoreboardGame;
   favorite: string | null;
   follow: (code: string) => void;
   open: () => void;
+  feature?: { index: number; count: number; move: (by: number) => void };
 }
-
-export function GameCard({ game, favorite, follow, open }: Props) {
-  const dark = useIsDarkTheme();
+export function GameCard({ game, favorite, follow, open, feature }: Props) {
   const { awayTeam: away, homeTeam: home } = game;
-  const live = isGameLive(game);
-  const upcoming = isGameUpcoming(game);
-  const note = upcoming
-    ? getBroadcastSummary(game.tvBroadcasts) || "Broadcast TBD"
-    : live
-      ? getLatestGoalSummary(game.goals) || "In progress"
-      : getFinalGameFooter(game);
+  const live = isGameLive(game),
+    future = isGameUpcoming(game);
   const status = getGameStatusLabel(game) ?? game.gameState;
-  const situation = live && getLiveSituationBadge(game);
-  const side = (team: typeof away) => (
-    <TeamSide
-      team={team}
-      favorite={favorite === team.abbrev}
-      follow={follow}
-      upcoming={upcoming}
-      dark={dark}
-    />
-  );
-  const colors = [away, home].map((team) => getTeamBarColor(team.abbrev, dark));
+  const note = future
+    ? getBroadcastSummary(game.tvBroadcasts) || game.venue?.default
+    : live
+      ? getLiveSituationBadge(game) || getLatestGoalSummary(game.goals)
+      : getFinalGameFooter(game);
+  const side = (team: typeof away) => {
+    const code = team.abbrev,
+      club = getTeamByAbbrev(code);
+    return (
+      <div className="ot-side" style={jersey(code)}>
+        {feature && (
+          <span aria-hidden="true" className="ot-ghost">
+            {code}
+          </span>
+        )}
+        <Image
+          unoptimized
+          fetchPriority={feature ? "high" : "auto"}
+          loading={feature ? "eager" : "lazy"}
+          width={feature ? 190 : 54}
+          height={feature ? 190 : 54}
+          src={getTeamLogoUrl(code, "dark")}
+          alt=""
+        />
+        <div>
+          <small>{club?.placeName}</small>
+          <strong>{club?.commonName ?? code}</strong>
+          <span>
+            {future
+              ? team.record
+              : team.sog != null
+                ? team.sog + " SOG"
+                : team.record}
+          </span>
+        </div>
+        {!feature && <b>{future ? "" : (team.score ?? 0)}</b>}
+        <button
+          aria-label={"Favorite " + code}
+          aria-pressed={favorite === code}
+          onClick={() => follow(code)}
+        >
+          <Star size={16} fill={favorite === code ? "currentColor" : "none"} />
+        </button>
+      </div>
+    );
+  };
   return (
-    <Card
-      className="match"
+    <article
+      className={feature ? "ot-feature" : "ot-fixture"}
       data-live={live}
-      style={{
-        backgroundImage:
-          "linear-gradient(105deg," +
-          colors[0] +
-          "15, transparent 42%, transparent 58%," +
-          colors[1] +
-          "15)",
-      }}
+      aria-label={away.abbrev + " at " + home.abbrev}
     >
       <button
         className="open-match"
         onClick={open}
         aria-label={away.abbrev + " at " + home.abbrev + " quick view"}
       />
-      <div className="match-meta">
-        <b>{live ? "Live" : upcoming ? "Upcoming" : status}</b>
-        <span className="truncate">{game.venue?.default}</span>
+      {side(away)}
+      {side(home)}
+      <div className="ot-state">
+        <small>
+          {live ? "Live · " + status : future ? "Puck drop" : status}
+        </small>
+        {future ? (
+          <LocalDateTime
+            iso={game.startTimeUTC}
+            options={{ hour: "numeric", minute: "2-digit" }}
+            fallback="TBD"
+          />
+        ) : feature ? (
+          <strong>
+            {away.score ?? 0}
+            <i>–</i>
+            {home.score ?? 0}
+          </strong>
+        ) : null}
+        <span>{feature ? game.venue?.default : note}</span>
       </div>
-      <div className="faceoff">
-        {side(away)}
-        <div className="result">
-          {upcoming ? (
-            <>
-              <small>Puck drop</small>
-              <LocalDateTime
-                iso={game.startTimeUTC}
-                options={{ hour: "numeric", minute: "2-digit" }}
-                fallback="TBD"
-              />
-            </>
-          ) : (
-            <>
-              <small>{live ? status : "Score"}</small>
-              <strong>
-                {away.score ?? 0} <i>&ndash;</i> {home.score ?? 0}
-              </strong>
-              {situation && <small>{situation}</small>}
-            </>
-          )}
+      <Link
+        prefetch={false}
+        href={"/game/" + game.id}
+        aria-label={"Open " + away.abbrev + " at " + home.abbrev}
+      >
+        <span>{future ? "Preview" : "Game Center"}</span>
+        <ArrowUpRight size={17} />
+      </Link>
+      {feature && feature.count > 1 && (
+        <div className="ot-turn">
+          <button
+            aria-label="Previous featured game"
+            onClick={() => feature.move(-1)}
+          >
+            <ChevronLeft size={18} />
+          </button>
+          <span>
+            {feature.index + 1} / {feature.count}
+          </span>
+          <button
+            aria-label="Next featured game"
+            onClick={() => feature.move(1)}
+          >
+            <ChevronRight size={18} />
+          </button>
         </div>
-        {side(home)}
-      </div>
-      <div className="match-foot">
-        {upcoming ? <Tv size={14} /> : <Radio size={14} />}
-        <span className="truncate">{note}</span>
-        <Link prefetch={false} href={"/game/" + game.id}>
-          {upcoming ? "Preview" : "Game Center"} <ArrowUpRight size={14} />
-        </Link>
-      </div>
-    </Card>
+      )}
+    </article>
   );
 }

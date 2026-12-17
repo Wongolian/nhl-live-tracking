@@ -3,7 +3,7 @@ import Link from "next/link";
 export default function ErrorPage({ reset }: { reset: () => void }) {
   return (
     <main role="alert" className="interruption">
-      <strong>RINKSIDE</strong>
+      <strong>Overtime</strong>
       <h1>Unable to load this page</h1>
       <p>Try again or check today’s scores.</p>
       <button onClick={reset}>Retry</button>

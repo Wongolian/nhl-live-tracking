@@ -1,4 +1,5 @@
 "use client";
+import { jersey } from "@/lib/jersey";
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -351,6 +352,7 @@ export function WidgetFantasyView({
           return (
             <button
               key={item.id}
+              style={jersey(item.teamAbbrev)}
               onClick={() => onSelectGameId(g.gameId)}
               data-live={live}
             >

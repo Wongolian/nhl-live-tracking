@@ -1,4 +1,5 @@
 "use client";
+import { jersey } from "@/lib/jersey";
 
 import Link from "next/link";
 import useSWR from "swr";
@@ -138,7 +139,7 @@ function TeamRow({
       <div className="grid grid-cols-2 gap-1">
         <div className="flex h-1.5 justify-end overflow-hidden rounded-l-full bg-muted/70">
           <div
-            className="h-full rounded-l-full transition-all duration-300"
+            className="h-full rounded-l-full"
             style={{
               width: hasA ? `${aPct}%` : "0%",
               backgroundColor: aColor,
@@ -148,7 +149,7 @@ function TeamRow({
         </div>
         <div className="flex h-1.5 justify-start overflow-hidden rounded-r-full bg-muted/70">
           <div
-            className="h-full rounded-r-full transition-all duration-300"
+            className="h-full rounded-r-full"
             style={{
               width: hasB ? `${bPct}%` : "0%",
               backgroundColor: bColor,
@@ -179,10 +180,7 @@ function TeamSlotCard({
   return (
     <article
       className="opponent"
-      style={{
-        backgroundImage:
-          "linear-gradient(120deg," + color + "99,transparent 68%)",
-      }}
+      style={{ ...jersey(abbrev), borderColor: color }}
     >
       <Image unoptimized src={logo} width={90} height={90} alt="" />
       <div>

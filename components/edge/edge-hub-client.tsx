@@ -1,4 +1,5 @@
 "use client";
+import { jersey } from "@/lib/jersey";
 
 import Link from "next/link";
 import { Crosshair, Gauge, MapPin, Route, ShieldCheck } from "lucide-react";
@@ -440,7 +441,15 @@ export function EdgeHubClient({
           if (!row) return null;
           const id = playerIdFromRef(row.player);
           return (
-            <Link key={label} href={id ? "/player/" + id : "/leaders"}>
+            <Link
+              style={jersey(row.player.team?.abbrev)}
+              key={label}
+              href={id ? "/player/" + id : "/leaders"}
+            >
+              <Avatar>
+                <AvatarImage src={row.player.headshot} alt="" />
+                <AvatarFallback>{row.player.team?.abbrev}</AvatarFallback>
+              </Avatar>
               <b>{label}</b>
               <strong>{playerFullName(row.player)}</strong>
               <span>{row.primaryValue}</span>

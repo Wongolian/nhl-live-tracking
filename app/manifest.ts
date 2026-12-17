@@ -2,14 +2,14 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Rinkside - Scoreboard & Game Center",
-    short_name: "Rinkside",
+    name: "Overtime - Scoreboard & Game Center",
+    short_name: "Overtime",
     description:
       "Real-time NHL scoreboard, multi-game command center, player watchlist, NHL EDGE tracking, standings, and playoff brackets.",
     start_url: "/",
     display: "standalone",
-    background_color: "#090d16",
-    theme_color: "#0f172a",
+    background_color: "#101015",
+    theme_color: "#101015",
     icons: [
       {
         src: "/icon.svg",
