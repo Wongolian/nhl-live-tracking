@@ -3,10 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { ExternalLink, Search, UserRoundSearch } from "lucide-react";
+import { Search, UserRoundSearch } from "lucide-react";
 import type { PlayerSearchResultItem } from "@/app/api/players/search/route";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -16,7 +15,6 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import { jsonFetcher } from "@/lib/fetcher";
 import { calculateAge, formatHeightInches } from "@/lib/formatters";
 import type {
@@ -30,7 +28,7 @@ import {
   projectSeasonPace,
   shouldShowPlayerPace,
 } from "@/lib/schedule-strength";
-import { getTeamBarColor, getTeamLogoUrl } from "@/lib/teams";
+import { getTeamBarColor } from "@/lib/teams";
 import { cn } from "@/lib/utils";
 
 export interface ComparePlayerPayload {
@@ -40,30 +38,39 @@ export interface ComparePlayerPayload {
   goalieEdge: EdgeGoalieDetail | null;
 }
 
-const QUICK_SKATERS: { id: string; name: string; team: string; pos: string }[] = [
-  { id: "8478402", name: "Connor McDavid", team: "EDM", pos: "C" },
-  { id: "8477492", name: "Nathan MacKinnon", team: "COL", pos: "C" },
-  { id: "8477934", name: "Leon Draisaitl", team: "EDM", pos: "C" },
-  { id: "8476453", name: "Nikita Kucherov", team: "TBL", pos: "R" },
-  { id: "8479318", name: "Auston Matthews", team: "TOR", pos: "C" },
-  { id: "8480069", name: "Cale Makar", team: "COL", pos: "D" },
-  { id: "8480800", name: "Quinn Hughes", team: "VAN", pos: "D" },
-  { id: "8484144", name: "Connor Bedard", team: "CHI", pos: "C" },
-];
+const QUICK_SKATERS: { id: string; name: string; team: string; pos: string }[] =
+  [
+    { id: "8478402", name: "Connor McDavid", team: "EDM", pos: "C" },
+    { id: "8477492", name: "Nathan MacKinnon", team: "COL", pos: "C" },
+    { id: "8477934", name: "Leon Draisaitl", team: "EDM", pos: "C" },
+    { id: "8476453", name: "Nikita Kucherov", team: "TBL", pos: "R" },
+    { id: "8479318", name: "Auston Matthews", team: "TOR", pos: "C" },
+    { id: "8480069", name: "Cale Makar", team: "COL", pos: "D" },
+    { id: "8480800", name: "Quinn Hughes", team: "VAN", pos: "D" },
+    { id: "8484144", name: "Connor Bedard", team: "CHI", pos: "C" },
+  ];
 
-const QUICK_GOALIES: { id: string; name: string; team: string; pos: string }[] = [
-  { id: "8476945", name: "Connor Hellebuyck", team: "WPG", pos: "G" },
-  { id: "8478048", name: "Igor Shesterkin", team: "NYR", pos: "G" },
-  { id: "8476883", name: "Andrei Vasilevskiy", team: "TBL", pos: "G" },
-  { id: "8479979", name: "Jake Oettinger", team: "DAL", pos: "G" },
-  { id: "8478009", name: "Ilya Sorokin", team: "NYI", pos: "G" },
-];
-export function formatNumber(val: number | null | undefined, decimals = 0): string {
+const QUICK_GOALIES: { id: string; name: string; team: string; pos: string }[] =
+  [
+    { id: "8476945", name: "Connor Hellebuyck", team: "WPG", pos: "G" },
+    { id: "8478048", name: "Igor Shesterkin", team: "NYR", pos: "G" },
+    { id: "8476883", name: "Andrei Vasilevskiy", team: "TBL", pos: "G" },
+    { id: "8479979", name: "Jake Oettinger", team: "DAL", pos: "G" },
+    { id: "8478009", name: "Ilya Sorokin", team: "NYI", pos: "G" },
+  ];
+export function formatNumber(
+  val: number | null | undefined,
+  decimals = 0,
+): string {
   if (val == null || Number.isNaN(val)) return "—";
-  return decimals > 0 ? val.toFixed(decimals) : Math.round(val).toLocaleString();
+  return decimals > 0
+    ? val.toFixed(decimals)
+    : Math.round(val).toLocaleString();
 }
 
-export function formatPercentile(pct: number | null | undefined): string | null {
+export function formatPercentile(
+  pct: number | null | undefined,
+): string | null {
   if (pct == null || Number.isNaN(pct)) return null;
   const val = pct <= 1 ? Math.round(pct * 100) : Math.round(pct);
   return `${val}th`;
@@ -94,7 +101,7 @@ export function PlayerPickerPopover({
       ? `/api/players/search?q=${encodeURIComponent(debounced)}`
       : null,
     jsonFetcher,
-    { keepPreviousData: true }
+    { keepPreviousData: true },
   );
 
   const quickList = preferGoalies ? QUICK_GOALIES : QUICK_SKATERS;
@@ -140,7 +147,7 @@ export function PlayerPickerPopover({
                     }}
                     className={cn(
                       "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/70",
-                      hit.id === selectedId && "bg-primary/10"
+                      hit.id === selectedId && "bg-primary/10",
                     )}
                   >
                     <Avatar className="size-9 shrink-0 border border-border/60">
@@ -194,7 +201,7 @@ export function PlayerPickerPopover({
                     }}
                     className={cn(
                       "flex items-center justify-between rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted/70",
-                      p.id === selectedId && "bg-primary/10 font-semibold"
+                      p.id === selectedId && "bg-primary/10 font-semibold",
                     )}
                   >
                     <span className="truncate text-foreground">{p.name}</span>
@@ -267,9 +274,6 @@ export function PlayerSlotCard({
   }`.trim();
   const teamAbbrev = player.currentTeamAbbrev;
   const teamColor = getTeamBarColor(teamAbbrev, isDark, "#334155");
-  const teamLogo = teamAbbrev
-    ? getTeamLogoUrl(teamAbbrev, isDark ? "dark" : "light")
-    : null;
   const age = calculateAge(player.birthDate);
   const heightLabel = isMetric
     ? player.heightInCentimeters
@@ -286,147 +290,81 @@ export function PlayerSlotCard({
       ? `${player.weightInPounds} lb`
       : "—";
 
+  const cur = player.featuredStats?.regularSeason?.subSeason;
+  const gp = cur?.gamesPlayed ?? 0;
+  const forecast =
+    player.position === "G"
+      ? ([
+          [cur?.wins, "W"],
+          [cur?.shutouts, "SO"],
+        ] as const)
+      : ([
+          [cur?.goals, "G"],
+          [cur?.assists, "A"],
+          [cur?.points, "PTS"],
+        ] as const);
   return (
-    <Card
-      className="overflow-hidden"
-      style={
-        isDark
-          ? {
-              backgroundImage: `linear-gradient(115deg, ${teamColor}22 0%, transparent 60%)`,
-            }
-          : undefined
-      }
+    <article
+      className="opponent"
+      style={{
+        backgroundImage:
+          "linear-gradient(120deg," + teamColor + "99,transparent 68%)",
+      }}
     >
-      <div className="h-1 w-full" style={{ backgroundColor: teamColor }} />
-      <div className="flex flex-col gap-3 p-4 sm:p-5">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-4">
-            <Avatar
-              className="size-20 shrink-0 border-2 ring-2 ring-background sm:size-24"
-              style={{
-                borderColor: teamColor,
-              }}
-            >
-              <AvatarImage
-                src={player.headshot}
-                alt={fullName}
-                className="object-cover"
-              />
-              <AvatarFallback className="text-sm font-bold">
-                {teamAbbrev ?? "NHL"}
-              </AvatarFallback>
-            </Avatar>
-
-            <div className="min-w-0 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {player.sweaterNumber != null && (
-                  <Badge variant="default" className="h-5 px-1.5 text-[0.6875rem] tabular-nums">
-                    #{player.sweaterNumber}
-                  </Badge>
-                )}
-                {player.position && (
-                  <Badge variant="secondary" className="h-5 px-1.5 text-[0.6875rem]">
-                    {player.position}
-                  </Badge>
-                )}
-                {teamAbbrev && (
-                  <Link
-                    href={`/teams/${teamAbbrev}`}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-0.5 text-xs font-semibold text-foreground hover:border-primary/40 hover:text-primary"
-                  >
-                    <TeamLogoBadge
-                      abbrev={teamAbbrev}
-                      logoUrl={teamLogo ?? undefined}
-                      size="xs"
-                    />
-                    {teamAbbrev}
-                  </Link>
-                )}
-              </div>
-
-              <h2 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-xl">
-                {fullName}
-              </h2>
-
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
-                {age != null && <span>Age {age}</span>}
-                <span>•</span>
-                <span>{heightLabel}</span>
-                <span>•</span>
-                <span>{weightLabel}</span>
-                {player.shootsCatches && (
-                  <>
-                    <span>•</span>
-                    <span>
-                      {player.position === "G" ? "Catches" : "Shoots"}{" "}
-                      {player.shootsCatches}
-                    </span>
-                  </>
-                )}
-              </div>
-
-              {(() => {
-                const cur = player.featuredStats?.regularSeason?.subSeason;
-                const curGp = cur?.gamesPlayed ?? 0;
-                if (
-                  !shouldShowPlayerPace(
-                    player.isActive,
-                    player.featuredStats?.season,
-                    curGp
-                  )
-                ) {
-                  return null;
-                }
-                if (player.position === "G") {
-                  const pW = projectSeasonPace(cur?.wins, curGp);
-                  const pSo = projectSeasonPace(cur?.shutouts, curGp);
-                  return (
-                    <p className="text-[0.6875rem] font-semibold text-primary tabular-nums">
-                      On pace ({NHL_REGULAR_SEASON_GAMES} GP): {pW ?? 0} W •{" "}
-                      {pSo ?? 0} SO
-                    </p>
-                  );
-                }
-                const pG = projectSeasonPace(cur?.goals, curGp);
-                const pA = projectSeasonPace(cur?.assists, curGp);
-                const pPts = projectSeasonPace(cur?.points, curGp);
-                return (
-                  <p className="text-[0.6875rem] font-semibold text-primary tabular-nums">
-                    On pace ({NHL_REGULAR_SEASON_GAMES} GP): {pG ?? 0} G •{" "}
-                    {pA ?? 0} A • {pPts ?? 0} PTS
-                  </p>
-                );
-              })()}
-            </div>
-          </div>
-
-          <PlayerPickerPopover
-            selectedId={String(player.playerId)}
-            onSelect={onSelect}
-            triggerLabel="Change"
-            preferGoalies={preferGoalies}
-          />
-        </div>
-
-        <div className="flex items-center justify-between border-t border-border/60 pt-2.5 text-xs">
-          <span className="text-muted-foreground">
-            {player.draftDetails?.year
-              ? `Drafted ${player.draftDetails.year} • #${player.draftDetails.overallPick} overall (${player.draftDetails.teamAbbrev})`
-              : "Undrafted"}
-          </span>
-          <Link
-            href={`/player/${player.playerId}`}
-            className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-          >
-            Full profile
-            <ExternalLink className="size-3" />
-          </Link>
-        </div>
+      <Avatar>
+        <AvatarImage src={player.headshot} alt="" />
+        <AvatarFallback>{teamAbbrev}</AvatarFallback>
+      </Avatar>
+      <div>
+        <small>
+          {player.position}{" "}
+          {player.sweaterNumber != null && "#" + player.sweaterNumber}{" "}
+          {teamAbbrev && (
+            <Link href={"/teams/" + teamAbbrev}> · {teamAbbrev}</Link>
+          )}
+        </small>
+        <h2>
+          <Link href={"/player/" + player.playerId}>{fullName} ↗</Link>
+        </h2>
+        <p>
+          {age && "Age " + age + " · "}
+          {heightLabel} · {weightLabel} ·{" "}
+          {player.position === "G" ? "Catches" : "Shoots"}{" "}
+          {player.shootsCatches ?? "–"}
+        </p>
       </div>
-    </Card>
+      <PlayerPickerPopover
+        selectedId={String(player.playerId)}
+        onSelect={onSelect}
+        triggerLabel="Change"
+        preferGoalies={preferGoalies}
+      />
+      <footer>
+        <span>
+          {player.draftDetails?.year
+            ? player.draftDetails.year +
+              " · #" +
+              player.draftDetails.overallPick +
+              " " +
+              (player.draftDetails.teamAbbrev ?? "")
+            : "Undrafted"}
+        </span>
+        {shouldShowPlayerPace(
+          player.isActive,
+          player.featuredStats?.season,
+          gp,
+        ) && (
+          <b>
+            {NHL_REGULAR_SEASON_GAMES} GP pace ·{" "}
+            {forecast
+              .map(([n, label]) => projectSeasonPace(n, gp) + " " + label)
+              .join(" / ")}
+          </b>
+        )}
+      </footer>
+    </article>
   );
 }
-
 interface MetricRowProps {
   label: string;
   aValue: number | null | undefined;
@@ -496,7 +434,7 @@ export function ComparisonMetricRow({
               "text-sm tabular-nums sm:text-base",
               winner === "a"
                 ? "font-bold text-foreground"
-                : "font-medium text-muted-foreground"
+                : "font-medium text-muted-foreground",
             )}
           >
             {aDisplay}
@@ -523,7 +461,7 @@ export function ComparisonMetricRow({
               "text-sm tabular-nums sm:text-base",
               winner === "b"
                 ? "font-bold text-foreground"
-                : "font-medium text-muted-foreground"
+                : "font-medium text-muted-foreground",
             )}
           >
             {bDisplay}
@@ -557,4 +495,3 @@ export function ComparisonMetricRow({
     </div>
   );
 }
-

@@ -47,6 +47,7 @@ export function ScoreboardClient() {
         if (date && areAllGamesFinished(games)) return 0;
         return games.some(isGameLive) ? 15000 : 60000;
       },
+      revalidateIfStale: false,
       dedupingInterval: 5000,
     },
   );

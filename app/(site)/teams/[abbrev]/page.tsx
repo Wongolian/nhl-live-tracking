@@ -6,13 +6,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DirectionalTransition } from "@/components/ui/view-transition-wrappers";
 import { fetchEspnInjuriesByTeam } from "@/lib/espn/nhl";
 import {
-  fetchEdgeTeamDetail,
   fetchNhlClubRoster,
   fetchNhlClubSchedule,
   fetchNhlClubStats,
   fetchNhlClubStatsSeasons,
   fetchNhlStandings,
-  fetchTeamLeagueAnalytics,
 } from "@/lib/nhl";
 import { getTeamByAbbrev } from "@/lib/teams";
 
@@ -55,25 +53,21 @@ async function TeamHubLoader({ params }: TeamHubRouteProps) {
     clubStats,
     roster,
     schedule,
-    teamEdge,
     injuriesByTeam,
     availableSeasons,
-    teamAnalytics,
   ] = await Promise.all([
     fetchNhlStandings(null).catch(() => null),
     fetchNhlClubStats(team.abbrev).catch(() => null),
     fetchNhlClubRoster(team.abbrev).catch(() => null),
     fetchNhlClubSchedule(team.abbrev).catch(() => null),
-    fetchEdgeTeamDetail(team.id).catch(() => null),
-    fetchEspnInjuriesByTeam().catch(() => ({} as Record<string, never[]>)),
+    fetchEspnInjuriesByTeam().catch(() => ({}) as Record<string, never[]>),
     fetchNhlClubStatsSeasons(team.abbrev).catch(() => []),
-    fetchTeamLeagueAnalytics(team.id).catch(() => null),
   ]);
 
   const allStandings = standingsRes?.standings ?? [];
   const standing =
     allStandings.find(
-      (s) => s.teamAbbrev.default?.toUpperCase() === team.abbrev
+      (s) => s.teamAbbrev.default?.toUpperCase() === team.abbrev,
     ) ?? null;
 
   return (
@@ -81,13 +75,11 @@ async function TeamHubLoader({ params }: TeamHubRouteProps) {
       team={team}
       standing={standing}
       allStandings={allStandings}
-      teamEdge={teamEdge}
       injuries={injuriesByTeam[team.abbrev] ?? []}
       clubStats={clubStats}
       roster={roster}
       schedule={schedule}
       availableSeasons={availableSeasons}
-      teamAnalytics={teamAnalytics}
     />
   );
 }

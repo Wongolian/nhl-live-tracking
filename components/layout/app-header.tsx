@@ -11,9 +11,87 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { NAV_ITEMS } from "./nav-config";
-import { GoalAlertsPopover } from "./goal-alerts-popover";
-import { QuickSearchDialog } from "./quick-search-dialog";
-import { SettingsPopover } from "./settings-popover";
+import { useState, useEffect } from "react";
+import dynamic from "next/dynamic";
+import { Search, Bell, BellRing, Settings } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { useGoalAlertsConfig } from "@/lib/goal-alerts";
+
+const QuickSearchDialog = dynamic(
+  () => import("./quick-search-dialog").then((m) => m.QuickSearchDialog),
+  { ssr: false },
+);
+const SettingsPopover = dynamic(
+  () => import("./settings-popover").then((m) => m.SettingsPopover),
+  { ssr: false },
+);
+const GoalAlertsPopover = dynamic(
+  () => import("./goal-alerts-popover").then((m) => m.GoalAlertsPopover),
+  { ssr: false },
+);
+function Tools() {
+  const [search, show] = useState(false);
+  const [alert, setAlert] = useState(false);
+  const [settings, configure] = useState(false);
+  const { enabled } = useGoalAlertsConfig();
+  useEffect(() => {
+    function handle(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        show((v) => !v);
+      }
+    }
+    window.addEventListener("keydown", handle);
+    return () => window.removeEventListener("keydown", handle);
+  }, []);
+  return (
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        aria-label="Quick search (Ctrl+K)"
+        onClick={() => show(true)}
+      >
+        <Search />
+        <span className="hidden md:inline">Search teams, players…</span>
+        <kbd className="hidden rounded border px-1 text-xs lg:inline">⌘K</kbd>
+      </Button>
+      {search && <QuickSearchDialog setOpen={show} />}
+      <Dialog open={alert} onOpenChange={setAlert}>
+        <DialogTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Live goal notifications"
+          >
+            {enabled ? <BellRing /> : <Bell />}
+          </Button>
+        </DialogTrigger>
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>Goal alerts</DialogTitle>
+          {alert && <GoalAlertsPopover close={() => setAlert(false)} />}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={settings} onOpenChange={configure}>
+        <DialogTrigger asChild>
+          <Button variant="ghost" size="icon-sm" aria-label="App settings">
+            <Settings />
+          </Button>
+        </DialogTrigger>
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>Settings</DialogTitle>
+          {settings && <SettingsPopover />}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
 import { CLOSE_QUICK_VIEW_EVENT } from "./score-ticker-bar";
 
 const primary = ["/", "/standings", "/teams", "/leaders", "/news"];
@@ -74,9 +152,7 @@ export function AppHeader() {
             ))}
         </nav>
         <div className="mast-tools ml-auto flex items-center gap-1 sm:gap-2">
-          <QuickSearchDialog />
-          <GoalAlertsPopover />
-          <SettingsPopover />
+          <Tools />
           <DropdownMenu>
             <DropdownMenuTrigger className="more" aria-label="All sections">
               <Menu className="size-5 lg:hidden" />

@@ -2,12 +2,11 @@
 
 import { useMemo } from "react";
 import dynamic from "next/dynamic";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import {
   ArrowLeftRight,
   Gauge,
-  Scale,
   Sparkles,
   TrendingUp,
   Trophy,
@@ -28,13 +27,10 @@ import {
   NHL_REGULAR_SEASON_GAMES,
   projectSeasonPace,
 } from "@/lib/schedule-strength";
-import {
-  getDistinctTeamBarColors,
-  getTeamByAbbrev,
-} from "@/lib/teams";
+import { getDistinctTeamBarColors, getTeamByAbbrev } from "@/lib/teams";
 import { setStoredUnitSystem, useUnitSystem } from "@/lib/units";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
-import { cn } from "@/lib/utils";
+
 import {
   ComparisonMetricRow,
   formatNumber,
@@ -48,7 +44,7 @@ const TeamCompareClient = dynamic(
   {
     ssr: false,
     loading: () => <Skeleton className="h-96 w-full rounded-xl" />,
-  }
+  },
 );
 
 interface QuickPreset {
@@ -65,9 +61,7 @@ const MATCHUP_PRESETS: QuickPreset[] = [
   { label: "Hellebuyck vs Shesterkin", a: "8476945", b: "8478048" },
 ];
 
-
 export function PlayerCompareClient() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const isDark = useIsDarkTheme();
   const unit = useUnitSystem();
@@ -89,15 +83,13 @@ export function PlayerCompareClient() {
 
   const idA = validA ?? "8478402"; // Connor McDavid default
   // If user came from a player profile (?a=ID without b), pick a sensible peer
-  const idB =
-    validB ??
-    (idA === "8477492" ? "8478402" : "8477492"); // Nathan MacKinnon default
+  const idB = validB ?? (idA === "8477492" ? "8478402" : "8477492"); // Nathan MacKinnon default
 
   const updatePlayers = (nextA: string, nextB: string) => {
     const params = new URLSearchParams();
     params.set("a", nextA);
     params.set("b", nextB);
-    router.replace(`/compare?${params.toString()}`, { scroll: false });
+    window.history.replaceState(null, "", "/compare?" + params.toString());
   };
 
   const updateTeams = (nextA: string, nextB: string) => {
@@ -105,19 +97,29 @@ export function PlayerCompareClient() {
     params.set("mode", "teams");
     params.set("ta", nextA);
     params.set("tb", nextB);
-    router.replace(`/compare?${params.toString()}`, { scroll: false });
+    window.history.replaceState(null, "", "/compare?" + params.toString());
   };
 
-  const { data: dataA, isLoading: loadingA } = useSWR<ComparePlayerPayload>(
+  const {
+    data: dataA,
+    isLoading: loadingA,
+    error: errorA,
+    mutate: retryA,
+  } = useSWR<ComparePlayerPayload>(
     mode === "players" ? `/api/player/${idA}/compare` : null,
     jsonFetcher,
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false },
   );
 
-  const { data: dataB, isLoading: loadingB } = useSWR<ComparePlayerPayload>(
+  const {
+    data: dataB,
+    isLoading: loadingB,
+    error: errorB,
+    mutate: retryB,
+  } = useSWR<ComparePlayerPayload>(
     mode === "players" ? `/api/player/${idB}/compare` : null,
     jsonFetcher,
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false },
   );
 
   const playerA = dataA?.player;
@@ -132,7 +134,7 @@ export function PlayerCompareClient() {
     playerB?.currentTeamAbbrev,
     isDark,
     "#2563eb",
-    "#e11d48"
+    "#e11d48",
   );
 
   const skaterAdvA = dataA?.advancedStats?.skaterSeasons?.[0] ?? null;
@@ -377,11 +379,17 @@ export function PlayerCompareClient() {
           bValue: skaterAdvB?.pdo,
           aDisplay:
             skaterAdvA?.pdo != null
-              ? (skaterAdvA.pdo <= 2 ? skaterAdvA.pdo * 100 : skaterAdvA.pdo).toFixed(1)
+              ? (skaterAdvA.pdo <= 2
+                  ? skaterAdvA.pdo * 100
+                  : skaterAdvA.pdo
+                ).toFixed(1)
               : "—",
           bDisplay:
             skaterAdvB?.pdo != null
-              ? (skaterAdvB.pdo <= 2 ? skaterAdvB.pdo * 100 : skaterAdvB.pdo).toFixed(1)
+              ? (skaterAdvB.pdo <= 2
+                  ? skaterAdvB.pdo * 100
+                  : skaterAdvB.pdo
+                ).toFixed(1)
               : "—",
         },
         {
@@ -432,8 +440,10 @@ export function PlayerCompareClient() {
           label: `Top Skating Speed (${speedUnit})`,
           aValue: maxSpeedA,
           bValue: maxSpeedB,
-          aDisplay: maxSpeedA != null ? `${maxSpeedA.toFixed(2)} ${speedUnit}` : "—",
-          bDisplay: maxSpeedB != null ? `${maxSpeedB.toFixed(2)} ${speedUnit}` : "—",
+          aDisplay:
+            maxSpeedA != null ? `${maxSpeedA.toFixed(2)} ${speedUnit}` : "—",
+          bDisplay:
+            maxSpeedB != null ? `${maxSpeedB.toFixed(2)} ${speedUnit}` : "—",
           aSub: formatPercentile(edgeA?.skatingSpeed?.speedMax?.percentile),
           bSub: formatPercentile(edgeB?.skatingSpeed?.speedMax?.percentile),
         },
@@ -473,10 +483,10 @@ export function PlayerCompareClient() {
           aDisplay: formatPct(edgeA?.zoneTimeDetails?.offensiveZonePctg),
           bDisplay: formatPct(edgeB?.zoneTimeDetails?.offensiveZonePctg),
           aSub: formatPercentile(
-            edgeA?.zoneTimeDetails?.offensiveZonePercentile
+            edgeA?.zoneTimeDetails?.offensiveZonePercentile,
           ),
           bSub: formatPercentile(
-            edgeB?.zoneTimeDetails?.offensiveZonePercentile
+            edgeB?.zoneTimeDetails?.offensiveZonePercentile,
           ),
         },
         {
@@ -524,16 +534,16 @@ export function PlayerCompareClient() {
     const edgeA = dataA?.goalieEdge;
     const edgeB = dataB?.goalieEdge;
     const hdA = edgeA?.shotLocationSummary?.find(
-      (s) => s.locationCode === "high"
+      (s) => s.locationCode === "high",
     );
     const hdB = edgeB?.shotLocationSummary?.find(
-      (s) => s.locationCode === "high"
+      (s) => s.locationCode === "high",
     );
     const midA = edgeA?.shotLocationSummary?.find(
-      (s) => s.locationCode === "mid"
+      (s) => s.locationCode === "mid",
     );
     const midB = edgeB?.shotLocationSummary?.find(
-      (s) => s.locationCode === "mid"
+      (s) => s.locationCode === "mid",
     );
 
     return {
@@ -557,10 +567,10 @@ export function PlayerCompareClient() {
           aValue: projectSeasonPace(curA?.wins, curA?.gamesPlayed),
           bValue: projectSeasonPace(curB?.wins, curB?.gamesPlayed),
           aDisplay: formatNumber(
-            projectSeasonPace(curA?.wins, curA?.gamesPlayed)
+            projectSeasonPace(curA?.wins, curA?.gamesPlayed),
           ),
           bDisplay: formatNumber(
-            projectSeasonPace(curB?.wins, curB?.gamesPlayed)
+            projectSeasonPace(curB?.wins, curB?.gamesPlayed),
           ),
         },
         {
@@ -684,8 +694,12 @@ export function PlayerCompareClient() {
           bValue: edgeB?.stats?.goalDifferentialPer60?.value,
           aDisplay: formatNumber(edgeA?.stats?.goalDifferentialPer60?.value, 2),
           bDisplay: formatNumber(edgeB?.stats?.goalDifferentialPer60?.value, 2),
-          aSub: formatPercentile(edgeA?.stats?.goalDifferentialPer60?.percentile),
-          bSub: formatPercentile(edgeB?.stats?.goalDifferentialPer60?.percentile),
+          aSub: formatPercentile(
+            edgeA?.stats?.goalDifferentialPer60?.percentile,
+          ),
+          bSub: formatPercentile(
+            edgeB?.stats?.goalDifferentialPer60?.percentile,
+          ),
         },
         {
           label: "High-Danger SV%",
@@ -721,80 +735,51 @@ export function PlayerCompareClient() {
   const activeSections = isGoalieA && isGoalieB ? goalieMetrics : skaterMetrics;
 
   return (
-    <div className="mx-auto w-full max-w-360 space-y-6 px-3 sm:px-5 lg:px-6">
-      {/* Header & Controls */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Scale className="size-5 text-primary" />
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Head-to-Head Comparison
-            </h1>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {mode === "teams"
-              ? `Compare any two NHL clubs across standings, ${NHL_REGULAR_SEASON_GAMES}-game pace, remaining schedule difficulty, and NHL EDGE team tracking.`
-              : "Side-by-side season stats, career pace, 5v5 possession, per-60 rates, and NHL EDGE tracking percentiles."}
-          </p>
+    <div className="wrap studio compare-page">
+      <div className="section-top">
+        <h1>Head to head</h1>
+        <div className="switch-row">
+          <button
+            aria-pressed={mode === "players"}
+            onClick={() => updatePlayers(idA, idB)}
+          >
+            Players
+          </button>
+          <button
+            aria-pressed={mode === "teams"}
+            onClick={() => updateTeams(teamA, teamB)}
+          >
+            Teams
+          </button>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          <div className="inline-flex items-center rounded-lg border border-border bg-muted/50 p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => updatePlayers(idA, idB)}
-              className={cn(
-                "cursor-pointer rounded-md px-2.5 py-1 font-semibold transition-colors",
-                mode === "players"
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              Players
-            </button>
-            <button
-              type="button"
-              onClick={() => updateTeams(teamA, teamB)}
-              className={cn(
-                "cursor-pointer rounded-md px-2.5 py-1 font-semibold transition-colors",
-                mode === "teams"
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              Teams
-            </button>
-          </div>
-
-          <div className="inline-flex items-center rounded-lg border border-border bg-muted/50 p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setStoredUnitSystem("imperial")}
-              className={cn(
-                "rounded-md px-2.5 py-1 font-medium transition-colors",
-                !isMetric
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              Imperial
-            </button>
-            <button
-              type="button"
-              onClick={() => setStoredUnitSystem("metric")}
-              className={cn(
-                "rounded-md px-2.5 py-1 font-medium transition-colors",
-                isMetric
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              Metric
-            </button>
-          </div>
+        <div className="switch-row">
+          <button
+            aria-pressed={!isMetric}
+            onClick={() => setStoredUnitSystem("imperial")}
+          >
+            Imperial
+          </button>
+          <button
+            aria-pressed={isMetric}
+            onClick={() => setStoredUnitSystem("metric")}
+          >
+            Metric
+          </button>
         </div>
       </div>
-
+      {(errorA || errorB) && (
+        <p role="alert">
+          Comparison data unavailable.{" "}
+          <button
+            onClick={() => {
+              void retryA();
+              void retryB();
+            }}
+          >
+            Retry
+          </button>
+        </p>
+      )}
       {mode === "teams" ? (
         <TeamCompareClient
           teamA={teamA}
@@ -804,192 +789,198 @@ export function PlayerCompareClient() {
       ) : (
         <>
           {/* Quick Matchup Presets */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-xs font-medium text-muted-foreground">
-          Featured matchups:
-        </span>
-        {MATCHUP_PRESETS.map((preset) => {
-          const active =
-            (idA === preset.a && idB === preset.b) ||
-            (idA === preset.b && idB === preset.a);
-          return (
-            <Button
-              key={preset.label}
-              variant={active ? "default" : "outline"}
-              size="sm"
-              className="h-7 rounded-full px-3 text-xs"
-              onClick={() => updatePlayers(preset.a, preset.b)}
-            >
-              {preset.label}
-            </Button>
-          );
-        })}
-      </div>
-
-      {/* Player Picker Header Grid */}
-      <div className="relative grid grid-cols-1 gap-4 md:grid-cols-[1fr_auto_1fr] md:items-center">
-        <PlayerSlotCard
-          slotLabel="Player A"
-          payload={dataA}
-          isLoading={loadingA}
-          onSelect={(nextId) => updatePlayers(nextId, idB)}
-          isDark={isDark}
-          isMetric={isMetric}
-          preferGoalies={isGoalieB}
-        />
-
-        <div className="flex justify-center">
-          <Button
-            variant="outline"
-            size="icon"
-            className="size-9 rounded-full"
-            onClick={() => updatePlayers(idB, idA)}
-            title="Swap players"
-            aria-label="Swap players"
-          >
-            <ArrowLeftRight className="size-4" />
-          </Button>
-        </div>
-
-        <PlayerSlotCard
-          slotLabel="Player B"
-          payload={dataB}
-          isLoading={loadingB}
-          onSelect={(nextId) => updatePlayers(idA, nextId)}
-          isDark={isDark}
-          isMetric={isMetric}
-          preferGoalies={isGoalieA}
-        />
-      </div>
-
-      {/* Position Mismatch Warning */}
-      {positionMismatch && (
-        <Card className="border-amber-500/30 bg-amber-500/5 p-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1">
-              <h3 className="text-sm font-semibold text-foreground">
-                Skater vs. Goalie selected
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Skaters and goaltenders track completely different statistical
-                categories. Pick two skaters or two goalies for a direct
-                head-to-head breakdown.
-              </p>
-            </div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                if (isGoalieA) {
-                  updatePlayers(idA, idA === "8476945" ? "8478048" : "8476945");
-                } else {
-                  updatePlayers(idA, idA === "8477492" ? "8478402" : "8477492");
-                }
-              }}
-            >
-              Match {isGoalieA ? "with a Goalie" : "with a Skater"}
-            </Button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-xs font-medium text-muted-foreground">
+              Featured matchups:
+            </span>
+            {MATCHUP_PRESETS.map((preset) => {
+              const active =
+                (idA === preset.a && idB === preset.b) ||
+                (idA === preset.b && idB === preset.a);
+              return (
+                <Button
+                  key={preset.label}
+                  variant={active ? "default" : "outline"}
+                  size="sm"
+                  className="h-7 rounded-full px-3 text-xs"
+                  onClick={() => updatePlayers(preset.a, preset.b)}
+                >
+                  {preset.label}
+                </Button>
+              );
+            })}
           </div>
-        </Card>
-      )}
 
-      {/* Comparison Loading Skeleton */}
-      {(!bothReady && (loadingA || loadingB)) && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Skeleton className="h-96 w-full rounded-xl" />
-          <Skeleton className="h-96 w-full rounded-xl" />
-          <Skeleton className="h-80 w-full rounded-xl" />
-          <Skeleton className="h-80 w-full rounded-xl" />
-        </div>
-      )}
+          {/* Player Picker Header Grid */}
+          <div className="relative grid grid-cols-1 gap-4 md:grid-cols-[1fr_auto_1fr] md:items-center">
+            <PlayerSlotCard
+              slotLabel="Player A"
+              payload={dataA}
+              isLoading={loadingA}
+              onSelect={(nextId) => updatePlayers(nextId, idB)}
+              isDark={isDark}
+              isMetric={isMetric}
+              preferGoalies={isGoalieB}
+            />
 
-      {/* Comparison Sections Grid */}
-      {bothReady && !positionMismatch && activeSections && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Trophy className="size-4 text-primary" />
-                Current Season
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="divide-y divide-border/50">
-              {activeSections.current.map((row) => (
-                <ComparisonMetricRow
-                  key={row.label}
-                  {...row}
-                  aColor={aColor}
-                  bColor={bColor}
-                />
-              ))}
-            </CardContent>
-          </Card>
+            <div className="flex justify-center">
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-9 rounded-full"
+                onClick={() => updatePlayers(idB, idA)}
+                title="Swap players"
+                aria-label="Swap players"
+              >
+                <ArrowLeftRight className="size-4" />
+              </Button>
+            </div>
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Gauge className="size-4 text-primary" />
-                NHL EDGE Tracking
-                <span className="ml-auto text-[0.6875rem] font-normal text-muted-foreground">
-                  Badges show league percentile
-                </span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="divide-y divide-border/50">
-              {activeSections.edge.map((row) => (
-                <ComparisonMetricRow
-                  key={row.label}
-                  {...row}
-                  aColor={aColor}
-                  bColor={bColor}
-                />
-              ))}
-            </CardContent>
-          </Card>
+            <PlayerSlotCard
+              slotLabel="Player B"
+              payload={dataB}
+              isLoading={loadingB}
+              onSelect={(nextId) => updatePlayers(idA, nextId)}
+              isDark={isDark}
+              isMetric={isMetric}
+              preferGoalies={isGoalieA}
+            />
+          </div>
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <TrendingUp className="size-4 text-primary" />
-                {isGoalieA
-                  ? "Advanced & Situational Splits"
-                  : "5v5 Possession & Per-60 Rates"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="divide-y divide-border/50">
-              {activeSections.advanced.map((row) => (
-                <ComparisonMetricRow
-                  key={row.label}
-                  {...row}
-                  aColor={aColor}
-                  bColor={bColor}
-                />
-              ))}
-            </CardContent>
-          </Card>
+          {/* Position Mismatch Warning */}
+          {positionMismatch && (
+            <Card className="border-amber-500/30 bg-amber-500/5 p-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Skater vs. Goalie selected
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Skaters and goaltenders track completely different
+                    statistical categories. Pick two skaters or two goalies for
+                    a direct head-to-head breakdown.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    if (isGoalieA) {
+                      updatePlayers(
+                        idA,
+                        idA === "8476945" ? "8478048" : "8476945",
+                      );
+                    } else {
+                      updatePlayers(
+                        idA,
+                        idA === "8477492" ? "8478402" : "8477492",
+                      );
+                    }
+                  }}
+                >
+                  Match {isGoalieA ? "with a Goalie" : "with a Skater"}
+                </Button>
+              </div>
+            </Card>
+          )}
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Sparkles className="size-4 text-primary" />
-                {isGoalieA
-                  ? "Career Totals"
-                  : `Career Totals & ${NHL_REGULAR_SEASON_GAMES}-Game Pace`}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="divide-y divide-border/50">
-              {activeSections.career.map((row) => (
-                <ComparisonMetricRow
-                  key={row.label}
-                  {...row}
-                  aColor={aColor}
-                  bColor={bColor}
-                />
-              ))}
-            </CardContent>
-          </Card>
-        </div>
-      )}
+          {/* Comparison Loading Skeleton */}
+          {!bothReady && (loadingA || loadingB) && (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <Skeleton className="h-96 w-full rounded-xl" />
+              <Skeleton className="h-96 w-full rounded-xl" />
+              <Skeleton className="h-80 w-full rounded-xl" />
+              <Skeleton className="h-80 w-full rounded-xl" />
+            </div>
+          )}
+
+          {/* Comparison Sections Grid */}
+          {bothReady && !positionMismatch && activeSections && (
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Trophy className="size-4 text-primary" />
+                    Current Season
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="divide-y divide-border/50">
+                  {activeSections.current.map((row) => (
+                    <ComparisonMetricRow
+                      key={row.label}
+                      {...row}
+                      aColor={aColor}
+                      bColor={bColor}
+                    />
+                  ))}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Gauge className="size-4 text-primary" />
+                    NHL EDGE Tracking
+                    <span className="ml-auto text-[0.6875rem] font-normal text-muted-foreground">
+                      Badges show league percentile
+                    </span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="divide-y divide-border/50">
+                  {activeSections.edge.map((row) => (
+                    <ComparisonMetricRow
+                      key={row.label}
+                      {...row}
+                      aColor={aColor}
+                      bColor={bColor}
+                    />
+                  ))}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <TrendingUp className="size-4 text-primary" />
+                    {isGoalieA
+                      ? "Advanced & Situational Splits"
+                      : "5v5 Possession & Per-60 Rates"}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="divide-y divide-border/50">
+                  {activeSections.advanced.map((row) => (
+                    <ComparisonMetricRow
+                      key={row.label}
+                      {...row}
+                      aColor={aColor}
+                      bColor={bColor}
+                    />
+                  ))}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Sparkles className="size-4 text-primary" />
+                    {isGoalieA
+                      ? "Career Totals"
+                      : `Career Totals & ${NHL_REGULAR_SEASON_GAMES}-Game Pace`}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="divide-y divide-border/50">
+                  {activeSections.career.map((row) => (
+                    <ComparisonMetricRow
+                      key={row.label}
+                      {...row}
+                      aColor={aColor}
+                      bColor={bColor}
+                    />
+                  ))}
+                </CardContent>
+              </Card>
+            </div>
+          )}
         </>
       )}
     </div>

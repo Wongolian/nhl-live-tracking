@@ -32,6 +32,7 @@ export function StandingsClient() {
   const { data, error, isLoading, mutate } = useSWR<NhlStandingsResponse>(
     standingsKey(date),
     jsonFetcher,
+    { revalidateIfStale: false, dedupingInterval: 30000 },
   );
   const rows = data?.standings ?? [];
   const day = date ?? rows[0]?.date;

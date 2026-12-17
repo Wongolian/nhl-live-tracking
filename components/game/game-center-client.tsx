@@ -5,17 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
 import useSWR from "swr";
-import { CLOSE_QUICK_VIEW_EVENT } from "@/components/layout/score-ticker-bar";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -27,7 +17,7 @@ import type {
   NhlPlayByPlayResponse,
   NhlShiftChartsResponse,
 } from "@/lib/nhl";
-import { cn } from "@/lib/utils";
+
 import { ThreeStarsCard } from "./game-extras";
 import { GameHeroBanner } from "./game-hero-banner";
 import { GameRightRail } from "./game-right-rail";
@@ -41,7 +31,7 @@ const BoxscoreSheet = dynamic(
   {
     ssr: false,
     loading: () => <Skeleton className="h-96 w-full rounded-2xl" />,
-  }
+  },
 );
 
 const GameStoryRecap = dynamic(
@@ -49,7 +39,7 @@ const GameStoryRecap = dynamic(
   {
     ssr: false,
     loading: () => <Skeleton className="h-96 w-full rounded-2xl" />,
-  }
+  },
 );
 
 const MatchupPreview = dynamic(
@@ -57,7 +47,7 @@ const MatchupPreview = dynamic(
   {
     ssr: false,
     loading: () => <Skeleton className="h-96 w-full rounded-2xl" />,
-  }
+  },
 );
 
 const PlayByPlayFeed = dynamic(
@@ -65,7 +55,7 @@ const PlayByPlayFeed = dynamic(
   {
     ssr: false,
     loading: () => <Skeleton className="h-96 w-full rounded-2xl" />,
-  }
+  },
 );
 
 const ShiftChart = dynamic(
@@ -73,7 +63,7 @@ const ShiftChart = dynamic(
   {
     ssr: false,
     loading: () => <Skeleton className="h-96 w-full rounded-2xl" />,
-  }
+  },
 );
 
 type GameCenterTab = "summary" | "story" | "boxscore" | "pbp" | "shifts";
@@ -91,9 +81,9 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
       refreshInterval: (latestData) => {
         const state =
           latestData?.boxscore?.gameState ?? latestData?.landing?.gameState;
-        return isGameLive(state) ? 15000 : 0;
+        return isGameLive(state) ? 15000 : isGameUpcoming(state) ? 60000 : 0;
       },
-    }
+    },
   );
 
   const landing = data?.landing ?? null;
@@ -104,7 +94,9 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
 
   const { data: playByPlay, isLoading: pbpLoading } =
     useSWR<NhlPlayByPlayResponse>(
-      gameId && !isUpcoming ? playByPlayKey(gameId) : null,
+      source && !isUpcoming && ["summary", "pbp", "shifts"].includes(activeTab)
+        ? playByPlayKey(gameId)
+        : null,
       jsonFetcher,
       {
         revalidateOnFocus: true,
@@ -112,17 +104,19 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
         dedupingInterval: 5000,
         refreshInterval: (latestData) =>
           isGameLive(latestData?.gameState ?? source?.gameState) ? 15000 : 0,
-      }
+      },
     );
 
   const { data: shiftData, isLoading: shiftsLoading } =
     useSWR<NhlShiftChartsResponse>(
-      gameId && !isUpcoming && activeTab === "shifts" ? shiftsKey(gameId) : null,
+      gameId && !isUpcoming && activeTab === "shifts"
+        ? shiftsKey(gameId)
+        : null,
       jsonFetcher,
       {
         revalidateOnFocus: false,
         dedupingInterval: 30000,
-      }
+      },
     );
 
   if (isLoading) {
@@ -147,7 +141,7 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
     );
   }
 
-  if (error || (!landing && !boxscore)) {
+  if (!landing && !boxscore) {
     return (
       <div className="mx-auto w-full max-w-2xl space-y-4 px-3 py-8 sm:px-5">
         <Alert variant="destructive">
@@ -178,15 +172,15 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
     landing?.playerByGameStats?.homeTeam;
   const hasBoxscorePlayers = Boolean(
     awayStats?.forwards?.length ||
-      awayStats?.defense?.length ||
-      homeStats?.forwards?.length ||
-      homeStats?.defense?.length
+    awayStats?.defense?.length ||
+    homeStats?.forwards?.length ||
+    homeStats?.defense?.length,
   );
 
   const hasMatchupPreview = Boolean(
     landing?.matchup?.skaterComparison?.leaders?.length ||
-      landing?.matchup?.goalieComparison ||
-      landing?.skaterSeasonStats?.skaters?.length
+    landing?.matchup?.goalieComparison ||
+    landing?.skaterSeasonStats?.skaters?.length,
   );
 
   const tabs: { id: GameCenterTab; label: string; disabled?: boolean }[] = [
@@ -198,55 +192,16 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-360 space-y-5 px-3 sm:px-5 lg:px-6">
-      {/* Top breadcrumb + quick team links */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink href="/" transitionTypes={["nav-back"]}>
-                <span
-                  onClick={() => {
-                    if (typeof window !== "undefined") {
-                      window.dispatchEvent(new Event(CLOSE_QUICK_VIEW_EVENT));
-                    }
-                  }}
-                >
-                  Scores
-                </span>
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbPage>
-                {awayTeam?.abbrev ?? "Away"} @ {homeTeam?.abbrev ?? "Home"}
-              </BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-
-        <div className="flex items-center gap-2">
-          {awayTeam?.abbrev && (
-            <Button asChild variant="outline" size="xs">
-              <Link href={`/teams/${awayTeam.abbrev}`}>
-                {awayTeam.abbrev} hub
-              </Link>
-            </Button>
-          )}
-          {homeTeam?.abbrev && (
-            <Button asChild variant="outline" size="xs">
-              <Link href={`/teams/${homeTeam.abbrev}`}>
-                {homeTeam.abbrev} hub
-              </Link>
-            </Button>
-          )}
-          <Badge variant="secondary">
-            {isUpcoming ? "Game preview" : "Game Center"}
-          </Badge>
-        </div>
+    <div className="wrap studio game-studio">
+      <div className="section-top">
+        <h1>{isUpcoming ? "Game preview" : "Game Center"}</h1>
+        <Link href="/">All scores →</Link>
       </div>
-
-      {/* Broadcast Arena Split Hero Scoreboard Banner */}
+      {error && (
+        <p role="alert">
+          Live updates paused. Showing the last available score.
+        </p>
+      )}
       <GameHeroBanner
         source={source}
         awayTeam={awayTeam}
@@ -260,39 +215,25 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
         }
       />
 
-      {/* NHL.com-style Underline Navigation Bar (Live / Final games) */}
       {!isUpcoming && (
-        <div className="border-b border-border">
-          <nav
-            aria-label="Game Center sections"
-            className="-mb-px flex items-center gap-6 overflow-x-auto"
-          >
-            {tabs.map((tab) => {
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  disabled={tab.disabled}
-                  onClick={() => startTransition(() => setActiveTab(tab.id))}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "relative shrink-0 cursor-pointer border-b-2 pb-2.5 text-sm font-semibold tracking-tight transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-40",
-                    active
-                      ? "border-foreground text-foreground"
-                      : "border-transparent text-muted-foreground hover:border-border hover:text-foreground"
-                  )}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
+        <nav className="switch-row" aria-label="Game Center sections">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              disabled={t.disabled}
+              aria-pressed={activeTab === t.id}
+              onClick={() => startTransition(() => setActiveTab(t.id))}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
       )}
-
-      {/* Persistent 2-Column NHL.com Architecture (Main Content + Sticky Right Rail) */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_375px]">
+      <div
+        className={
+          activeTab === "summary" || isUpcoming ? "game-columns" : "min-w-0"
+        }
+      >
         {/* Left Main Column */}
         <div className="min-w-0 space-y-5">
           {isUpcoming ? (
@@ -319,91 +260,94 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
             >
               <div className="space-y-5">
                 {activeTab === "summary" && (
-                <>
-                  <ScoringSummary
+                  <>
+                    <ScoringSummary
+                      gameId={gameId}
+                      landing={landing}
+                      awayTeam={awayTeam}
+                      homeTeam={homeTeam}
+                      playByPlay={playByPlay}
+                      shifts={shiftData?.data ?? []}
+                    />
+
+                    <PenaltiesSummary penalties={landing?.summary?.penalties} />
+
+                    {pbpLoading && !playByPlay ? (
+                      <Skeleton className="h-80 w-full rounded-2xl" />
+                    ) : playByPlay ? (
+                      <>
+                        <RinkShotMap playByPlay={playByPlay} />
+                        <MomentumChart playByPlay={playByPlay} />
+                      </>
+                    ) : null}
+
+                    <ThreeStarsCard stars={landing?.summary?.threeStars} />
+                  </>
+                )}
+
+                {activeTab === "story" && (
+                  <GameStoryRecap
                     gameId={gameId}
+                    awayTeam={awayTeam}
+                    homeTeam={homeTeam}
                     landing={landing}
+                    rightRail={rightRail}
+                  />
+                )}
+
+                {activeTab === "boxscore" && hasBoxscorePlayers && (
+                  <BoxscoreSheet
                     awayTeam={awayTeam}
                     homeTeam={homeTeam}
-                    playByPlay={playByPlay}
-                    shifts={shiftData?.data ?? []}
+                    awayStats={awayStats}
+                    homeStats={homeStats}
+                    awayScratches={rightRail?.gameInfo?.awayTeam?.scratches}
+                    homeScratches={rightRail?.gameInfo?.homeTeam?.scratches}
                   />
+                )}
 
-                  <PenaltiesSummary penalties={landing?.summary?.penalties} />
-
-                  {pbpLoading && !playByPlay ? (
-                    <Skeleton className="h-80 w-full rounded-2xl" />
+                {activeTab === "pbp" &&
+                  (pbpLoading && !playByPlay ? (
+                    <Skeleton className="h-96 w-full rounded-2xl" />
                   ) : playByPlay ? (
-                    <>
-                      <RinkShotMap playByPlay={playByPlay} />
-                      <MomentumChart playByPlay={playByPlay} />
-                    </>
-                  ) : null}
+                    <PlayByPlayFeed playByPlay={playByPlay} />
+                  ) : (
+                    <Card>
+                      <CardContent className="py-10 text-center text-sm text-muted-foreground">
+                        Play-by-play data isn&apos;t available for this game
+                        yet.
+                      </CardContent>
+                    </Card>
+                  ))}
 
-                  <ThreeStarsCard stars={landing?.summary?.threeStars} />
-                </>
-              )}
-
-              {activeTab === "story" && (
-                <GameStoryRecap
-                  gameId={gameId}
-                  awayTeam={awayTeam}
-                  homeTeam={homeTeam}
-                  landing={landing}
-                  rightRail={rightRail}
-                />
-              )}
-
-              {activeTab === "boxscore" && hasBoxscorePlayers && (
-                <BoxscoreSheet
-                  awayTeam={awayTeam}
-                  homeTeam={homeTeam}
-                  awayStats={awayStats}
-                  homeStats={homeStats}
-                  awayScratches={rightRail?.gameInfo?.awayTeam?.scratches}
-                  homeScratches={rightRail?.gameInfo?.homeTeam?.scratches}
-                />
-              )}
-
-              {activeTab === "pbp" &&
-                (pbpLoading && !playByPlay ? (
-                  <Skeleton className="h-96 w-full rounded-2xl" />
-                ) : playByPlay ? (
-                  <PlayByPlayFeed playByPlay={playByPlay} />
-                ) : (
-                  <Card>
-                    <CardContent className="py-10 text-center text-sm text-muted-foreground">
-                      Play-by-play data isn&apos;t available for this game yet.
-                    </CardContent>
-                  </Card>
-                ))}
-
-              {activeTab === "shifts" &&
-                (shiftsLoading && !shiftData ? (
-                  <Skeleton className="h-96 w-full rounded-2xl" />
-                ) : (
-                  <ShiftChart
-                    shifts={shiftData?.data ?? []}
-                    playByPlay={playByPlay}
-                    awayTeam={awayTeam}
-                    homeTeam={homeTeam}
-                  />
-                ))}
+                {activeTab === "shifts" &&
+                  (shiftsLoading && !shiftData ? (
+                    <Skeleton className="h-96 w-full rounded-2xl" />
+                  ) : (
+                    <ShiftChart
+                      shifts={shiftData?.data ?? []}
+                      playByPlay={playByPlay}
+                      awayTeam={awayTeam}
+                      homeTeam={homeTeam}
+                    />
+                  ))}
               </div>
             </ViewTransition>
           )}
         </div>
 
         {/* Right Persistent Sticky Rail (Linescore, Shots/Period, 8-Stat Game Stats, Season Series, Game Info) */}
-        <GameRightRail
-          landing={landing}
-          rightRail={rightRail}
-          awayTeam={awayTeam}
-          homeTeam={homeTeam}
-          awayStats={awayStats}
-          homeStats={homeStats}
-          isUpcoming={isUpcoming}
-        />
+        {(activeTab === "summary" || isUpcoming) && (
+          <GameRightRail
+            landing={landing}
+            rightRail={rightRail}
+            awayTeam={awayTeam}
+            homeTeam={homeTeam}
+            awayStats={awayStats}
+            homeStats={homeStats}
+            isUpcoming={isUpcoming}
+          />
+        )}
       </div>
     </div>
   );

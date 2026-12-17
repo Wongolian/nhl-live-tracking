@@ -29,7 +29,8 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans:
+    var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -153,55 +154,97 @@
   }
 }
 
-/* Auto-hide scrollbars site-wide: invisible at rest, visible while scrolling */
-html,
 * {
   scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
+  scrollbar-color: var(--border) transparent;
 }
-
-html::-webkit-scrollbar,
-*::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
 }
-
-html::-webkit-scrollbar-track,
-*::-webkit-scrollbar-track,
-html::-webkit-scrollbar-corner,
-*::-webkit-scrollbar-corner {
-  background: transparent;
+body {
+  font-variant-numeric: tabular-nums;
 }
-
-html::-webkit-scrollbar-thumb,
-*::-webkit-scrollbar-thumb {
-  background-color: transparent;
-  border-radius: 9999px;
+:is(button, a, select) {
+  touch-action: manipulation;
 }
-
-[data-scrolling="true"] {
-  scrollbar-color: color-mix(in oklch, var(--muted-foreground) 45%, transparent) transparent;
+button:enabled {
+  cursor: pointer;
 }
-
-[data-scrolling="true"]::-webkit-scrollbar-thumb {
-  background-color: color-mix(in oklch, var(--muted-foreground) 45%, transparent);
+:where(h1, h2, h3, [id]) {
+  scroll-margin-top: 88px;
 }
-
-[data-scrolling="true"]::-webkit-scrollbar-thumb:hover {
-  background-color: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
+[data-slot="dialog-content"],
+[data-slot="sheet-content"] {
+  overscroll-behavior: contain;
 }
-
-.no-scrollbar,
-.no-scrollbar[data-scrolling="true"] {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+.quick-panel[data-slot] {
+  max-width: min(970px, 96vw);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 94dvh;
+  gap: 0;
+  overflow: hidden;
 }
-
-.no-scrollbar::-webkit-scrollbar,
-.no-scrollbar[data-scrolling="true"]::-webkit-scrollbar {
-  display: none;
+.quick-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 60px 14px 20px;
+  background: #091522;
+  color: white;
 }
-
+.quick-title a {
+  color: #c1ff50;
+  font-weight: 700;
+  font-size: 13px;
+}
+.quick-panel > button {
+  color: white;
+}
+.quick-body {
+  padding: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: auto;
+  max-width: 100%;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--muted);
+}
+.switch-row button {
+  padding: 10px 15px;
+  border-radius: 7px;
+  font-weight: 650;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.switch-row button[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+.switch-row button:disabled {
+  opacity: 0.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 /* -------------------------------------------------------------------------- */
 /* React <ViewTransition> Animation Recipes & Persistent Chrome Isolation     */
 /* -------------------------------------------------------------------------- */
@@ -332,4 +375,128 @@ html::-webkit-scrollbar-thumb,
     animation-duration: 0s !important;
     animation-delay: 0s !important;
   }
+}
+
+:root {
+  --ice: oklch(92% 0.21 126);
+  --night: #0a1422;
+}
+.interruption {
+  margin: 10vh auto;
+  padding: 36px;
+  max-width: 580px;
+  border-radius: 20px;
+  background: var(--night);
+  color: white;
+}
+.interruption strong,
+.interruption a {
+  color: var(--ice);
+}
+.interruption h1 {
+  font:
+    800 42px/1.1 var(--font-display),
+    sans-serif;
+  text-transform: uppercase;
+  margin-block: 18px;
+}
+.interruption button,
+.interruption a {
+  display: inline-block;
+  margin: 20px 20px 0 0;
+  font-weight: bold;
+}
+.interruption button {
+  background: var(--ice);
+  padding: 8px 16px;
+  color: var(--night);
+  border-radius: 8px;
+}
+.broadcast {
+  color: white;
+  background: var(--night);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.broadcast-grid {
+  display: grid;
+  grid-template-columns: 1fr minmax(85px, auto) 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 8px;
+  text-align: center;
+}
+.banner-side,
+.broadcast-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 550;
+  gap: 4px;
+}
+.banner-side strong {
+  font:
+    700 clamp(20px, 2vw, 30px)/1.05 var(--font-display),
+    sans-serif;
+  text-transform: uppercase;
+}
+.banner-side:hover,
+.broadcast-score b {
+  color: var(--ice);
+}
+.broadcast-score strong {
+  font:
+    800 clamp(32px, 4vw, 66px)/1 var(--font-display),
+    sans-serif;
+}
+.broadcast-score time:only-child {
+  font-size: 0.64em;
+}
+.broadcast-score b {
+  letter-spacing: 0.1em;
+}
+.broadcast-note {
+  padding: 10px;
+  background: #0003;
+  text-align: center;
+  font-size: 12px;
+}
+.broadcast.mini img {
+  width: 56px;
+}
+
+@media (max-width: 640px) {
+  .banner-side img {
+    width: 56px;
+  }
+  .banner-side,
+  .broadcast-score {
+    font-size: 10px;
+  }
+  .broadcast-grid {
+    gap: 4px;
+  }
+  .broadcast-score {
+    max-width: 115px;
+  }
+}
+[data-slot="dialog-content"],
+[data-slot="popover-content"] {
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+[data-slot="dialog-title"] {
+  font:
+    700 23px/1.1 var(--font-display),
+    sans-serif;
+  text-transform: uppercase;
+}
+[data-slot="popover-content"] {
+  max-height: min(var(--radix-popover-content-available-height), 85dvh);
+}
+[data-slot="dialog-content"].quick-panel {
+  max-height: 94dvh;
+  overflow: hidden;
 }

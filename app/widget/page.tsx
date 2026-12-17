@@ -1,31 +1,24 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { IcueWidgetClient } from "@/components/widget/icue-widget-client";
-import { Skeleton } from "@/components/ui/skeleton";
+import "./widget.css";
 
 export const metadata: Metadata = {
   title: "iCUE Widget",
   description:
-    "Chromeless, touch-friendly Rinkside scoreboard grid for Corsair iCUE and XENEON EDGE displays.",
+    "A touch scoreboard, live rink and fantasy stats for XENEON EDGE and second screens.",
 };
-
-function WidgetFallback() {
-  return (
-    <div className="mx-auto w-full max-w-400 space-y-3 p-3 sm:p-4">
-      <Skeleton className="h-14 w-full rounded-xl" />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} className="h-36 w-full rounded-xl" />
-        ))}
-      </div>
-    </div>
-  );
-}
 
 export default function WidgetPage() {
   return (
-    <main>
-      <Suspense fallback={<WidgetFallback />}>
+    <main className="console">
+      <Suspense
+        fallback={
+          <div role="status" className="idle">
+            Loading scores…
+          </div>
+        }
+      >
         <IcueWidgetClient />
       </Suspense>
     </main>

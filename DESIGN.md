@@ -16,3 +16,11 @@ The scoreboard is the home screen. Use the horizontal game ticker on other pages
 - Give quick view, favorites and the direct game link separate keyboard targets. Keep team links in the Game Center banner.
 - Retain mobile bottom navigation, sticky table columns, automatic system theme detection and manual appearance settings.
 - Exclude gambling and betting content from the app and news feeds.
+
+## Detail pages
+
+Site routes share navigation through `app/(site)/layout.tsx`. Use `app/studio.css` for profiles, comparisons, game sections, Multi-View and the playoff bracket. Start a profile with a team color, identity and the most useful numbers. Put long tables below the section controls. Preserve the active section in the URL on profiles and EDGE. On phones, stack opponents and keep full names visible.
+
+## Widget
+
+The widget owns its controls and layout in `app/widget/widget.css`. Keep the game clock, team, score and status readable from a distance. Reserve lime for selections on the navy control strip. Make every game reachable by keyboard and touch. Size the grid against the measured panel using `lib/widget-layout.ts`. Check the first and last pages with an uneven game count, both densities at 1920 × 480, and a phone viewport. Keep pairing optional.

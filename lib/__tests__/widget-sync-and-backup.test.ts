@@ -5,13 +5,16 @@ import {
 } from "@/lib/settings-backup";
 import {
   getWidgetSyncUrl,
+  setStoredWidgetSyncKey,
   hasCloudSyncData,
   sanitizeSyncKey,
 } from "@/lib/widget-sync";
 
 function createMockWindow() {
   const storage = new Map<string, string>();
-  const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValue({ ok: true, json: async () => ({}) });
   const dispatchEvent = vi.fn();
 
   const mockWin = {
@@ -59,7 +62,7 @@ describe("widget-sync helpers", () => {
         scoringProfile: null,
         favoriteTeam: null,
         updatedAt: null,
-      })
+      }),
     ).toBe(false);
     expect(
       hasCloudSyncData({
@@ -68,7 +71,7 @@ describe("widget-sync helpers", () => {
         scoringProfile: null,
         favoriteTeam: "COL",
         updatedAt: "2026-12-15T00:00:00.000Z",
-      })
+      }),
     ).toBe(true);
     expect(
       hasCloudSyncData({
@@ -84,7 +87,7 @@ describe("widget-sync helpers", () => {
         scoringProfile: null,
         favoriteTeam: null,
         updatedAt: null,
-      })
+      }),
     ).toBe(true);
   });
 });
@@ -99,12 +102,15 @@ describe("settings-backup helpers", () => {
     fetchMock = setup.fetchMock;
     vi.stubGlobal("window", setup.mockWin);
     vi.stubGlobal("fetch", setup.fetchMock);
-    vi.stubGlobal("Event", class {
-      type: string;
-      constructor(type: string) {
-        this.type = type;
-      }
-    });
+    vi.stubGlobal(
+      "Event",
+      class {
+        type: string;
+        constructor(type: string) {
+          this.type = type;
+        }
+      },
+    );
   });
 
   afterEach(() => {
@@ -116,7 +122,16 @@ describe("settings-backup helpers", () => {
     expect(res.ok).toBe(false);
   });
 
+  it("keeps restored settings local without a pairing key", () => {
+    setStoredWidgetSyncKey(null);
+    expect(
+      importSettingsBackup(JSON.stringify({ favoriteTeam: "NYR" })).ok,
+    ).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("restores valid backup fields, filters invalid players, and publishes sync", () => {
+    setStoredWidgetSyncKey("test-device");
     const backup = JSON.stringify({
       version: 1,
       favoriteTeam: "col",
@@ -160,11 +175,15 @@ describe("settings-backup helpers", () => {
     expect(built.goalAlerts.enabled).toBe(true);
     expect(built.goalAlerts.closeGameAlerts).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/widget/sync?key=test-device",
+      expect.objectContaining({ method: "POST" }),
+    );
   });
 
   it("normalizes invalid favoriteTeam strings to null on import", () => {
     const res = importSettingsBackup(
-      JSON.stringify({ favoriteTeam: "NOT_A_TEAM_CODE" })
+      JSON.stringify({ favoriteTeam: "NOT_A_TEAM_CODE" }),
     );
     expect(res.ok).toBe(true);
     expect(storage.get("nhl-favorite-team")).toBeUndefined();

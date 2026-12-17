@@ -10,7 +10,7 @@ const EspnLeagueHub = dynamic(
   {
     ssr: false,
     loading: () => <Skeleton className="h-96 w-full rounded-xl" />,
-  }
+  },
 );
 
 export function FantasyTabsShell({
@@ -19,9 +19,8 @@ export function FantasyTabsShell({
   watchlistContent: ReactNode;
 }) {
   const [activeTab, setActiveTab] = useState<"watchlist" | "espn-sync">(
-    "watchlist"
+    "watchlist",
   );
-  const [hasOpenedEspn, setHasOpenedEspn] = useState(false);
 
   useEffect(() => {
     if (
@@ -30,38 +29,31 @@ export function FantasyTabsShell({
     ) {
       void Promise.resolve().then(() => {
         setActiveTab("espn-sync");
-        setHasOpenedEspn(true);
       });
     }
   }, []);
 
   return (
-    <Tabs
-      value={activeTab}
-      onValueChange={(v) => {
-        if (v === "espn-sync") {
-          setActiveTab("espn-sync");
-          setHasOpenedEspn(true);
-        } else {
-          setActiveTab("watchlist");
-        }
-      }}
-      className="space-y-5"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <TabsList>
-          <TabsTrigger value="watchlist">My Roster &amp; Watchlist</TabsTrigger>
-          <TabsTrigger value="espn-sync">ESPN League Sync</TabsTrigger>
-        </TabsList>
+    <div className="studio fantasy-page">
+      <div className="section-top">
+        <h1>Fantasy hockey</h1>
+        <a href="/widget?mode=fantasy">Open widget ↗</a>
       </div>
-
-      <TabsContent value="watchlist" className="mt-0">
-        {watchlistContent}
-      </TabsContent>
-
-      <TabsContent value="espn-sync" className="mt-0">
-        {hasOpenedEspn ? <EspnLeagueHub /> : null}
-      </TabsContent>
-    </Tabs>
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) =>
+          setActiveTab(v === "espn-sync" ? "espn-sync" : "watchlist")
+        }
+      >
+        <TabsList>
+          <TabsTrigger value="watchlist">My lineup</TabsTrigger>
+          <TabsTrigger value="espn-sync">ESPN League</TabsTrigger>
+        </TabsList>
+        <TabsContent value="watchlist">{watchlistContent}</TabsContent>
+        <TabsContent value="espn-sync">
+          <EspnLeagueHub />
+        </TabsContent>
+      </Tabs>
+    </div>
   );
 }

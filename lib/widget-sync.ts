@@ -48,20 +48,26 @@ export function getWidgetSyncUrl(overrideKey?: string | null): string {
 }
 
 export function hasCloudSyncData(
-  payload: WidgetSyncPayload | null | undefined
+  payload: WidgetSyncPayload | null | undefined,
 ): boolean {
   return Boolean(
     payload &&
-      (payload.watchlist.length > 0 ||
-        payload.favoriteTeam ||
-        payload.scoringProfile)
+    (payload.watchlist.length > 0 ||
+      payload.favoriteTeam ||
+      payload.scoringProfile),
   );
 }
 
 export async function fetchWidgetSync(
-  overrideKey?: string | null
+  overrideKey?: string | null,
 ): Promise<WidgetSyncPayload | null> {
-  if (typeof window === "undefined") return null;
+  if (
+    typeof window === "undefined" ||
+    !(overrideKey === undefined
+      ? getStoredWidgetSyncKey()
+      : sanitizeSyncKey(overrideKey))
+  )
+    return null;
   try {
     const res = await fetch(getWidgetSyncUrl(overrideKey), {
       cache: "no-store",
@@ -97,9 +103,15 @@ export function applyWidgetSyncPayload(payload: WidgetSyncPayload): {
 
 export async function publishWidgetSync(
   patch: Record<string, unknown>,
-  overrideKey?: string | null
+  overrideKey?: string | null,
 ): Promise<boolean> {
-  if (typeof window === "undefined") return false;
+  if (
+    typeof window === "undefined" ||
+    !(overrideKey === undefined
+      ? getStoredWidgetSyncKey()
+      : sanitizeSyncKey(overrideKey))
+  )
+    return false;
   try {
     const res = await fetch(getWidgetSyncUrl(overrideKey), {
       method: "POST",

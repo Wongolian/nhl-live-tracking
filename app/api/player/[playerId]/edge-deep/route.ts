@@ -3,13 +3,15 @@ import { PLAYER_ID_REGEX } from "@/lib/cacheKeys";
 import {
   COMPLETED_CACHE_CONTROL,
   fetchGoalieEdgeDeep,
+  fetchEdgeSkaterDetail,
+  fetchEdgeGoalieDetail,
   fetchSkaterEdgeDeep,
   NhlApiError,
 } from "@/lib/nhl";
 
 export async function GET(
   request: NextRequest,
-  context: RouteContext<"/api/player/[playerId]/edge-deep">
+  context: RouteContext<"/api/player/[playerId]/edge-deep">,
 ) {
   const { playerId } = await context.params;
 
@@ -23,14 +25,26 @@ export async function GET(
       : "skater";
 
   try {
-    const data =
+    const [data, skaterEdge, goalieEdge] = await Promise.all([
+      (position === "goalie"
+        ? fetchGoalieEdgeDeep(playerId)
+        : fetchSkaterEdgeDeep(playerId)
+      ).catch(() => null),
+      position === "skater"
+        ? fetchEdgeSkaterDetail(playerId).catch(() => null)
+        : null,
       position === "goalie"
-        ? await fetchGoalieEdgeDeep(playerId)
-        : await fetchSkaterEdgeDeep(playerId);
-
+        ? fetchEdgeGoalieDetail(playerId).catch(() => null)
+        : null,
+    ]);
+    if (!data && !skaterEdge && !goalieEdge)
+      return NextResponse.json(
+        { error: "Tracking unavailable" },
+        { status: 503 },
+      );
     return NextResponse.json(
-      { position, data },
-      { headers: { "Cache-Control": COMPLETED_CACHE_CONTROL } }
+      { position, data, skaterEdge, goalieEdge },
+      { headers: { "Cache-Control": COMPLETED_CACHE_CONTROL } },
     );
   } catch (err) {
     console.error("Error fetching deep EDGE player data:", err);

@@ -98,7 +98,7 @@ export function GameCard({ game, favorite, follow, open }: Props) {
       <div className="match-foot">
         {upcoming ? <Tv size={14} /> : <Radio size={14} />}
         <span className="truncate">{note}</span>
-        <Link href={"/game/" + game.id + (upcoming ? "/preview" : "")}>
+        <Link prefetch={false} href={"/game/" + game.id}>
           {upcoming ? "Preview" : "Game Center"} <ArrowUpRight size={14} />
         </Link>
       </div>

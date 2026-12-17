@@ -11,11 +11,13 @@ export function SiteFooter() {
         </p>
         <nav className="flex flex-wrap gap-4" aria-label="Explore">
           {NAV_ITEMS.map((item) => (
-            <Link key={item.href} href={item.href}>
+            <Link prefetch={false} key={item.href} href={item.href}>
               {item.label}
             </Link>
           ))}
-          <Link href="/widget">Widget</Link>
+          <Link prefetch={false} href="/widget">
+            Widget
+          </Link>
         </nav>
       </div>
     </footer>

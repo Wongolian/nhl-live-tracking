@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+
 import {
   Dialog,
   DialogContent,
@@ -21,7 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
 import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import { jsonFetcher } from "@/lib/fetcher";
 import type {
@@ -35,11 +35,15 @@ import { getTeamLogoUrl, getTeamPrimaryColor } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
 
-function getTeamLogo(team: NhlPlayoffTeam | undefined, isDark: boolean): string | null {
+function getTeamLogo(
+  team: NhlPlayoffTeam | undefined,
+  isDark: boolean,
+): string | null {
   if (!team) return null;
   if (isDark && team.darkLogo) return team.darkLogo;
   if (!isDark && team.logo) return team.logo;
-  if (team.abbrev) return getTeamLogoUrl(team.abbrev, isDark ? "dark" : "light");
+  if (team.abbrev)
+    return getTeamLogoUrl(team.abbrev, isDark ? "dark" : "light");
   return team.logo ?? team.darkLogo ?? null;
 }
 
@@ -144,7 +148,7 @@ function SeriesTeamRow({
       className={cn(
         "flex items-center justify-between gap-2 px-2.5",
         compact ? "py-1.5" : "py-2",
-        isLoser && (isDark ? "opacity-50" : "opacity-75")
+        isLoser && (isDark ? "opacity-50" : "opacity-75"),
       )}
     >
       <div className="flex min-w-0 items-center gap-2.5">
@@ -171,7 +175,7 @@ function SeriesTeamRow({
                 ? "font-bold text-foreground"
                 : team
                   ? "font-medium text-foreground"
-                  : "italic text-muted-foreground"
+                  : "italic text-muted-foreground",
             )}
           >
             {compact
@@ -186,7 +190,7 @@ function SeriesTeamRow({
           "shrink-0 text-sm tabular-nums",
           isWinner
             ? "font-bold text-foreground"
-            : "font-semibold text-muted-foreground"
+            : "font-semibold text-muted-foreground",
         )}
       >
         {team ? (wins ?? 0) : "–"}
@@ -242,7 +246,7 @@ function SeriesCard({
           : "cursor-default opacity-75",
         highlightFinal
           ? "border-amber-500/40 ring-1 ring-amber-500/20"
-          : "border-border"
+          : "border-border",
       )}
       style={
         isDark && highlightFinal && winnerColor
@@ -257,7 +261,7 @@ function SeriesCard({
           "flex items-center justify-between border-b border-border/60 px-2.5 py-1 text-[0.625rem] font-semibold uppercase tracking-wide",
           highlightFinal
             ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-            : "bg-muted/40 text-muted-foreground"
+            : "bg-muted/40 text-muted-foreground",
         )}
       >
         <span className="flex items-center gap-1 truncate">
@@ -318,7 +322,7 @@ function SeriesDetailDialog({
       ? `/api/playoffs/series?year=${year}&letter=${letter}`
       : null,
     jsonFetcher,
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false },
   );
 
   const topTeam = series?.topSeedTeam;
@@ -334,7 +338,8 @@ function SeriesDetailDialog({
             <DialogHeader className="space-y-2">
               <div className="flex items-center gap-2">
                 <Badge variant="secondary" className="text-[0.6875rem]">
-                  {year} Playoffs • {series.seriesTitle ?? `Round ${series.playoffRound}`}
+                  {year} Playoffs •{" "}
+                  {series.seriesTitle ?? `Round ${series.playoffRound}`}
                 </Badge>
                 <Badge variant="outline" className="text-[0.6875rem]">
                   Series {series.seriesLetter}
@@ -423,11 +428,11 @@ function SeriesDetailDialog({
                     const status = formatGameStatusBadge(game);
                     const awayLogo = getTeamLogoUrl(
                       game.awayTeam.abbrev,
-                      isDark ? "dark" : "light"
+                      isDark ? "dark" : "light",
                     );
                     const homeLogo = getTeamLogoUrl(
                       game.homeTeam.abbrev,
-                      isDark ? "dark" : "light"
+                      isDark ? "dark" : "light",
                     );
                     const awayScore = game.awayTeam.score;
                     const homeScore = game.homeTeam.score;
@@ -463,7 +468,7 @@ function SeriesDetailDialog({
                             <div
                               className={cn(
                                 "flex items-center gap-1.5",
-                                homeWon && "opacity-60"
+                                homeWon && "opacity-60",
                               )}
                             >
                               <TeamLogoBadge
@@ -474,7 +479,7 @@ function SeriesDetailDialog({
                               <span
                                 className={cn(
                                   "text-sm",
-                                  awayWon ? "font-bold" : "font-medium"
+                                  awayWon ? "font-bold" : "font-medium",
                                 )}
                               >
                                 {game.awayTeam.abbrev}
@@ -483,7 +488,7 @@ function SeriesDetailDialog({
                                 <span
                                   className={cn(
                                     "ml-0.5 text-base tabular-nums",
-                                    awayWon ? "font-bold" : "font-semibold"
+                                    awayWon ? "font-bold" : "font-semibold",
                                   )}
                                 >
                                   {awayScore}
@@ -498,7 +503,7 @@ function SeriesDetailDialog({
                             <div
                               className={cn(
                                 "flex items-center gap-1.5",
-                                awayWon && "opacity-60"
+                                awayWon && "opacity-60",
                               )}
                             >
                               <TeamLogoBadge
@@ -509,7 +514,7 @@ function SeriesDetailDialog({
                               <span
                                 className={cn(
                                   "text-sm",
-                                  homeWon ? "font-bold" : "font-medium"
+                                  homeWon ? "font-bold" : "font-medium",
                                 )}
                               >
                                 {game.homeTeam.abbrev}
@@ -518,7 +523,7 @@ function SeriesDetailDialog({
                                 <span
                                   className={cn(
                                     "ml-0.5 text-base tabular-nums",
-                                    homeWon ? "font-bold" : "font-semibold"
+                                    homeWon ? "font-bold" : "font-semibold",
                                   )}
                                 >
                                   {homeScore}
@@ -572,16 +577,18 @@ export function PlayoffBracketClient({
   const isDark = useIsDarkTheme();
   const [year, setYear] = useState<number>(initialYear);
   const [selectedSeries, setSelectedSeries] = useState<NhlPlayoffSeries | null>(
-    null
+    null,
   );
 
-  const { data, isLoading, error } = useSWR<NhlPlayoffBracketResponse>(
+  const { data, isLoading, error, mutate } = useSWR<NhlPlayoffBracketResponse>(
     `/api/playoffs/bracket?year=${year}`,
     jsonFetcher,
     {
-      fallbackData: year === initialYear && initialData ? initialData : undefined,
+      revalidateIfStale: false,
+      fallbackData:
+        year === initialYear && initialData ? initialData : undefined,
       revalidateOnFocus: false,
-    }
+    },
   );
 
   const byLetter = useMemo(() => {
@@ -592,12 +599,6 @@ export function PlayoffBracketClient({
     return map;
   }, [data]);
 
-  const eastR1 = ["A", "B", "C", "D"].map((l) => byLetter.get(l));
-  const westR1 = ["E", "F", "G", "H"].map((l) => byLetter.get(l));
-  const eastR2 = ["I", "J"].map((l) => byLetter.get(l));
-  const westR2 = ["K", "L"].map((l) => byLetter.get(l));
-  const eastCF = byLetter.get("M");
-  const westCF = byLetter.get("N");
   const cupFinal = byLetter.get("O");
 
   const champion = useMemo(() => {
@@ -611,329 +612,83 @@ export function PlayoffBracketClient({
     return null;
   }, [cupFinal]);
 
-  const champColor = champion
-    ? getTeamPrimaryColor(champion.abbrev, "#b45309")
-    : undefined;
-  const champLogo = getTeamLogo(champion ?? undefined, isDark);
-
+  const [round, choose] = useState("All rounds");
+  const rounds = [
+    ["First round", "ABCDEFGH"],
+    ["Second round", "IJKL"],
+    ["Conference finals", "MN"],
+    ["Cup final", "O"],
+  ];
   return (
-    <div className="mx-auto w-full max-w-360 space-y-6 px-3 sm:px-5 lg:px-6">
-      {/* Header & Season Picker */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Trophy className="size-5 text-amber-500" />
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Stanley Cup Playoffs
-            </h1>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Interactive 16-team bracket. Select any series to view its
-            game-by-game results and jump straight into Game Center.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          {Array.from({ length: 5 }, (_, i) => initialYear - i).map((y) => (
-            <Button
-              key={y}
-              size="sm"
-              variant={year === y ? "default" : "outline"}
-              className="h-8 px-3 text-xs tabular-nums"
-              onClick={() => {
-                setYear(y);
-                setSelectedSeries(null);
-              }}
-            >
-              {y}
-            </Button>
-          ))}
-        </div>
-      </div>
-
-      {/* Champion Banner (when Cup Final is complete) */}
-      {champion && cupFinal && (
-        <Card
-          className="overflow-hidden border-amber-500/35"
-          style={
-            isDark
-              ? {
-                  backgroundImage: `linear-gradient(105deg, ${champColor}26 0%, transparent 65%)`,
-                }
-              : undefined
-          }
+    <div className="wrap studio playoffs-page">
+      <div className="section-top">
+        <h1>Stanley Cup playoffs</h1>
+        <select
+          aria-label="Playoff year"
+          value={year}
+          onChange={(e) => {
+            setYear(Number(e.target.value));
+            setSelectedSeries(null);
+          }}
         >
-          <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-6">
-            <div className="flex items-center gap-3.5">
-              {champion.abbrev && (
-                <TeamLogoBadge
-                  abbrev={champion.abbrev}
-                  logoUrl={champLogo ?? undefined}
-                  size="lg"
-                />
-              )}
-              <div>
-                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                  <Trophy className="size-3.5" />
-                  {year} Stanley Cup Champions
-                </div>
-                <div className="text-lg font-bold text-foreground sm:text-xl">
-                  {champion.name?.default ?? champion.abbrev}
-                </div>
-              </div>
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setSelectedSeries(cupFinal)}
-            >
-              View Cup Final Series ({getSeriesStatusText(cupFinal)})
-            </Button>
-          </div>
-        </Card>
-      )}
-
-      {/* Loading & Error */}
-      {isLoading && !data && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-28 w-full rounded-xl" />
+          {Array.from({ length: 5 }, (_, i) => (
+            <option key={i}>{initialYear - i}</option>
           ))}
+        </select>
+      </div>
+      {champion && (
+        <div className="champ">
+          <Trophy />
+          <strong>{year} champions</strong>
+          <Link href={"/teams/" + champion.abbrev}>
+            {champion.name?.default ?? champion.abbrev} →
+          </Link>
         </div>
       )}
-
+      <div className="switch-row">
+        {["All rounds", ...rounds.map((r) => r[0])].map((name) => (
+          <button
+            key={name}
+            aria-pressed={name === round}
+            onClick={() => choose(name)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
       {error && (
-        <Card className="p-6 text-center text-sm text-destructive">
-          Unable to load the {year} Stanley Cup Playoff bracket right now.
-        </Card>
+        <p role="alert">
+          Bracket unavailable.{" "}
+          <Button onClick={() => void mutate()}>Retry</Button>
+        </p>
       )}
-
-      {data && data.series.length > 0 && (
-        <>
-          {/* Desktop Full 7-Column Symmetric Bracket (xl+) */}
-          <div className="hidden xl:block">
-            <div className="mb-3 grid grid-cols-7 gap-3 text-center text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
-              <div>East 1st Round</div>
-              <div>East 2nd Round</div>
-              <div>East Final</div>
-              <div className="text-amber-600 dark:text-amber-400">
-                Cup Final
-              </div>
-              <div>West Final</div>
-              <div>West 2nd Round</div>
-              <div>West 1st Round</div>
-            </div>
-
-            <div className="grid grid-cols-7 items-stretch gap-3">
-              {/* Col 1: East R1 (A, B, C, D) */}
-              <div className="flex flex-col justify-between gap-4">
-                {eastR1.map((s, idx) => (
-                  <SeriesCard
-                    key={s?.seriesLetter ?? `er1-${idx}`}
-                    series={s}
-                    isDark={isDark}
-                    onSelect={setSelectedSeries}
-                    compact
-                  />
-                ))}
-              </div>
-
-              {/* Col 2: East R2 (I, J) */}
-              <div className="flex flex-col justify-around gap-6 py-10">
-                {eastR2.map((s, idx) => (
-                  <SeriesCard
-                    key={s?.seriesLetter ?? `er2-${idx}`}
-                    series={s}
-                    isDark={isDark}
-                    onSelect={setSelectedSeries}
-                    compact
-                  />
-                ))}
-              </div>
-
-              {/* Col 3: East Final (M) */}
-              <div className="flex flex-col justify-center">
-                <SeriesCard
-                  series={eastCF}
-                  isDark={isDark}
-                  onSelect={setSelectedSeries}
-                  compact
-                />
-              </div>
-
-              {/* Col 4: Stanley Cup Final (O) */}
-              <div className="flex flex-col justify-center">
-                <SeriesCard
-                  series={cupFinal}
-                  isDark={isDark}
-                  onSelect={setSelectedSeries}
-                  highlightFinal
-                />
-              </div>
-
-              {/* Col 5: West Final (N) */}
-              <div className="flex flex-col justify-center">
-                <SeriesCard
-                  series={westCF}
-                  isDark={isDark}
-                  onSelect={setSelectedSeries}
-                  compact
-                />
-              </div>
-
-              {/* Col 6: West R2 (K, L) */}
-              <div className="flex flex-col justify-around gap-6 py-10">
-                {westR2.map((s, idx) => (
-                  <SeriesCard
-                    key={s?.seriesLetter ?? `wr2-${idx}`}
-                    series={s}
-                    isDark={isDark}
-                    onSelect={setSelectedSeries}
-                    compact
-                  />
-                ))}
-              </div>
-
-              {/* Col 7: West R1 (E, F, G, H) */}
-              <div className="flex flex-col justify-between gap-4">
-                {westR1.map((s, idx) => (
-                  <SeriesCard
-                    key={s?.seriesLetter ?? `wr1-${idx}`}
-                    series={s}
-                    isDark={isDark}
-                    onSelect={setSelectedSeries}
-                    compact
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Responsive Round-by-Round Tabs (< xl) */}
-          <div className="xl:hidden">
-            <Tabs defaultValue="r1" className="space-y-4">
-              <TabsList className="grid w-full grid-cols-4">
-                <TabsTrigger value="r1" className="text-xs">
-                  1st Rd
-                </TabsTrigger>
-                <TabsTrigger value="r2" className="text-xs">
-                  2nd Rd
-                </TabsTrigger>
-                <TabsTrigger value="r3" className="text-xs">
-                  Conf. Finals
-                </TabsTrigger>
-                <TabsTrigger value="r4" className="text-xs">
-                  Cup Final
-                </TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="r1" className="space-y-5">
-                <div className="space-y-2.5">
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Eastern Conference — 1st Round
-                  </h2>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {eastR1.map((s, i) => (
-                      <SeriesCard
-                        key={s?.seriesLetter ?? `m-er1-${i}`}
-                        series={s}
-                        isDark={isDark}
-                        onSelect={setSelectedSeries}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <div className="space-y-2.5">
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Western Conference — 1st Round
-                  </h2>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {westR1.map((s, i) => (
-                      <SeriesCard
-                        key={s?.seriesLetter ?? `m-wr1-${i}`}
-                        series={s}
-                        isDark={isDark}
-                        onSelect={setSelectedSeries}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </TabsContent>
-
-              <TabsContent value="r2" className="space-y-5">
-                <div className="space-y-2.5">
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Eastern Conference — 2nd Round
-                  </h2>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {eastR2.map((s, i) => (
-                      <SeriesCard
-                        key={s?.seriesLetter ?? `m-er2-${i}`}
-                        series={s}
-                        isDark={isDark}
-                        onSelect={setSelectedSeries}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <div className="space-y-2.5">
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Western Conference — 2nd Round
-                  </h2>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {westR2.map((s, i) => (
-                      <SeriesCard
-                        key={s?.seriesLetter ?? `m-wr2-${i}`}
-                        series={s}
-                        isDark={isDark}
-                        onSelect={setSelectedSeries}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </TabsContent>
-
-              <TabsContent value="r3" className="space-y-3">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Eastern Conference Final
-                    </h2>
-                    <SeriesCard
-                      series={eastCF}
-                      isDark={isDark}
-                      onSelect={setSelectedSeries}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Western Conference Final
-                    </h2>
-                    <SeriesCard
-                      series={westCF}
-                      isDark={isDark}
-                      onSelect={setSelectedSeries}
-                    />
-                  </div>
-                </div>
-              </TabsContent>
-
-              <TabsContent value="r4">
-                <div className="mx-auto max-w-md">
-                  <SeriesCard
-                    series={cupFinal}
-                    isDark={isDark}
-                    onSelect={setSelectedSeries}
-                    highlightFinal
-                  />
-                </div>
-              </TabsContent>
-            </Tabs>
-          </div>
-        </>
+      {isLoading && !data && <Skeleton className="h-72" />}
+      {data && !data.series?.length && (
+        <p>Matchups have yet to be announced.</p>
       )}
-
+      {!!data?.series?.length && (
+        <div className="bracket" data-single={round !== "All rounds"}>
+          {rounds
+            .filter(([name]) => round === "All rounds" || name === round)
+            .map(([name, letters]) => (
+              <section key={name}>
+                <h2 className="division-title">{name}</h2>
+                <div>
+                  {letters.split("").map((l) => (
+                    <SeriesCard
+                      key={l}
+                      series={byLetter.get(l)}
+                      onSelect={setSelectedSeries}
+                      isDark={isDark}
+                      compact
+                      highlightFinal={l === "O"}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
+        </div>
+      )}
       {/* Series Schedule Modal */}
       <SeriesDetailDialog
         year={year}

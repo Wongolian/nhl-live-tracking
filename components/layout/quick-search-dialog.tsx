@@ -8,12 +8,8 @@ import useSWR from "swr";
 import type { QuickSearchPayload } from "@/app/api/search/route";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from "@/components/ui/dialog";
+
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SEARCH_INDEX_KEY } from "@/lib/cacheKeys";
 import { jsonFetcher } from "@/lib/fetcher";
@@ -28,10 +24,14 @@ const QUICK_PAGES = [
   { label: "iCUE Widget", href: "/widget", exact: true },
 ];
 
-export function QuickSearchDialog() {
+export function QuickSearchDialog({
+  setOpen,
+}: {
+  setOpen: (open: boolean) => void;
+}) {
   const router = useRouter();
   const isDark = useIsDarkTheme();
-  const [open, setOpen] = useState(false);
+  const open = true;
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const itemRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -43,29 +43,15 @@ export function QuickSearchDialog() {
     {
       revalidateOnFocus: false,
       dedupingInterval: 60000,
-    }
+    },
   );
-
-  // Global Cmd+K / Ctrl+K shortcut
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setOpen((prev) => !prev);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
 
   const q = query.trim().toLowerCase();
 
   const matchingPages = useMemo(
     () =>
-      QUICK_PAGES.filter(
-        (item) => !q || item.label.toLowerCase().includes(q)
-      ),
-    [q]
+      QUICK_PAGES.filter((item) => !q || item.label.toLowerCase().includes(q)),
+    [q],
   );
 
   const matchingTeams = useMemo(() => {
@@ -74,7 +60,7 @@ export function QuickSearchDialog() {
       (t) =>
         t.fullName.toLowerCase().includes(q) ||
         t.abbrev.toLowerCase().includes(q) ||
-        t.division.toLowerCase().includes(q)
+        t.division.toLowerCase().includes(q),
     ).slice(0, 8);
   }, [q]);
 
@@ -85,7 +71,7 @@ export function QuickSearchDialog() {
       .filter(
         (p) =>
           p.name.toLowerCase().includes(q) ||
-          p.teamAbbrev.toLowerCase().includes(q)
+          p.teamAbbrev.toLowerCase().includes(q),
       )
       .slice(0, 8);
   }, [data?.players, q]);
@@ -97,7 +83,7 @@ export function QuickSearchDialog() {
       .filter(
         (g) =>
           g.awayAbbrev.toLowerCase().includes(q) ||
-          g.homeAbbrev.toLowerCase().includes(q)
+          g.homeAbbrev.toLowerCase().includes(q),
       )
       .slice(0, 6);
   }, [data?.games, q]);
@@ -140,21 +126,6 @@ export function QuickSearchDialog() {
 
   return (
     <>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={() => setOpen(true)}
-        aria-label="Quick search (Ctrl+K)"
-        className="gap-2 text-muted-foreground hover:text-foreground"
-      >
-        <Search className="size-3.5" />
-        <span className="hidden text-xs md:inline">Search teams, players…</span>
-        <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] font-medium text-muted-foreground lg:inline">
-          ⌘K
-        </kbd>
-      </Button>
-
       <Dialog
         open={open}
         onOpenChange={(next) => {
@@ -166,6 +137,7 @@ export function QuickSearchDialog() {
         }}
       >
         <DialogContent
+          aria-describedby={undefined}
           showCloseButton={false}
           className="top-[12%] max-w-xl translate-y-0 gap-0 overflow-hidden p-0"
         >
@@ -173,7 +145,7 @@ export function QuickSearchDialog() {
           <div className="flex items-center gap-2 border-b border-border px-3.5 py-2.5">
             <Search className="size-4 shrink-0 text-muted-foreground" />
             <Input
-              autoFocus
+              aria-label="Search Rinkside"
               role="combobox"
               aria-expanded={open}
               aria-controls="quick-search-results"
@@ -191,7 +163,7 @@ export function QuickSearchDialog() {
                 } else if (e.key === "ArrowUp") {
                   e.preventDefault();
                   setActiveIndex(
-                    (prev) => (prev - 1 + flatItems.length) % flatItems.length
+                    (prev) => (prev - 1 + flatItems.length) % flatItems.length,
                   );
                 } else if (e.key === "Enter" && activeItem) {
                   e.preventDefault();
@@ -241,7 +213,8 @@ export function QuickSearchDialog() {
                         onClick={() => go(page.href)}
                         className={cn(
                           "flex h-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-muted/40 px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-accent",
-                          isActive && "border-primary/60 bg-accent ring-1 ring-primary/40"
+                          isActive &&
+                            "border-primary/60 bg-accent ring-1 ring-primary/40",
                         )}
                       >
                         {page.label}
@@ -276,27 +249,27 @@ export function QuickSearchDialog() {
                         onClick={() => go(`/teams/${team.abbrev}`)}
                         className={cn(
                           "flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-accent",
-                          isActive && "bg-accent"
+                          isActive && "bg-accent",
                         )}
                       >
-                      <Image
-                        src={getTeamLogoUrl(
-                          team.abbrev,
-                          isDark ? "dark" : "light"
-                        )}
-                        alt=""
-                        width={20}
-                        height={20}
-                        unoptimized
-                        className="size-5 shrink-0 object-contain"
-                      />
-                      <span className="min-w-0 flex-1 truncate font-semibold text-foreground">
-                        {team.fullName}
-                      </span>
-                      <Badge variant="secondary" className="text-[0.625rem]">
-                        {team.abbrev}
-                      </Badge>
-                    </button>
+                        <Image
+                          src={getTeamLogoUrl(
+                            team.abbrev,
+                            isDark ? "dark" : "light",
+                          )}
+                          alt=""
+                          width={20}
+                          height={20}
+                          unoptimized
+                          className="size-5 shrink-0 object-contain"
+                        />
+                        <span className="min-w-0 flex-1 truncate font-semibold text-foreground">
+                          {team.fullName}
+                        </span>
+                        <Badge variant="secondary" className="text-[0.625rem]">
+                          {team.abbrev}
+                        </Badge>
+                      </button>
                     );
                   })}
                 </div>
@@ -327,27 +300,30 @@ export function QuickSearchDialog() {
                         onClick={() => go(`/player/${player.id}`)}
                         className={cn(
                           "flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-accent",
-                          isActive && "bg-accent"
+                          isActive && "bg-accent",
                         )}
                       >
-                      <Avatar className="size-7 shrink-0">
-                        <AvatarImage
-                          src={player.headshot}
-                          alt={player.name}
-                          className="object-cover"
-                        />
-                        <AvatarFallback>{player.teamAbbrev}</AvatarFallback>
-                      </Avatar>
-                      <span className="min-w-0 flex-1 truncate font-semibold text-foreground">
-                        {player.name}
-                      </span>
-                      <span className="text-[0.6875rem] text-muted-foreground">
-                        {player.teamAbbrev} • {player.position}
-                      </span>
-                      <Badge variant="outline" className="tabular-nums text-[0.625rem]">
-                        {player.statHint}
-                      </Badge>
-                    </button>
+                        <Avatar className="size-7 shrink-0">
+                          <AvatarImage
+                            src={player.headshot}
+                            alt={player.name}
+                            className="object-cover"
+                          />
+                          <AvatarFallback>{player.teamAbbrev}</AvatarFallback>
+                        </Avatar>
+                        <span className="min-w-0 flex-1 truncate font-semibold text-foreground">
+                          {player.name}
+                        </span>
+                        <span className="text-[0.6875rem] text-muted-foreground">
+                          {player.teamAbbrev} • {player.position}
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className="tabular-nums text-[0.625rem]"
+                        >
+                          {player.statHint}
+                        </Badge>
+                      </button>
                     );
                   })}
                 </div>
@@ -377,18 +353,18 @@ export function QuickSearchDialog() {
                         onClick={() => go(`/game/${g.id}`)}
                         className={cn(
                           "flex cursor-pointer items-center justify-between rounded-lg border border-border px-2.5 py-2 text-xs transition-colors hover:bg-accent",
-                          isActive && "border-primary/60 bg-accent"
+                          isActive && "border-primary/60 bg-accent",
                         )}
                       >
-                      <span className="font-semibold text-foreground">
-                        {g.awayAbbrev} @ {g.homeAbbrev}
-                      </span>
-                      <span className="tabular-nums text-muted-foreground">
-                        {g.awayScore != null && g.homeScore != null
-                          ? `${g.awayScore}–${g.homeScore}`
-                          : (g.gameState ?? "")}
-                      </span>
-                    </button>
+                        <span className="font-semibold text-foreground">
+                          {g.awayAbbrev} @ {g.homeAbbrev}
+                        </span>
+                        <span className="tabular-nums text-muted-foreground">
+                          {g.awayScore != null && g.homeScore != null
+                            ? `${g.awayScore}–${g.homeScore}`
+                            : (g.gameState ?? "")}
+                        </span>
+                      </button>
                     );
                   })}
                 </div>

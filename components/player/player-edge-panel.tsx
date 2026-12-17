@@ -1,6 +1,13 @@
 "use client";
 
-import { Activity, Crosshair, Gauge, Route, ShieldCheck, Zap } from "lucide-react";
+import {
+  Activity,
+  Crosshair,
+  Gauge,
+  Route,
+  ShieldCheck,
+  Zap,
+} from "lucide-react";
 import useSWR from "swr";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -63,7 +70,7 @@ function PercentileBar({ percentile }: { percentile?: number | null }) {
               ? "text-success"
               : isStrong
                 ? "text-primary"
-                : "text-foreground"
+                : "text-foreground",
           )}
         >
           {ordinal(pct)}
@@ -77,7 +84,7 @@ function PercentileBar({ percentile }: { percentile?: number | null }) {
               ? "bg-success"
               : isStrong
                 ? "bg-primary"
-                : "bg-muted-foreground/60"
+                : "bg-muted-foreground/60",
           )}
           style={{ width: `${pct}%` }}
         />
@@ -139,13 +146,9 @@ const LOCATION_ORDER = ["high", "mid", "long", "all"];
 export function PlayerEdgePanel({
   playerId,
   isGoalie,
-  skaterEdge,
-  goalieEdge,
 }: {
-  playerId?: number;
+  playerId: number;
   isGoalie: boolean;
-  skaterEdge: EdgeSkaterDetail | null;
-  goalieEdge: EdgeGoalieDetail | null;
 }) {
   const unit = useUnitSystem();
   const isMetric = unit === "metric";
@@ -153,14 +156,23 @@ export function PlayerEdgePanel({
 
   const { data: deepResp, isLoading: deepLoading } = useSWR<{
     position: "skater" | "goalie";
+    goalieEdge?: EdgeGoalieDetail | null;
+    skaterEdge?: EdgeSkaterDetail | null;
     data: SkaterEdgeDeepPayload | GoalieEdgeDeepPayload;
   }>(
-    playerId ? playerEdgeDeepKey(playerId, isGoalie ? "goalie" : "skater") : null,
+    playerId
+      ? playerEdgeDeepKey(playerId, isGoalie ? "goalie" : "skater")
+      : null,
     jsonFetcher,
-    { revalidateOnFocus: false, dedupingInterval: 60000 }
+    { revalidateOnFocus: false, dedupingInterval: 60000 },
   );
+  const { goalieEdge, skaterEdge } = deepResp ?? {};
+  if (deepLoading) return <p role="status">Loading player tracking…</p>;
   if (isGoalie) {
-    if (!goalieEdge || (!goalieEdge.stats && !goalieEdge.shotLocationSummary?.length)) {
+    if (
+      !goalieEdge ||
+      (!goalieEdge.stats && !goalieEdge.shotLocationSummary?.length)
+    ) {
       return (
         <Card>
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
@@ -175,7 +187,7 @@ export function PlayerEdgePanel({
     const locations = [...(goalieEdge.shotLocationSummary ?? [])].sort(
       (a, b) =>
         LOCATION_ORDER.indexOf(a.locationCode) -
-        LOCATION_ORDER.indexOf(b.locationCode)
+        LOCATION_ORDER.indexOf(b.locationCode),
     );
 
     return (
@@ -344,7 +356,7 @@ export function PlayerEdgePanel({
   const locations = [...(skaterEdge.sogSummary ?? [])].sort(
     (a, b) =>
       LOCATION_ORDER.indexOf(a.locationCode) -
-      LOCATION_ORDER.indexOf(b.locationCode)
+      LOCATION_ORDER.indexOf(b.locationCode),
   );
 
   return (
@@ -540,9 +552,7 @@ export function PlayerEdgePanel({
                     <StatHeaderTooltip abbr="S%" label="SH%" />
                   </TableHead>
                   <TableHead className="text-right">NHL Avg SH%</TableHead>
-                  <TableHead className="pr-4 text-right">
-                    Goals %ile
-                  </TableHead>
+                  <TableHead className="pr-4 text-right">Goals %ile</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -684,7 +694,9 @@ function SkaterDeepEdgeSection({
             <CardHeader className="px-4 pt-4 pb-2.5">
               <div className="flex items-center gap-2">
                 <Zap className="size-4 text-primary" />
-                <CardTitle className="text-base">Top Skating Speed Bursts</CardTitle>
+                <CardTitle className="text-base">
+                  Top Skating Speed Bursts
+                </CardTitle>
               </div>
             </CardHeader>
             <Separator />
@@ -704,7 +716,10 @@ function SkaterDeepEdgeSection({
                         ? ` • ${b.awayTeam.abbrev} @ ${b.homeTeam.abbrev}`
                         : ""}
                     </div>
-                    <Badge variant="secondary" className="font-bold tabular-nums">
+                    <Badge
+                      variant="secondary"
+                      className="font-bold tabular-nums"
+                    >
                       {val != null ? `${val.toFixed(2)} ${speedUnit}` : "—"}
                     </Badge>
                   </div>
@@ -719,13 +734,17 @@ function SkaterDeepEdgeSection({
             <CardHeader className="px-4 pt-4 pb-2.5">
               <div className="flex items-center gap-2">
                 <Crosshair className="size-4 text-primary" />
-                <CardTitle className="text-base">Hardest Shot Attempts</CardTitle>
+                <CardTitle className="text-base">
+                  Hardest Shot Attempts
+                </CardTitle>
               </div>
             </CardHeader>
             <Separator />
             <CardContent className="divide-y divide-border/70 p-0">
               {shots.slice(0, 5).map((s, i) => {
-                const val = isMetric ? s.shotSpeed?.metric : s.shotSpeed?.imperial;
+                const val = isMetric
+                  ? s.shotSpeed?.metric
+                  : s.shotSpeed?.imperial;
                 return (
                   <div
                     key={`${s.gameDate ?? i}-${i}`}
@@ -737,7 +756,10 @@ function SkaterDeepEdgeSection({
                         ? ` • ${s.awayTeam.abbrev} @ ${s.homeTeam.abbrev}`
                         : ""}
                     </div>
-                    <Badge variant="secondary" className="font-bold tabular-nums">
+                    <Badge
+                      variant="secondary"
+                      className="font-bold tabular-nums"
+                    >
                       {val != null ? `${val.toFixed(2)} ${speedUnit}` : "—"}
                     </Badge>
                   </div>

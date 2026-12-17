@@ -403,21 +403,9 @@ export function EdgeHubClient({
   }));
 
   return (
-    <div className="mx-auto w-full max-w-360 space-y-6 px-3 sm:px-5 lg:px-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-              NHL EDGE Tracking Leaders
-            </h1>
-            <Badge variant="default">Player Tracking</Badge>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Official NHL optical puck &amp; player tracking leaderboards —
-            fastest skaters, hardest shots, skating distance, and zone dominance
-          </p>
-        </div>
-
+    <div className="wrap studio edge-page">
+      <div className="section-top">
+        <h1>NHL EDGE</h1>
         <div
           role="group"
           aria-label="Measurement units"
@@ -442,7 +430,25 @@ export function EdgeHubClient({
         </div>
       </div>
 
-      <Tabs defaultValue="skaters" className="space-y-5">
+      <div className="leader-strip">
+        {[
+          ["Top speed", speedRows[0]],
+          ["Hardest shot", shotRows[0]],
+          ["Distance", distanceRows[0]] as const,
+        ].map((pair) => {
+          const [label, row] = pair as readonly [string, NormalizedEdgeRow];
+          if (!row) return null;
+          const id = playerIdFromRef(row.player);
+          return (
+            <Link key={label} href={id ? "/player/" + id : "/leaders"}>
+              <b>{label}</b>
+              <strong>{playerFullName(row.player)}</strong>
+              <span>{row.primaryValue}</span>
+            </Link>
+          );
+        })}
+      </div>
+      <Tabs syncKey="section" defaultValue="skaters" className="space-y-5">
         <TabsList className="w-full sm:w-auto">
           <TabsTrigger value="skaters">Skater Tracking</TabsTrigger>
           <TabsTrigger value="teams">Team Tracking</TabsTrigger>

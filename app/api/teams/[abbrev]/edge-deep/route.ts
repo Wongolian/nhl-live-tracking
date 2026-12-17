@@ -3,13 +3,15 @@ import { TEAM_ABBREV_REGEX } from "@/lib/cacheKeys";
 import {
   COMPLETED_CACHE_CONTROL,
   fetchTeamEdgeDeep,
+  fetchTeamLeagueAnalytics,
+  fetchEdgeTeamDetail,
   NhlApiError,
 } from "@/lib/nhl";
 import { getTeamByAbbrev } from "@/lib/teams";
 
 export async function GET(
   _request: NextRequest,
-  context: RouteContext<"/api/teams/[abbrev]/edge-deep">
+  context: RouteContext<"/api/teams/[abbrev]/edge-deep">,
 ) {
   const { abbrev } = await context.params;
   const code = abbrev.toUpperCase();
@@ -17,7 +19,7 @@ export async function GET(
   if (!TEAM_ABBREV_REGEX.test(code)) {
     return NextResponse.json(
       { error: "Invalid team abbreviation." },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -27,7 +29,17 @@ export async function GET(
   }
 
   try {
-    const data = await fetchTeamEdgeDeep(team.id);
+    const [deep, teamEdge, teamAnalytics] = await Promise.all([
+      fetchTeamEdgeDeep(team.id).catch(() => null),
+      fetchEdgeTeamDetail(team.id).catch(() => null),
+      fetchTeamLeagueAnalytics(team.id).catch(() => null),
+    ]);
+    if (!deep && !teamEdge && !teamAnalytics)
+      return NextResponse.json(
+        { error: "Tracking unavailable" },
+        { status: 503 },
+      );
+    const data = { ...deep, teamEdge, teamAnalytics };
     return NextResponse.json(data, {
       headers: { "Cache-Control": COMPLETED_CACHE_CONTROL },
     });

@@ -1,6 +1,14 @@
 "use client";
 
-import { Calendar, Crosshair, Gauge, MapPin, Route, TrendingUp, Zap } from "lucide-react";
+import {
+  Calendar,
+  Crosshair,
+  Gauge,
+  MapPin,
+  Route,
+  TrendingUp,
+  Zap,
+} from "lucide-react";
 import useSWR from "swr";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -53,14 +61,15 @@ function formatRank(rank?: number): string | null {
   return `#${rank} NHL`;
 }
 
-function overlayCaption(
-  overlay?: {
-    player?: { firstName?: { default?: string }; lastName?: { default?: string } };
-    gameDate?: string;
-    awayTeam?: { abbrev?: string };
-    homeTeam?: { abbrev?: string };
-  }
-): string | null {
+function overlayCaption(overlay?: {
+  player?: {
+    firstName?: { default?: string };
+    lastName?: { default?: string };
+  };
+  gameDate?: string;
+  awayTeam?: { abbrev?: string };
+  homeTeam?: { abbrev?: string };
+}): string | null {
   if (!overlay) return null;
   const player = [
     overlay.player?.firstName?.default,
@@ -72,21 +81,19 @@ function overlayCaption(
     overlay.awayTeam?.abbrev && overlay.homeTeam?.abbrev
       ? `${overlay.awayTeam.abbrev} @ ${overlay.homeTeam.abbrev}`
       : "";
-  return [player, matchup, overlay.gameDate].filter(Boolean).join(" • ") || null;
+  return (
+    [player, matchup, overlay.gameDate].filter(Boolean).join(" • ") || null
+  );
 }
 
 export function TeamEdgePanel({
   team,
   standing,
-  teamEdge,
-  teamAnalytics = null,
   scheduleGames,
   allStandings,
 }: {
   team: NhlTeam;
   standing: NhlStandingsTeam | null;
-  teamEdge: EdgeTeamDetail | null;
-  teamAnalytics?: TeamLeagueAnalytics | null;
   scheduleGames: NhlScheduleGame[];
   allStandings: NhlStandingsTeam[];
 }) {
@@ -97,17 +104,24 @@ export function TeamEdgePanel({
   const speedUnit = isMetric ? "km/h" : "mph";
   const distUnit = isMetric ? "km" : "mi";
 
-  const { data: edgeDeep, isLoading: edgeDeepLoading } =
-    useSWR<TeamEdgeDeepPayload>(teamEdgeDeepKey(team.abbrev), jsonFetcher, {
-      revalidateOnFocus: false,
-      dedupingInterval: 60000,
-    });
+  const { data: edgeDeep, isLoading: edgeDeepLoading } = useSWR<
+    TeamEdgeDeepPayload & {
+      teamEdge: EdgeTeamDetail | null;
+      teamAnalytics: TeamLeagueAnalytics | null;
+    }
+  >(teamEdgeDeepKey(team.abbrev), jsonFetcher, {
+    revalidateOnFocus: false,
+    dedupingInterval: 60000,
+  });
 
+  const teamEdge = edgeDeep?.teamEdge;
+  const teamAnalytics = edgeDeep?.teamAnalytics ?? null;
+  if (edgeDeepLoading) return <p role="status">Loading club tracking…</p>;
   const pace = calculatePointsPace(standing?.points, standing?.gamesPlayed);
   const sos = calculateRemainingScheduleStrength(
     team.abbrev,
     scheduleGames,
-    allStandings
+    allStandings,
   );
 
   const topSpeed = isMetric
@@ -251,7 +265,7 @@ export function TeamEdgePanel({
                   "cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors",
                   !isMetric
                     ? "bg-background text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 Imperial
@@ -263,7 +277,7 @@ export function TeamEdgePanel({
                   "cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors",
                   isMetric
                     ? "bg-background text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 Metric
@@ -280,7 +294,10 @@ export function TeamEdgePanel({
                   Top Skating Speed
                 </span>
                 {formatRank(teamEdge.skatingSpeed?.speedMax?.rank) && (
-                  <Badge variant="secondary" className="text-[0.625rem] tabular-nums">
+                  <Badge
+                    variant="secondary"
+                    className="text-[0.625rem] tabular-nums"
+                  >
                     {formatRank(teamEdge.skatingSpeed?.speedMax?.rank)}
                   </Badge>
                 )}
@@ -308,7 +325,10 @@ export function TeamEdgePanel({
                   {isMetric ? "32+ km/h Bursts" : "20+ mph Bursts"}
                 </span>
                 {formatRank(teamEdge.skatingSpeed?.burstsOver20?.rank) && (
-                  <Badge variant="secondary" className="text-[0.625rem] tabular-nums">
+                  <Badge
+                    variant="secondary"
+                    className="text-[0.625rem] tabular-nums"
+                  >
                     {formatRank(teamEdge.skatingSpeed?.burstsOver20?.rank)}
                   </Badge>
                 )}
@@ -335,7 +355,10 @@ export function TeamEdgePanel({
                   Hardest Shot
                 </span>
                 {formatRank(teamEdge.shotSpeed?.topShotSpeed?.rank) && (
-                  <Badge variant="secondary" className="text-[0.625rem] tabular-nums">
+                  <Badge
+                    variant="secondary"
+                    className="text-[0.625rem] tabular-nums"
+                  >
                     {formatRank(teamEdge.shotSpeed?.topShotSpeed?.rank)}
                   </Badge>
                 )}
@@ -365,7 +388,10 @@ export function TeamEdgePanel({
                   Total Skating Distance
                 </span>
                 {formatRank(teamEdge.distanceSkated?.total?.rank) && (
-                  <Badge variant="secondary" className="text-[0.625rem] tabular-nums">
+                  <Badge
+                    variant="secondary"
+                    className="text-[0.625rem] tabular-nums"
+                  >
                     {formatRank(teamEdge.distanceSkated?.total?.rank)}
                   </Badge>
                 )}
@@ -543,7 +569,8 @@ export function TeamEdgePanel({
                       Zone Time by Strength State
                     </CardTitle>
                     <CardDescription>
-                      All situations, Even Strength, Power Play, and Penalty Kill vs NHL avg
+                      All situations, Even Strength, Power Play, and Penalty
+                      Kill vs NHL avg
                     </CardDescription>
                   </CardHeader>
                   <Separator />
@@ -627,13 +654,19 @@ export function TeamEdgePanel({
                                 </div>
                                 <div className="text-[0.6875rem] text-muted-foreground">
                                   {entry.gameDate ?? ""}
-                                  {entry.awayTeam?.abbrev && entry.homeTeam?.abbrev
+                                  {entry.awayTeam?.abbrev &&
+                                  entry.homeTeam?.abbrev
                                     ? ` • ${entry.awayTeam.abbrev} @ ${entry.homeTeam.abbrev}`
                                     : ""}
                                 </div>
                               </div>
-                              <Badge variant="secondary" className="font-bold tabular-nums">
-                                {val != null ? `${val.toFixed(2)} ${speedUnit}` : "—"}
+                              <Badge
+                                variant="secondary"
+                                className="font-bold tabular-nums"
+                              >
+                                {val != null
+                                  ? `${val.toFixed(2)} ${speedUnit}`
+                                  : "—"}
                               </Badge>
                             </div>
                           );
@@ -678,13 +711,19 @@ export function TeamEdgePanel({
                                 </div>
                                 <div className="text-[0.6875rem] text-muted-foreground">
                                   {entry.gameDate ?? ""}
-                                  {entry.awayTeam?.abbrev && entry.homeTeam?.abbrev
+                                  {entry.awayTeam?.abbrev &&
+                                  entry.homeTeam?.abbrev
                                     ? ` • ${entry.awayTeam.abbrev} @ ${entry.homeTeam.abbrev}`
                                     : ""}
                                 </div>
                               </div>
-                              <Badge variant="secondary" className="font-bold tabular-nums">
-                                {val != null ? `${val.toFixed(2)} ${speedUnit}` : "—"}
+                              <Badge
+                                variant="secondary"
+                                className="font-bold tabular-nums"
+                              >
+                                {val != null
+                                  ? `${val.toFixed(2)} ${speedUnit}`
+                                  : "—"}
                               </Badge>
                             </div>
                           );

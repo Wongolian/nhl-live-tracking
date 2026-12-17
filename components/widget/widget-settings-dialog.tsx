@@ -90,14 +90,11 @@ export function WidgetSettingsDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent
-          showCloseButton={false}
-          className="max-h-[90vh] max-w-lg overflow-y-auto p-5"
-        >
+        <DialogContent showCloseButton={false} className="device-settings">
           <DialogHeader className="flex-row items-center justify-between gap-2 space-y-0">
             <div>
               <DialogTitle className="text-base font-bold">
-                Widget Settings
+                Display settings
               </DialogTitle>
               <DialogDescription className="text-xs">
                 Customize display, favorite club, sync key, and live alerts.
@@ -114,7 +111,7 @@ export function WidgetSettingsDialog({
             </Button>
           </DialogHeader>
 
-          <div className="space-y-4 pt-1">
+          <div className="device-options">
             {/* Appearance */}
             <div className="space-y-2">
               <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -160,7 +157,7 @@ export function WidgetSettingsDialog({
                         "size-4",
                         effectiveFavoriteTeam
                           ? "fill-amber-400 text-amber-500"
-                          : "text-muted-foreground"
+                          : "text-muted-foreground",
                       )}
                     />
                     {effectiveFavoriteTeam
@@ -218,6 +215,7 @@ export function WidgetSettingsDialog({
                 value={syncKeyDraft ?? activeSyncKey ?? ""}
                 placeholder="Optional key (e.g. my-edge-key)"
                 aria-label="Widget sync key"
+                disabled={!!urlSyncKey}
                 onChange={(e) => setSyncKeyDraft(e.target.value)}
                 onBlur={() => {
                   if (syncKeyDraft !== null) {
@@ -228,7 +226,9 @@ export function WidgetSettingsDialog({
                 className="h-10 text-sm"
               />
               <p className="text-xs text-muted-foreground">
-                Match the same key on your main browser (or{" "}
+                {urlSyncKey
+                  ? "The address sets this key ("
+                  : "Match the same key on your main browser (or "}
                 <span className="font-mono">?sync=…</span>) to isolate your
                 roster &amp; favorite team on this server. Storage is temporary.
               </p>
@@ -247,7 +247,8 @@ export function WidgetSettingsDialog({
                     {
                       id: "off",
                       label: "Off",
-                      onSelect: () => updateGoalAlertsConfig({ enabled: false }),
+                      onSelect: () =>
+                        updateGoalAlertsConfig({ enabled: false }),
                     },
                     {
                       id: "fav",
@@ -355,13 +356,13 @@ export function WidgetSettingsDialog({
                 onClick={() => {
                   onOpenChange(false);
                   triggerTestGoalAlert(
-                    alertMode === "fav" ? effectiveFavoriteTeam : null
+                    alertMode === "fav" ? effectiveFavoriteTeam : null,
                   );
                 }}
                 className="h-11 w-full touch-manipulation gap-2 font-semibold"
               >
                 <BellRing className="size-4" />
-                Test Goal Toast
+                Preview goal alert
               </Button>
             </div>
 
@@ -420,10 +421,7 @@ export function WidgetSettingsDialog({
 
       {/* Touch-Friendly 32-Team Crest Picker Dialog */}
       <Dialog open={favPickerOpen} onOpenChange={setFavPickerOpen}>
-        <DialogContent
-          showCloseButton={false}
-          className="max-h-[90vh] max-w-3xl overflow-y-auto p-4 sm:p-5"
-        >
+        <DialogContent showCloseButton={false} className="device-settings">
           <DialogHeader className="flex-row items-center justify-between gap-2 space-y-0">
             <div>
               <DialogTitle className="text-base font-bold">
@@ -474,7 +472,7 @@ export function WidgetSettingsDialog({
                     "flex min-h-20 touch-manipulation flex-col items-center justify-center gap-1 rounded-xl border p-2 text-center transition-transform active:scale-95",
                     selected
                       ? "border-amber-400 bg-amber-500/10 ring-1 ring-amber-400/50"
-                      : "border-border bg-card hover:border-primary/50 hover:bg-muted/40"
+                      : "border-border bg-card hover:border-primary/50 hover:bg-muted/40",
                   )}
                 >
                   <TeamLogoBadge abbrev={t.abbrev} size="md" />

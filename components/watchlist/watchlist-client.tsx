@@ -1,4 +1,5 @@
 "use client";
+import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -12,7 +13,6 @@ import {
   Sparkles,
   Star,
   Trash2,
-  UserPlus,
 } from "lucide-react";
 import type { PlayerSearchResultItem } from "@/app/api/players/search/route";
 import type { WatchlistTonightResponse } from "@/app/api/watchlist/tonight/route";
@@ -86,7 +86,12 @@ const STARTER_PLAYERS: WatchedPlayer[] = [
   { id: "8476453", name: "Nikita Kucherov", teamAbbrev: "TBL", position: "R" },
   { id: "8480069", name: "Cale Makar", teamAbbrev: "COL", position: "D" },
   { id: "8484144", name: "Connor Bedard", teamAbbrev: "CHI", position: "C" },
-  { id: "8476945", name: "Connor Hellebuyck", teamAbbrev: "WPG", position: "G" },
+  {
+    id: "8476945",
+    name: "Connor Hellebuyck",
+    teamAbbrev: "WPG",
+    position: "G",
+  },
 ];
 
 const START_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
@@ -107,11 +112,11 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
   const activeCategories = useMemo(
     () =>
       FANTASY_CATEGORIES.filter((c) => selectedCategoryKeys.includes(c.key)),
-    [selectedCategoryKeys]
+    [selectedCategoryKeys],
   );
 
   const highlightKey: FantasyCategoryKey = selectedCategoryKeys.includes(
-    "points"
+    "points",
   )
     ? "points"
     : "goals";
@@ -124,7 +129,7 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
   // Publish non-sensitive fantasy roster, categories, and scoring profile to /api/widget/sync
   // so Corsair iCUE's isolated QtWebEngine browser can display them on /widget.
   useEffect(() => {
-    if (watchlist.length === 0) return;
+    if (!widgetSyncKey || watchlist.length === 0) return;
     const timer = setTimeout(() => {
       publishWidgetSync(
         {
@@ -132,7 +137,7 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
           categories: selectedCategoryKeys,
           scoringProfile,
         },
-        widgetSyncKey
+        widgetSyncKey,
       );
     }, 400);
     return () => clearTimeout(timer);
@@ -145,7 +150,7 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
       ? `/api/players/search?q=${encodeURIComponent(debounced)}`
       : null,
     jsonFetcher,
-    { keepPreviousData: true }
+    { keepPreviousData: true },
   );
 
   const idsCsv = useMemo(
@@ -154,7 +159,7 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
         .map((p) => p.id)
         .sort()
         .join(","),
-    [watchlist]
+    [watchlist],
   );
 
   const { data, isLoading } = useSWR<WatchlistTonightResponse>(
@@ -164,17 +169,17 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
       // Poll every 15s while at least one watched player's game is live; slow to 60s otherwise.
       refreshInterval: (latest) => {
         const hasLive = (latest?.items ?? []).some(
-          (i) => i.game && isGameLive(i.game.gameState)
+          (i) => i.game && isGameLive(i.game.gameState),
         );
         return hasLive ? 15000 : 60000;
       },
       revalidateOnFocus: true,
-    }
+    },
   );
 
   const watchedIdSet = useMemo(
     () => new Set(watchlist.map((p) => p.id)),
-    [watchlist]
+    [watchlist],
   );
 
   const {
@@ -247,14 +252,14 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
 
     // Sort tonight's skaters & goalies by live fantasy points descending
     const sortedSkaters = [...pSkaters].sort(
-      (a, b) => (sFptsMap.get(b.id) ?? -999) - (sFptsMap.get(a.id) ?? -999)
+      (a, b) => (sFptsMap.get(b.id) ?? -999) - (sFptsMap.get(a.id) ?? -999),
     );
     const sortedGoalies = [...pGoalies].sort(
-      (a, b) => (gFptsMap.get(b.id) ?? -999) - (gFptsMap.get(a.id) ?? -999)
+      (a, b) => (gFptsMap.get(b.id) ?? -999) - (gFptsMap.get(a.id) ?? -999),
     );
 
     const anyLive = [...pSkaters, ...pGoalies].some(
-      (i) => i.game && isGameLive(i.game.gameState)
+      (i) => i.game && isGameLive(i.game.gameState),
     );
 
     return {
@@ -286,28 +291,11 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
     <div
       className={cn(
         "space-y-6",
-        !embedded && "mx-auto w-full max-w-360 px-3 sm:px-5 lg:px-6"
+        !embedded && "mx-auto w-full max-w-360 px-3 sm:px-5 lg:px-6",
       )}
     >
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Star className="size-5 fill-amber-400 text-amber-500" />
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Fantasy Hockey
-            </h1>
-            <Badge variant="secondary" className="tabular-nums">
-              {watchlist.length} / 24
-            </Badge>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Track your fantasy hockey roster with customizable league categories
-            and live tonight boxscores automatically refreshing across every
-            game.
-          </p>
-        </div>
-
+      <div className="section-top">
+        <h2 className="division-title">Watchlist · {watchlist.length} / 24</h2>
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           <Popover>
             <PopoverTrigger asChild>
@@ -353,8 +341,7 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
               <div className="grid grid-cols-2 gap-1.5">
                 {FANTASY_CATEGORIES.map((cat) => {
                   const selected = selectedCategoryKeys.includes(cat.key);
-                  const isLast =
-                    selected && selectedCategoryKeys.length === 1;
+                  const isLast = selected && selectedCategoryKeys.length === 1;
                   return (
                     <button
                       key={cat.key}
@@ -366,15 +353,13 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
                         selected
                           ? "border-primary/50 bg-primary/10 font-semibold text-foreground"
                           : "border-border bg-card text-muted-foreground hover:border-border hover:text-foreground",
-                        isLast && "cursor-not-allowed opacity-70"
+                        isLast && "cursor-not-allowed opacity-70",
                       )}
                     >
                       <span className="truncate">{cat.label}</span>
                       <span className="flex shrink-0 items-center gap-1 text-[0.625rem] text-muted-foreground">
                         <span>{cat.shortLabel}</span>
-                        {selected && (
-                          <Check className="size-3 text-primary" />
-                        )}
+                        {selected && <Check className="size-3 text-primary" />}
                       </span>
                     </button>
                   );
@@ -406,7 +391,9 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search any NHL player to add to your watchlist…"
+              type="search"
+              aria-label="Find a player"
+              placeholder="Find a player…"
               className="pl-9"
             />
           </div>
@@ -467,29 +454,27 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
             </div>
           )}
 
-          {/* Quick-add popular stars */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
-              <UserPlus className="size-3.5" />
-              Quick add:
-            </span>
-            {STARTER_PLAYERS.map((p) => {
-              const added = watchedIdSet.has(p.id);
-              return (
-                <Button
-                  key={p.id}
-                  type="button"
-                  size="xs"
-                  variant={added ? "secondary" : "outline"}
-                  disabled={added}
-                  onClick={() => addWatchedPlayer(p)}
-                  className="gap-1 rounded-full"
-                >
-                  {!added && <Plus className="size-3" />}
-                  {p.name} ({p.teamAbbrev})
-                </Button>
-              );
-            })}
+          <div className="starter-choices">
+            {STARTER_PLAYERS.map((p) => (
+              <button
+                key={p.id}
+                disabled={watchedIdSet.has(p.id)}
+                onClick={() => addWatchedPlayer(p)}
+              >
+                <TeamLogoBadge abbrev={p.teamAbbrev} size="sm" />
+                <span>
+                  {p.name}
+                  <small>
+                    {p.teamAbbrev} · {p.position}
+                  </small>
+                </span>
+                {watchedIdSet.has(p.id) ? (
+                  <Star size={15} />
+                ) : (
+                  <Plus size={15} />
+                )}
+              </button>
+            ))}
           </div>
         </div>
       </Card>
@@ -501,10 +486,10 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
             <EmptyMedia variant="icon">
               <Star />
             </EmptyMedia>
-            <EmptyTitle>Your watchlist is empty</EmptyTitle>
+            <EmptyTitle>Build your lineup</EmptyTitle>
             <EmptyDescription>
-              Search above, click any Quick Add star, or tap the Watch button on
-              any player profile to follow their live stats every game night.
+              Pick a player above or start with five skaters to see live totals
+              here.
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
@@ -515,7 +500,7 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
                 STARTER_PLAYERS.slice(0, 5).forEach(addWatchedPlayer);
               }}
             >
-              Load 5-Player Starter Pack
+              Add five starters
             </Button>
           </EmptyContent>
         </Empty>
@@ -589,7 +574,7 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
                             ? "text-success"
                             : tonightTotalFpts < 0
                               ? "text-destructive"
-                              : "text-foreground"
+                              : "text-foreground",
                         )}
                       >
                         {tonightTotalFpts > 0 ? "+" : ""}
@@ -772,7 +757,7 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
                                     ? "font-bold text-primary"
                                     : cat.key === "goals"
                                       ? "font-semibold"
-                                      : undefined
+                                      : undefined,
                                 )}
                               >
                                 {formatted}
@@ -790,7 +775,7 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
                                     ? "text-success"
                                     : (skaterFptsById.get(item.id) ?? 0) < 0
                                       ? "text-destructive"
-                                      : "text-muted-foreground"
+                                      : "text-muted-foreground",
                                 )}
                               >
                                 {(skaterFptsById.get(item.id) ?? 0) > 0
@@ -871,7 +856,7 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
                                         borderColor: getTeamBarColor(
                                           item.teamAbbrev,
                                           isDark,
-                                          "#334155"
+                                          "#334155",
                                         ),
                                       }
                                     : undefined
@@ -929,7 +914,7 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
                                     ? "text-success"
                                     : (goalieFptsById.get(item.id) ?? 0) < 0
                                       ? "text-destructive"
-                                      : "text-muted-foreground"
+                                      : "text-muted-foreground",
                                 )}
                               >
                                 {(goalieFptsById.get(item.id) ?? 0) > 0
@@ -992,7 +977,7 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
                                 borderColor: getTeamBarColor(
                                   item.teamAbbrev,
                                   isDark,
-                                  "#334155"
+                                  "#334155",
                                 ),
                               }
                             : undefined

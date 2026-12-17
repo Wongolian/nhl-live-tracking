@@ -6,8 +6,8 @@ import { GameCenterClient } from "@/components/game/game-center-client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DirectionalTransition } from "@/components/ui/view-transition-wrappers";
-import { GAME_ID_REGEX, gameDetailsKey, playByPlayKey } from "@/lib/cacheKeys";
-import { fetchNhlGameDetails, fetchNhlPlayByPlay } from "@/lib/nhl";
+import { GAME_ID_REGEX, gameDetailsKey } from "@/lib/cacheKeys";
+import { fetchNhlGameDetails } from "@/lib/nhl";
 
 interface GameRouteProps {
   params: Promise<{ gameId: string }>;
@@ -80,12 +80,8 @@ async function GameCenterLoader({ params }: GameRouteProps) {
   }
 
   let initialData = null;
-  let initialPbp = null;
   try {
-    [initialData, initialPbp] = await Promise.all([
-      fetchNhlGameDetails(gameId),
-      fetchNhlPlayByPlay(gameId).catch(() => null),
-    ]);
+    initialData = await fetchNhlGameDetails(gameId);
   } catch {
     return <GameCenterClient gameId={gameId} />;
   }
@@ -97,9 +93,6 @@ async function GameCenterLoader({ params }: GameRouteProps) {
   const fallback: Record<string, unknown> = {
     [gameDetailsKey(gameId)]: initialData,
   };
-  if (initialPbp) {
-    fallback[playByPlayKey(gameId)] = initialPbp;
-  }
 
   return (
     <SWRConfig value={{ fallback }}>

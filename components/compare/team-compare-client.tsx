@@ -2,18 +2,12 @@
 
 import Link from "next/link";
 import useSWR from "swr";
-import {
-  ArrowLeftRight,
-  ExternalLink,
-  Gauge,
-  TrendingUp,
-  Trophy,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowLeftRight, Gauge, TrendingUp, Trophy } from "lucide-react";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
+
 import { jsonFetcher } from "@/lib/fetcher";
 import { formatPct } from "@/lib/formatters";
 import type { EdgeTeamDetail, NhlStandingsTeam } from "@/lib/nhl";
@@ -40,7 +34,7 @@ interface TeamComparePayload {
 }
 
 const ALL_TEAMS = [...getAllTeams()].sort((a, b) =>
-  a.fullName.localeCompare(b.fullName)
+  a.fullName.localeCompare(b.fullName),
 );
 
 const TEAM_PRESETS = [
@@ -108,7 +102,7 @@ function TeamRow({
               "text-sm tabular-nums sm:text-base",
               winner === "a"
                 ? "font-bold text-foreground"
-                : "font-medium text-muted-foreground"
+                : "font-medium text-muted-foreground",
             )}
           >
             {aText}
@@ -133,7 +127,7 @@ function TeamRow({
               "text-sm tabular-nums sm:text-base",
               winner === "b"
                 ? "font-bold text-foreground"
-                : "font-medium text-muted-foreground"
+                : "font-medium text-muted-foreground",
             )}
           >
             {bText}
@@ -178,80 +172,50 @@ function TeamSlotCard({
   onSelect: (nextAbbrev: string) => void;
   isDark: boolean;
 }) {
-  const logo = getTeamLogoUrl(abbrev, isDark ? "dark" : "light");
+  const logo = getTeamLogoUrl(abbrev, "dark");
   const color = getTeamBarColor(abbrev, isDark, "#334155");
   const standing = payload?.standing;
 
   return (
-    <Card
-      className="overflow-hidden"
-      style={
-        isDark
-          ? {
-              backgroundImage: `linear-gradient(115deg, ${color}24 0%, transparent 65%)`,
-            }
-          : undefined
-      }
+    <article
+      className="opponent"
+      style={{
+        backgroundImage:
+          "linear-gradient(120deg," + color + "99,transparent 68%)",
+      }}
     >
-      <div className="h-1 w-full" style={{ backgroundColor: color }} />
-      <div className="space-y-3 p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3.5">
-            <TeamLogoBadge abbrev={abbrev} logoUrl={logo} size="2xl" />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Badge variant="secondary" className="text-[0.625rem]">
-                  {payload?.team.division ?? "NHL"}
-                </Badge>
-                {standing && (
-                  <Badge variant="outline" className="text-[0.625rem] tabular-nums">
-                    #{standing.leagueSequence} NHL
-                  </Badge>
-                )}
-              </div>
-              <h2 className="mt-0.5 truncate text-lg font-bold text-foreground">
-                {payload?.team.fullName ?? abbrev}
-              </h2>
-              {standing && (
-                <div className="text-xs text-muted-foreground tabular-nums">
-                  {standing.wins}-{standing.losses}-{standing.otLosses} •{" "}
-                  {standing.points} pts
-                </div>
-              )}
-            </div>
-          </div>
-
-          <select
-            aria-label="Select NHL team"
-            value={abbrev}
-            onChange={(e) => onSelect(e.target.value)}
-            className="h-8 rounded-md border border-input bg-background px-2 text-xs font-medium text-foreground shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {ALL_TEAMS.map((t) => (
-              <option key={t.abbrev} value={t.abbrev}>
-                {t.abbrev} — {t.commonName}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex items-center justify-between border-t border-border/60 pt-2 text-xs">
-          <span className="text-muted-foreground">
-            {payload?.team.conference ?? ""} Conference
-          </span>
-          <Link
-            href={`/teams/${abbrev}`}
-            className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-          >
-            Team hub
-            <ExternalLink className="size-3" />
+      <Image unoptimized src={logo} width={90} height={90} alt="" />
+      <div>
+        <small>
+          {payload?.team.division}{" "}
+          {standing && " · #" + standing.leagueSequence + " NHL"}
+        </small>
+        <h2>
+          <Link href={"/teams/" + abbrev}>
+            {payload?.team.fullName ?? abbrev} ↗
           </Link>
-        </div>
+        </h2>
+        {standing && (
+          <p>
+            {standing.wins}-{standing.losses}-{standing.otLosses} ·{" "}
+            {standing.points} PTS
+          </p>
+        )}
       </div>
-    </Card>
+      <select
+        aria-label={"Change team " + abbrev}
+        value={abbrev}
+        onChange={(e) => onSelect(e.target.value)}
+      >
+        {ALL_TEAMS.map((t) => (
+          <option key={t.abbrev} value={t.abbrev}>
+            {t.abbrev} — {t.commonName}
+          </option>
+        ))}
+      </select>
+    </article>
   );
 }
-
 export function TeamCompareClient({
   teamA,
   teamB,
@@ -270,12 +234,12 @@ export function TeamCompareClient({
   const { data: dataA, isLoading: loadingA } = useSWR<TeamComparePayload>(
     `/api/teams/${teamA}/compare`,
     jsonFetcher,
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false },
   );
   const { data: dataB, isLoading: loadingB } = useSWR<TeamComparePayload>(
     `/api/teams/${teamB}/compare`,
     jsonFetcher,
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false },
   );
 
   const [aColor, bColor] = getDistinctTeamBarColors(
@@ -283,7 +247,7 @@ export function TeamCompareClient({
     teamB,
     isDark,
     "#2563eb",
-    "#e11d48"
+    "#e11d48",
   );
 
   const sA = dataA?.standing;
@@ -658,12 +622,8 @@ export function TeamCompareClient({
                 bVal={hdB?.shootingPctg}
                 aText={formatPct(hdA?.shootingPctg)}
                 bText={formatPct(hdB?.shootingPctg)}
-                aSub={
-                  hdA?.shootingPctgRank ? `#${hdA.shootingPctgRank}` : null
-                }
-                bSub={
-                  hdB?.shootingPctgRank ? `#${hdB.shootingPctgRank}` : null
-                }
+                aSub={hdA?.shootingPctgRank ? `#${hdA.shootingPctgRank}` : null}
+                bSub={hdB?.shootingPctgRank ? `#${hdB.shootingPctgRank}` : null}
                 aColor={aColor}
                 bColor={bColor}
               />

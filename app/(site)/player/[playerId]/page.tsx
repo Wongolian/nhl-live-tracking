@@ -5,13 +5,7 @@ import { PlayerProfileClient } from "@/components/player/player-profile-client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DirectionalTransition } from "@/components/ui/view-transition-wrappers";
 import { PLAYER_ID_REGEX } from "@/lib/cacheKeys";
-import {
-  fetchEdgeGoalieDetail,
-  fetchEdgeSkaterDetail,
-  fetchNhlPlayerGameLog,
-  fetchNhlPlayerLanding,
-  fetchPlayerAdvancedStats,
-} from "@/lib/nhl";
+import { fetchNhlPlayerGameLog, fetchNhlPlayerLanding } from "@/lib/nhl";
 
 interface PlayerRouteProps {
   params: Promise<{ playerId: string }>;
@@ -67,23 +61,9 @@ async function PlayerLoader({ params }: PlayerRouteProps) {
     notFound();
   }
 
-  const isGoalie = player.position === "G";
-
-  const [gameLogRes, advancedStats, skaterEdge, goalieEdge] = await Promise.all([
-    gameLogPromise,
-    fetchPlayerAdvancedStats(playerId, isGoalie, 2).catch(() => null),
-    !isGoalie ? fetchEdgeSkaterDetail(playerId).catch(() => null) : Promise.resolve(null),
-    isGoalie ? fetchEdgeGoalieDetail(playerId).catch(() => null) : Promise.resolve(null),
-  ]);
-
+  const gameLogRes = await gameLogPromise;
   return (
-    <PlayerProfileClient
-      player={player}
-      gameLog={gameLogRes?.gameLog ?? []}
-      initialAdvancedStats={advancedStats}
-      skaterEdge={skaterEdge}
-      goalieEdge={goalieEdge}
-    />
+    <PlayerProfileClient player={player} gameLog={gameLogRes?.gameLog ?? []} />
   );
 }
 
