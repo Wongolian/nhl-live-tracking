@@ -19,7 +19,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
+import { MetricsSkeleton } from "@/components/ui/loading-skeletons";
 import { StatHeaderTooltip } from "@/components/ui/stat-tooltip";
 import {
   Table,
@@ -104,7 +104,7 @@ export function TeamEdgePanel({
   const speedUnit = isMetric ? "km/h" : "mph";
   const distUnit = isMetric ? "km" : "mi";
 
-  const { data: edgeDeep, isLoading: edgeDeepLoading } = useSWR<
+  const { data: edgeDeep, isLoading: edgeDeepLoading, mutate: retryEdge, isValidating } = useSWR<
     TeamEdgeDeepPayload & {
       teamEdge: EdgeTeamDetail | null;
       teamAnalytics: TeamLeagueAnalytics | null;
@@ -116,7 +116,7 @@ export function TeamEdgePanel({
 
   const teamEdge = edgeDeep?.teamEdge;
   const teamAnalytics = edgeDeep?.teamAnalytics ?? null;
-  if (edgeDeepLoading) return <p role="status">Loading club tracking…</p>;
+  if (edgeDeepLoading && !edgeDeep) return <MetricsSkeleton label="Loading club tracking" />;
   const pace = calculatePointsPace(standing?.points, standing?.gamesPlayed);
   const sos = calculateRemainingScheduleStrength(
     team.abbrev,
@@ -549,13 +549,16 @@ export function TeamEdgePanel({
       )}
 
       {/* Team League Analytics (NHL Stats REST Ranks) */}
+      {(!teamAnalytics || !edgeDeep?.speedDetail || !edgeDeep.shotSpeedDetail || !edgeDeep.zoneTimeDetail || !edgeDeep.shotLocationDetail) && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Some NHL tracking or league reports are unavailable.{" "}
+          <button className="text-primary underline" disabled={isValidating} onClick={() => void retryEdge()}>Retry reports</button>
+        </p>
+      )}
       <TeamAnalyticsPanel analytics={teamAnalytics} teamColor={teamBarColor} />
 
       {/* Deep Team EDGE Breakdowns */}
-      {edgeDeepLoading ? (
-        <Skeleton className="h-64 w-full rounded-2xl" />
-      ) : (
-        edgeDeep && (
+      {edgeDeep && (
           <div className="space-y-5">
             {edgeDeep.zoneTimeDetail?.zoneTimeDetails &&
               edgeDeep.zoneTimeDetail.zoneTimeDetails.length > 0 && (
@@ -733,7 +736,6 @@ export function TeamEdgePanel({
                 )}
             </div>
           </div>
-        )
       )}
     </div>
   );

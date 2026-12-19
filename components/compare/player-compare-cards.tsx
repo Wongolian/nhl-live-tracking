@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils";
 
 export interface ComparePlayerPayload {
   player: NhlPlayerLandingResponse;
+  partial?: boolean;
   advancedStats: PlayerAdvancedStatsPayload | null;
   skaterEdge: EdgeSkaterDetail | null;
   goalieEdge: EdgeGoalieDetail | null;

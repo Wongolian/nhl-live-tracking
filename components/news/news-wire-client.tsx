@@ -1,4 +1,5 @@
 "use client";
+import { useQueryValue } from "@/lib/use-query-value";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -100,8 +101,8 @@ export function NewsWireClient({
   news: LeagueNewsItem[];
   transactions: EspnTransactionItem[];
 }) {
-  const [section, select] = useState("Headlines");
-  const [filter, setFilter] = useState("All");
+  const [section, select] = useQueryValue("section", "Headlines", value => sections.some(s => s.value === value));
+  const [filter, setFilter] = useQueryValue("filter", "All", value => (section === "Headlines" ? sources : categories).includes(value));
   const [query, search] = useState("");
   const headlines = section === "Headlines";
   function matches(label: string, text: string) {

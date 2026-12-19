@@ -406,13 +406,15 @@ export function WidgetSettingsDialog({
                   e.target.value = "";
                   if (!file) return;
                   void file.text().then((text) => {
+                    if (!window.confirm("Replace included settings with this backup and sync to paired displays?")) return;
                     const res = importSettingsBackup(text);
                     setBackupNotice(res.message);
+              void res.sync?.then(ok => setBackupNotice(ok ? "Settings restored and synced." : "Restored locally. Sync failed. Retry in pairing settings."));
                   });
                 }}
               />
               {backupNotice && (
-                <p className="text-xs text-muted-foreground">{backupNotice}</p>
+                <p role="status" className="text-xs text-muted-foreground">{backupNotice}</p>
               )}
             </div>
           </div>

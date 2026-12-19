@@ -7,7 +7,7 @@ import { ArrowLeftRight, Gauge, TrendingUp, Trophy } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ListSkeleton } from "@/components/ui/loading-skeletons";
 
 import { jsonFetcher } from "@/lib/fetcher";
 import { formatPct } from "@/lib/formatters";
@@ -28,6 +28,7 @@ import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
 
 interface TeamComparePayload {
+  partial?: boolean;
   team: NhlTeam;
   standing: NhlStandingsTeam | null;
   teamEdge: EdgeTeamDetail | null;
@@ -229,12 +230,12 @@ export function TeamCompareClient({
   const speedUnit = isMetric ? "km/h" : "mph";
   const distUnit = isMetric ? "km" : "mi";
 
-  const { data: dataA, isLoading: loadingA } = useSWR<TeamComparePayload>(
+  const { data: dataA, isLoading: loadingA, error: errorA, mutate: retryA } = useSWR<TeamComparePayload>(
     `/api/teams/${teamA}/compare`,
     jsonFetcher,
     { revalidateOnFocus: false },
   );
-  const { data: dataB, isLoading: loadingB } = useSWR<TeamComparePayload>(
+  const { data: dataB, isLoading: loadingB, error: errorB, mutate: retryB } = useSWR<TeamComparePayload>(
     `/api/teams/${teamB}/compare`,
     jsonFetcher,
     { revalidateOnFocus: false },
@@ -342,10 +343,12 @@ export function TeamCompareClient({
         />
       </div>
 
+      {(errorA || dataA?.partial) && <p role="status">Some {teamA} data is unavailable. <Button onClick={() => void retryA()}>Retry {teamA}</Button></p>}
+      {(errorB || dataB?.partial) && <p role="status">Some {teamB} data is unavailable. <Button onClick={() => void retryB()}>Retry {teamB}</Button></p>}
       {(loadingA || loadingB) && (!dataA || !dataB) ? (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <Skeleton className="h-96 w-full rounded-xl" />
-          <Skeleton className="h-96 w-full rounded-xl" />
+          <ListSkeleton label="Loading team comparison" rows={6} />
+          <ListSkeleton rows={6} />
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 
 import useSWR from "swr";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Skeleton } from "@/components/ui/skeleton";
+import { MatchSkeleton, RinkSkeleton } from "@/components/ui/loading-skeletons";
 import { Button } from "@/components/ui/button";
 import { gameDetailsKey, playByPlayKey } from "@/lib/cacheKeys";
 import { jsonFetcher } from "@/lib/fetcher";
@@ -163,7 +163,7 @@ export function GameDetailDialog({
               </div>
             )}
             {isLoading && !data ? (
-              <Skeleton className="h-48" />
+              <MatchSkeleton label="Loading game details" />
             ) : upcoming ? (
               landing && (landing.matchup || landing.skaterSeasonStats) ? (
                 <MatchupPreview
@@ -214,7 +214,7 @@ export function GameDetailDialog({
                   (playByPlay ? (
                     <RinkShotMap playByPlay={playByPlay} />
                   ) : pbpLoading ? (
-                    <Skeleton className="h-52" />
+                    <RinkSkeleton />
                   ) : (
                     <p>Shot map unavailable.</p>
                   ))}

@@ -80,7 +80,7 @@ function RankTile({
 
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
         <div
-          className={cn("h-full rounded-full transition-all duration-300")}
+          className={cn("h-full rounded-full transition-colors duration-300")}
           style={{
             width: `${Math.max(6, pct)}%`,
             backgroundColor: isTop10 ? teamColor : undefined,

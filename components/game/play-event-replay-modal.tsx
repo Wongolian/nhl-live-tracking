@@ -1,9 +1,10 @@
 "use client";
+import { useMotionPlayback } from "@/lib/use-motion";
+import { RinkSkeleton } from "@/components/ui/loading-skeletons";
 
 import { useEffect, useMemo, useState } from "react";
 import {
   ExternalLink,
-  Loader2,
   MapPin,
   Pause,
   Play,
@@ -64,7 +65,7 @@ function PlayEventReplayBody({
 }) {
   const isDark = useIsDarkTheme();
   const [progress, setProgress] = useState(0);
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useMotionPlayback();
   const [speed, setSpeed] = useState<0.5 | 1 | 1.5>(1);
 
   const spriteUrl = play.eventId
@@ -108,7 +109,7 @@ function PlayEventReplayBody({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [playing, parsedReplay, speed]);
+  }, [playing, parsedReplay, speed, setPlaying]);
 
   const rosterMap = useMemo(() => {
     const map = new Map<number, NhlRosterSpot>();
@@ -177,11 +178,8 @@ function PlayEventReplayBody({
       </DialogHeader>
 
       <div className="space-y-4 px-5 pb-5">
-        {isLoading ? (
-          <div className="flex h-64 flex-col items-center justify-center gap-2 rounded-xl border border-border bg-muted/20 text-xs text-muted-foreground">
-            <Loader2 className="size-5 animate-spin text-primary" />
-            <span>Loading NHL optical sprite data…</span>
-          </div>
+        {isLoading && !rawSprite ? (
+          <RinkSkeleton />
         ) : parsedReplay && sampled ? (
           <>
             <div className="overflow-hidden rounded-xl border border-border bg-card">
@@ -251,7 +249,7 @@ function PlayEventReplayBody({
                   variant="default"
                   onClick={() => {
                     if (progress >= 1) setProgress(0);
-                    setPlaying((p) => !p);
+                    setPlaying(!playing);
                   }}
                   className="gap-1"
                 >

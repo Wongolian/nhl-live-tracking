@@ -1,4 +1,5 @@
 "use client";
+import { ListSkeleton } from "@/components/ui/loading-skeletons";
 import { jersey } from "@/lib/jersey";
 
 import { useMemo, useState } from "react";
@@ -59,8 +60,8 @@ export function WidgetFantasyView({
   const synced = syncedProp;
   const syncing = syncingProp;
   const effectiveWatchlist = useMemo(
-    () => (synced?.watchlist?.length ? synced.watchlist : watchlist),
-    [synced?.watchlist, watchlist],
+    () => (synced?.updatedAt ? synced.watchlist : watchlist),
+    [synced?.updatedAt, synced?.watchlist, watchlist],
   );
   const effectiveProfile = synced?.scoringProfile ?? scoringProfile;
   const effectiveCategories = useMemo(
@@ -217,12 +218,8 @@ export function WidgetFantasyView({
         Roster unavailable · Retry
       </button>
     );
-  if (isLoading || (syncing && !effectiveWatchlist.length))
-    return (
-      <p role="status" className="idle">
-        Loading lineup…
-      </p>
-    );
+  if ((isLoading && !data) || (syncing && !effectiveWatchlist.length))
+    return <ListSkeleton label="Loading lineup" rows={3} />;
   if (!effectiveWatchlist.length)
     return (
       <div className="idle">
@@ -236,6 +233,11 @@ export function WidgetFantasyView({
     <section className="roster">
       <aside>
         <h2>{effectiveProfile?.leagueName ?? "My lineup"}</h2>
+        {(error || Boolean(data?.missingIds?.length)) && (
+          <button onClick={() => void mutate()}>
+            Incomplete lineup · Retry
+          </button>
+        )}
         <strong>
           {totals.fpts.toFixed(1)} <small>FPTS</small>
         </strong>

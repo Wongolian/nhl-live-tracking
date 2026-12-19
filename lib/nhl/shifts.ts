@@ -24,7 +24,7 @@ export interface NhlShiftChartsResponse {
 }
 
 export async function fetchNhlShiftCharts(
-  gameId: string
+  gameId: string,
 ): Promise<NhlShiftChartsResponse> {
   "use cache";
 
@@ -32,22 +32,16 @@ export async function fetchNhlShiftCharts(
     throw new NhlApiError("Invalid gameId.", 400);
   }
 
-  try {
-    const res = await fetchWithTimeout(
-      `${NHL_STATS_REST_BASE}/shiftcharts?cayenneExp=gameId=${gameId}`
+  const res = await fetchWithTimeout(
+    `${NHL_STATS_REST_BASE}/shiftcharts?cayenneExp=gameId=${gameId}`,
+  );
+  if (!res.ok)
+    throw new NhlApiError(
+      "Shift feed unavailable",
+      res.status === 429 ? 429 : 502,
     );
-    if (!res.ok) {
-      cacheLife("liveScores");
-      return { total: 0, data: [] };
-    }
-    const json = (await res.json()) as NhlShiftChartsResponse;
-    cacheLife("gameDetails");
-    return {
-      total: json.total ?? 0,
-      data: Array.isArray(json.data) ? json.data : [],
-    };
-  } catch {
-    cacheLife("liveScores");
-    return { total: 0, data: [] };
-  }
+  const json = (await res.json()) as NhlShiftChartsResponse;
+  if (!Array.isArray(json?.data)) throw new NhlApiError("Invalid shift data");
+  cacheLife("gameDetails");
+  return { total: json.total ?? json.data.length, data: json.data };
 }

@@ -467,6 +467,7 @@ export function PlayByPlayFeed({
                       type="button"
                       variant="outline"
                       size="xs"
+                      aria-label={`2D Replay · ${type} ${play.timeInPeriod ?? ""} P${play.periodDescriptor?.number ?? ""}`}
                       onClick={() => setReplayPlay(play)}
                       className="shrink-0 gap-1 text-[0.6875rem]"
                     >

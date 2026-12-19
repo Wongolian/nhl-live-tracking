@@ -76,7 +76,7 @@ function Tools() {
       <Button
         variant="outline"
         size="sm"
-        aria-label="Quick search (Ctrl+K)"
+        aria-label="Search teams, players… ⌘K" aria-keyshortcuts="Control+k Meta+k"
         onClick={() => show(true)}
       >
         <Search />

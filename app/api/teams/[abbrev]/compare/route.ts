@@ -31,6 +31,10 @@ export async function GET(_request: Request, context: RouteContext) {
         (s) => s.teamAbbrev.default?.toUpperCase() === team.abbrev
       ) ?? null;
 
+    if (!standing && !teamEdge && !schedule) {
+      return NextResponse.json({ error: "Club comparison unavailable." }, { status: 503 });
+    }
+    const partial = !standing || !schedule || !teamEdge;
     const remainingSchedule = calculateRemainingScheduleStrength(
       team.abbrev,
       schedule?.games ?? [],
@@ -42,11 +46,12 @@ export async function GET(_request: Request, context: RouteContext) {
         team,
         standing,
         teamEdge,
+        partial,
         remainingSchedule,
       },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=900",
+          "Cache-Control": partial ? "no-store" : "public, s-maxage=300, stale-while-revalidate=900",
         },
       }
     );

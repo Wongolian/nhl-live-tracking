@@ -225,12 +225,10 @@ export function PlayerGameLog({
                   return (
                     <TableRow
                       key={m.key}
-                      onClick={() =>
-                        setSelectedMonth(isActive ? "all" : m.key)
-                      }
+                      onClick={() => setSelectedMonth(isActive ? "all" : m.key)}
                       className={cn(
                         "cursor-pointer",
-                        isActive && "bg-primary/8 hover:bg-primary/12"
+                        isActive && "bg-primary/8 hover:bg-primary/12",
                       )}
                     >
                       <TableCell className="sticky left-0 z-10 bg-card/95 pl-4 font-semibold text-foreground backdrop-blur-xs">
@@ -278,7 +276,7 @@ export function PlayerGameLog({
                                 ? "text-success"
                                 : m.plusMinus < 0
                                   ? "text-destructive"
-                                  : "text-muted-foreground"
+                                  : "text-muted-foreground",
                             )}
                           >
                             {formatPlusMinus(m.plusMinus)}
@@ -358,6 +356,7 @@ export function PlayerGameLog({
                       Date
                     </TableHead>
                     <TableHead>Opponent</TableHead>
+                    <TableHead>Result</TableHead>
                     {isGoalie ? (
                       <>
                         <TableHead className="text-center">Dec</TableHead>
@@ -409,71 +408,94 @@ export function PlayerGameLog({
                           </span>
                         </div>
                       </TableCell>
-                        {isGoalie ? (
-                          <>
-                            <TableCell className="text-center">
-                              {g.decision ? (
-                                <Badge
-                                  variant={
-                                    g.decision === "W"
-                                      ? "success"
-                                      : g.decision === "O"
-                                        ? "warning"
-                                        : "secondary"
-                                  }
-                                  className="px-1.5 py-0 text-[0.625rem]"
-                                >
-                                  {g.decision}
-                                </Badge>
-                              ) : (
-                                "—"
-                              )}
-                            </TableCell>
-                            <TableCell className="text-right text-foreground">
-                              {g.shotsAgainst ?? 0}
-                            </TableCell>
-                            <TableCell className="text-right text-foreground">
-                              {g.goalsAgainst ?? 0}
-                            </TableCell>
-                            <TableCell className="text-right font-semibold text-foreground">
-                              {formatSavePct(g.savePctg, g.shotsAgainst)}
-                            </TableCell>
-                            <TableCell className="pr-4 text-right text-muted-foreground">
-                              {g.toi ?? "—"}
-                            </TableCell>
-                          </>
+                      <TableCell className="font-medium tabular-nums">
+                        {g.teamScore != null && g.opponentScore != null ? (
+                          <span
+                            className={
+                              g.teamScore > g.opponentScore
+                                ? "text-emerald-700 dark:text-emerald-400"
+                                : undefined
+                            }
+                          >
+                            {g.teamScore > g.opponentScore
+                              ? "W"
+                              : g.teamScore === g.opponentScore
+                                ? "T"
+                                : "L"}{" "}
+                            {g.teamScore}–{g.opponentScore}
+                            {g.periodType && g.periodType !== "REG"
+                              ? " " + g.periodType
+                              : ""}
+                          </span>
                         ) : (
-                          <>
-                            <TableCell className="text-right text-foreground">
-                              {g.goals ?? 0}
-                            </TableCell>
-                            <TableCell className="text-right text-foreground">
-                              {g.assists ?? 0}
-                            </TableCell>
-                            <TableCell className="text-right font-bold text-foreground">
-                              {g.points ?? 0}
-                            </TableCell>
-                            <TableCell className="text-right text-muted-foreground">
-                              {formatPlusMinus(g.plusMinus)}
-                            </TableCell>
-                            <TableCell className="text-right text-muted-foreground">
-                              {g.shots ?? 0}
-                            </TableCell>
-                            <TableCell className="text-right text-muted-foreground">
-                              {g.powerPlayGoals ?? 0}
-                            </TableCell>
-                            <TableCell className="text-right text-muted-foreground">
-                              {g.pim ?? 0}
-                            </TableCell>
-                            <TableCell className="text-right text-muted-foreground">
-                              {g.shifts ?? "—"}
-                            </TableCell>
-                            <TableCell className="pr-4 text-right text-muted-foreground">
-                              {g.toi ?? "—"}
-                            </TableCell>
-                          </>
+                          "—"
                         )}
-                      </TableRow>
+                      </TableCell>
+                      {isGoalie ? (
+                        <>
+                          <TableCell className="text-center">
+                            {g.decision ? (
+                              <Badge
+                                variant={
+                                  g.decision === "W"
+                                    ? "success"
+                                    : g.decision === "O"
+                                      ? "warning"
+                                      : "secondary"
+                                }
+                                className="px-1.5 py-0 text-[0.625rem]"
+                              >
+                                {g.decision}
+                              </Badge>
+                            ) : (
+                              "—"
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right text-foreground">
+                            {g.shotsAgainst ?? 0}
+                          </TableCell>
+                          <TableCell className="text-right text-foreground">
+                            {g.goalsAgainst ?? 0}
+                          </TableCell>
+                          <TableCell className="text-right font-semibold text-foreground">
+                            {formatSavePct(g.savePctg, g.shotsAgainst)}
+                          </TableCell>
+                          <TableCell className="pr-4 text-right text-muted-foreground">
+                            {g.toi ?? "—"}
+                          </TableCell>
+                        </>
+                      ) : (
+                        <>
+                          <TableCell className="text-right text-foreground">
+                            {g.goals ?? 0}
+                          </TableCell>
+                          <TableCell className="text-right text-foreground">
+                            {g.assists ?? 0}
+                          </TableCell>
+                          <TableCell className="text-right font-bold text-foreground">
+                            {g.points ?? 0}
+                          </TableCell>
+                          <TableCell className="text-right text-muted-foreground">
+                            {formatPlusMinus(g.plusMinus)}
+                          </TableCell>
+                          <TableCell className="text-right text-muted-foreground">
+                            {g.shots ?? 0}
+                          </TableCell>
+                          <TableCell className="text-right text-muted-foreground">
+                            {g.powerPlayGoals ?? 0}
+                          </TableCell>
+                          <TableCell className="text-right text-muted-foreground">
+                            {g.pim ?? 0}
+                          </TableCell>
+                          <TableCell className="text-right text-muted-foreground">
+                            {g.shifts ?? "—"}
+                          </TableCell>
+                          <TableCell className="pr-4 text-right text-muted-foreground">
+                            {g.toi ?? "—"}
+                          </TableCell>
+                        </>
+                      )}
+                    </TableRow>
                   ))}
 
                   {/* Month Total footer row */}
@@ -484,6 +506,7 @@ export function PlayerGameLog({
                     <TableCell className="text-muted-foreground">
                       {month.gp} GP
                     </TableCell>
+                    <TableCell />
                     {isGoalie ? (
                       <>
                         <TableCell className="text-center text-foreground">

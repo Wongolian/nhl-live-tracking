@@ -472,7 +472,27 @@ body {
   background: var(--ice);
   color: #15111f;
 }
+.ot-carousel {
+  position: relative;
+  isolation: isolate;
+  color: white;
+}
+.ot-outgoing {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  animation: ot-game-fade 450ms ease-in-out forwards;
+}
+@keyframes ot-game-fade {
+  to { opacity: 0; }
+}
+.ot-turn button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
 .ot-turn {
+  font-variant-numeric: tabular-nums;
   bottom: 4%;
   gap: 12px;
 }
@@ -1104,6 +1124,7 @@ button:not(:disabled) {
   letter-spacing: -0.05em;
 }
 .site .numbers small {
+  letter-spacing: normal;
   display: block;
 }
 .site .leader-strip {

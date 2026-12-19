@@ -19,7 +19,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
+import { MetricsSkeleton } from "@/components/ui/loading-skeletons";
 import { StatHeaderTooltip } from "@/components/ui/stat-tooltip";
 import {
   Table,
@@ -79,7 +79,7 @@ function PercentileBar({ percentile }: { percentile?: number | null }) {
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
         <div
           className={cn(
-            "h-full rounded-full transition-all duration-300",
+            "h-full rounded-full transition-colors duration-300",
             isElite
               ? "bg-success"
               : isStrong
@@ -154,11 +154,11 @@ export function PlayerEdgePanel({
   const isMetric = unit === "metric";
   const speedUnit = isMetric ? "km/h" : "mph";
 
-  const { data: deepResp, isLoading: deepLoading } = useSWR<{
+  const { data: deepResp, isLoading: deepLoading, error: deepError, mutate: retryEdge } = useSWR<{
     position: "skater" | "goalie";
     goalieEdge?: EdgeGoalieDetail | null;
     skaterEdge?: EdgeSkaterDetail | null;
-    data: SkaterEdgeDeepPayload | GoalieEdgeDeepPayload;
+    data: SkaterEdgeDeepPayload | GoalieEdgeDeepPayload | null;
   }>(
     playerId
       ? playerEdgeDeepKey(playerId, isGoalie ? "goalie" : "skater")
@@ -167,7 +167,8 @@ export function PlayerEdgePanel({
     { revalidateOnFocus: false, dedupingInterval: 60000 },
   );
   const { goalieEdge, skaterEdge } = deepResp ?? {};
-  if (deepLoading) return <p role="status">Loading player tracking…</p>;
+  if (deepError && !deepResp) return <p role="status">NHL tracking unavailable. <button className="text-primary underline" onClick={() => void retryEdge()}>Retry tracking</button></p>;
+  if (deepLoading && !deepResp) return <MetricsSkeleton label="Loading player tracking" />;
   if (isGoalie) {
     if (
       !goalieEdge ||
@@ -316,14 +317,10 @@ export function PlayerEdgePanel({
         )}
 
         {/* Goalie Deep EDGE Breakdown */}
-        {deepLoading ? (
-          <Skeleton className="h-48 w-full rounded-xl" />
-        ) : (
-          deepResp?.position === "goalie" && (
-            <GoalieDeepEdgeSection
-              deep={deepResp.data as GoalieEdgeDeepPayload}
-            />
-          )
+        {deepResp?.position === "goalie" && deepResp.data && (
+          <GoalieDeepEdgeSection
+            deep={deepResp.data as GoalieEdgeDeepPayload}
+          />
         )}
       </div>
     );
@@ -602,16 +599,12 @@ export function PlayerEdgePanel({
       )}
 
       {/* Skater Deep EDGE Breakdown */}
-      {deepLoading ? (
-        <Skeleton className="h-56 w-full rounded-xl" />
-      ) : (
-        deepResp?.position === "skater" && (
-          <SkaterDeepEdgeSection
-            deep={deepResp.data as SkaterEdgeDeepPayload}
-            isMetric={isMetric}
-            speedUnit={speedUnit}
-          />
-        )
+      {deepResp?.position === "skater" && deepResp.data && (
+        <SkaterDeepEdgeSection
+          deep={deepResp.data as SkaterEdgeDeepPayload}
+          isMetric={isMetric}
+          speedUnit={speedUnit}
+        />
       )}
     </div>
   );

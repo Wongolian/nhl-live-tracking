@@ -549,7 +549,7 @@ export function EdgeHubClient({
                         }
                       : undefined
                   }
-                  className="group overflow-hidden transition-all hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-md"
+                  className="group overflow-hidden transition-[translate,border-color,box-shadow] hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-md"
                 >
                   <div
                     className="h-1 w-full"

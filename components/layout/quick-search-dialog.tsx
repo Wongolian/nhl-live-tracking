@@ -1,5 +1,6 @@
 "use client";
 
+import type { PlayerSearchResultItem } from "@/app/api/players/search/route";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -64,17 +65,44 @@ export function QuickSearchDialog({
     ).slice(0, 8);
   }, [q]);
 
+  const [debounced, setDebounced] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(q), 250);
+    return () => window.clearTimeout(timer);
+  }, [q]);
+  const {
+    data: lookup,
+    error: searchError,
+    isLoading: searching,
+  } = useSWR<{ results: PlayerSearchResultItem[] }>(
+    q.length >= 2 && q === debounced
+      ? "/api/players/search?q=" + encodeURIComponent(q)
+      : null,
+    jsonFetcher,
+    { revalidateOnFocus: false },
+  );
   const matchingPlayers = useMemo(() => {
     const list = data?.players ?? [];
     if (!q) return list.slice(0, 5);
-    return list
-      .filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.teamAbbrev.toLowerCase().includes(q),
-      )
-      .slice(0, 8);
-  }, [data?.players, q]);
+    const matches = list.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.teamAbbrev.toLowerCase().includes(q),
+    );
+    const seen = new Set(matches.map((p) => p.id));
+    for (const hit of lookup?.results ?? []) {
+      const id = Number(hit.id);
+      if (!seen.has(id))
+        matches.push({
+          ...hit,
+          id,
+          teamAbbrev: hit.teamAbbrev ?? "NHL",
+          statHint: hit.active ? "" : "Inactive",
+        });
+      seen.add(id);
+    }
+    return matches.slice(0, 12);
+  }, [data?.players, q, lookup]);
 
   const matchingGames = useMemo(() => {
     const list = data?.games ?? [];
@@ -183,11 +211,14 @@ export function QuickSearchDialog({
             role="listbox"
             className="max-h-[65dvh] space-y-4 overflow-y-auto p-3"
           >
-            {!hasResults && (
-              <p className="py-8 text-center text-xs text-muted-foreground">
-                No matches for &ldquo;{query}&rdquo;.
-              </p>
-            )}
+            {!hasResults &&
+              !searching &&
+              !searchError &&
+              (q.length < 2 || q === debounced) && (
+                <p className="py-8 text-center text-xs text-muted-foreground">
+                  No matches for &ldquo;{query}&rdquo;.
+                </p>
+              )}
 
             {matchingPages.length > 0 && (
               <div className="space-y-1">
@@ -276,6 +307,16 @@ export function QuickSearchDialog({
               </div>
             )}
 
+            {(searchError || searching) && (
+              <p
+                role="status"
+                className="px-4 py-2 text-xs text-muted-foreground"
+              >
+                {searchError
+                  ? "Full player search unavailable. Showing local matches."
+                  : "Searching players…"}
+              </p>
+            )}
             {matchingPlayers.length > 0 && (
               <div className="space-y-1">
                 <div className="flex items-center gap-1.5 px-2 text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">

@@ -403,17 +403,8 @@ export function RinkShotMap({
                     return (
                       <g
                         key={shot.eventId}
-                        role="button"
-                        tabIndex={0}
-                        aria-label={`Goal by ${shot.teamAbbrev}`}
                         onClick={() => setSelectedEventId(shot.eventId)}
                         onMouseEnter={() => setSelectedEventId(shot.eventId)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            setSelectedEventId(shot.eventId);
-                          }
-                        }}
                         className="cursor-pointer outline-none"
                       >
                         <circle
@@ -496,6 +487,18 @@ export function RinkShotMap({
                 })}
           </NhlRinkSvg>
         </div>
+        {filteredShots.length > 0 && (
+          <label className="flex min-w-0 items-center gap-2 text-xs">
+            Shot event
+            <select className="min-w-0 flex-1 rounded-lg border bg-card p-2 text-foreground"
+              value={selectedShot?.eventId ?? ""}
+              onChange={e => setSelectedEventId(Number(e.target.value))}>
+              {filteredShots.map(s => <option key={s.eventId} value={s.eventId}>
+                {s.periodLabel} {s.timeInPeriod} · {s.teamAbbrev} · {s.type.replaceAll("-", " ")}
+              </option>)}
+            </select>
+          </label>
+        )}
 
         {/* Legend */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-[0.6875rem] text-muted-foreground">

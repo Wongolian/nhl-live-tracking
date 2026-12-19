@@ -1,7 +1,10 @@
 "use client";
+import { useQueryValue } from "@/lib/use-query-value";
 import { jersey } from "@/lib/jersey";
 
-import { useState } from "react";
+import { useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
@@ -28,14 +31,21 @@ interface Stat {
 const roles = ["Skaters", "Goalies"].map((value) => ({ value, label: value }));
 
 export function LeadersClient({
-  skaters,
-  goalies,
+  skaters: skaterFeed,
+  goalies: goalieFeed,
 }: {
-  skaters: NhlSkaterLeadersResponse;
-  goalies: NhlGoalieLeadersResponse;
+  skaters: NhlSkaterLeadersResponse | null;
+  goalies: NhlGoalieLeadersResponse | null;
 }) {
-  const [role, setRole] = useState("Skaters");
-  const [metric, choose] = useState("");
+  const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
+  const skaters = skaterFeed ?? {};
+  const goalies = goalieFeed ?? {};
+  const [role, setRole] = useQueryValue("role",
+    !skaterFeed && goalieFeed ? "Goalies" : "Skaters",
+    value => roles.some(r => r.value === value),
+  );
+  const [metric, choose] = useQueryValue("metric", "");
   const stats: Stat[] =
     role === "Skaters"
       ? [
@@ -94,6 +104,24 @@ export function LeadersClient({
           }}
         />
       </div>
+      {(!skaterFeed || !goalieFeed) && (
+        <div role="status" className="flex flex-wrap items-center gap-3">
+          {!skaterFeed && !goalieFeed
+            ? "NHL rankings"
+            : !skaterFeed
+              ? "Skater rankings"
+              : "Goalie rankings"}{" "}
+          are temporarily unavailable.
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={refreshing}
+            onClick={() => startRefresh(() => router.refresh())}
+          >
+            {refreshing ? "Retrying…" : "Retry"}
+          </Button>
+        </div>
+      )}
       <div className="filters no-scrollbar">
         {available.map((s) => (
           <button
@@ -106,7 +134,9 @@ export function LeadersClient({
         ))}
       </div>
       {!players.length ? (
-        <p>Rankings are unavailable.</p>
+        (role === "Skaters" ? skaterFeed : goalieFeed) && (
+          <p>No rankings available.</p>
+        )
       ) : (
         <div className="rankings">
           <div className="podium">

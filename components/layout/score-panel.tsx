@@ -1,4 +1,5 @@
 "use client";
+import { ListSkeleton } from "@/components/ui/loading-skeletons";
 import useSWR from "swr";
 import Link from "next/link";
 import { scoresKey } from "@/lib/cacheKeys";
@@ -24,7 +25,7 @@ export function ScorePanel({ close }: { close: () => void }) {
   return (
     <nav className="ot-today" aria-label="Today’s games">
       {error && <p role="alert">Scores unavailable. Try again later.</p>}
-      {!data && !error && <p role="status">Loading games…</p>}
+      {!data && !error && <ListSkeleton label="Loading games" rows={4} />}
       {data && !data.games.length && <p>No games today</p>}
       {orderGames(data?.games ?? [], favorite).map((g) => (
         <Link

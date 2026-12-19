@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
+import { jsonFetcher } from "@/lib/fetcher";
 import {
   ArrowLeftRight,
   Gauge,
@@ -13,9 +14,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ListSkeleton } from "@/components/ui/loading-skeletons";
 import { PLAYER_ID_REGEX } from "@/lib/cacheKeys";
-import { jsonFetcher } from "@/lib/fetcher";
+
 import {
   formatGaa,
   formatPct,
@@ -43,9 +44,11 @@ const TeamCompareClient = dynamic(
   () => import("./team-compare-client").then((m) => m.TeamCompareClient),
   {
     ssr: false,
-    loading: () => <Skeleton className="h-96 w-full rounded-xl" />,
+    loading: () => <ListSkeleton label="Loading team comparison" />,
   },
 );
+
+const comparisonOptions = { revalidateOnFocus: false };
 
 interface QuickPreset {
   label: string;
@@ -108,7 +111,7 @@ export function PlayerCompareClient() {
   } = useSWR<ComparePlayerPayload>(
     mode === "players" ? `/api/player/${idA}/compare` : null,
     jsonFetcher,
-    { revalidateOnFocus: false },
+    comparisonOptions,
   );
 
   const {
@@ -119,7 +122,7 @@ export function PlayerCompareClient() {
   } = useSWR<ComparePlayerPayload>(
     mode === "players" ? `/api/player/${idB}/compare` : null,
     jsonFetcher,
-    { revalidateOnFocus: false },
+    comparisonOptions,
   );
 
   const playerA = dataA?.player;
@@ -767,13 +770,23 @@ export function PlayerCompareClient() {
           </button>
         </div>
       </div>
-      {(errorA || errorB) && (
+      {mode === "players" && (dataA?.partial || dataB?.partial) && (
+        <p role="status">Some advanced reports are unavailable.{" "}
+          <button className="text-primary underline" onClick={() => {
+            if (dataA?.partial) void retryA();
+            if (dataB?.partial) void retryB();
+          }}>Retry reports</button>
+        </p>
+      )}
+      {mode === "players" && (errorA || errorB) && (
         <p role="alert">
-          Comparison data unavailable.{" "}
+          {errorA?.status === 429 || errorB?.status === 429
+            ? "NHL player data is temporarily rate limited. Try again shortly."
+            : "Comparison data unavailable."}{" "}
           <button
             onClick={() => {
-              void retryA();
-              void retryB();
+              if (errorA) void retryA();
+              if (errorB) void retryB();
             }}
           >
             Retry
@@ -887,10 +900,10 @@ export function PlayerCompareClient() {
           {/* Comparison Loading Skeleton */}
           {!bothReady && (loadingA || loadingB) && (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <Skeleton className="h-96 w-full rounded-xl" />
-              <Skeleton className="h-96 w-full rounded-xl" />
-              <Skeleton className="h-80 w-full rounded-xl" />
-              <Skeleton className="h-80 w-full rounded-xl" />
+              <ListSkeleton label="Loading player comparison" rows={6} />
+              <ListSkeleton rows={6} />
+              <ListSkeleton />
+              <ListSkeleton />
             </div>
           )}
 

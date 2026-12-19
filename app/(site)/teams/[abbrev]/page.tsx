@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TeamHubClient } from "@/components/teams/team-hub-client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ProfileSkeleton, TableSkeleton } from "@/components/ui/loading-skeletons";
 import { DirectionalTransition } from "@/components/ui/view-transition-wrappers";
 import { fetchEspnInjuriesByTeam } from "@/lib/espn/nhl";
 import {
@@ -34,9 +35,9 @@ function TeamHubFallback() {
   return (
     <div className="mx-auto w-full max-w-360 space-y-6 px-3 sm:px-5 lg:px-6">
       <Skeleton className="h-8 w-28" />
-      <Skeleton className="h-44 w-full rounded-2xl" />
+      <ProfileSkeleton />
       <Skeleton className="h-9 w-64" />
-      <Skeleton className="h-96 w-full rounded-xl" />
+      <TableSkeleton label="Loading team statistics" />
     </div>
   );
 }
@@ -48,20 +49,18 @@ async function TeamHubLoader({ params }: TeamHubRouteProps) {
     notFound();
   }
 
+  const injuries = fetchEspnInjuriesByTeam().then(rows => rows[team.abbrev] ?? []).catch(() => []);
+  const availableSeasons = fetchNhlClubStatsSeasons(team.abbrev).catch(() => []);
   const [
     standingsRes,
     clubStats,
     roster,
     schedule,
-    injuriesByTeam,
-    availableSeasons,
   ] = await Promise.all([
     fetchNhlStandings(null).catch(() => null),
     fetchNhlClubStats(team.abbrev).catch(() => null),
     fetchNhlClubRoster(team.abbrev).catch(() => null),
     fetchNhlClubSchedule(team.abbrev).catch(() => null),
-    fetchEspnInjuriesByTeam().catch(() => ({}) as Record<string, never[]>),
-    fetchNhlClubStatsSeasons(team.abbrev).catch(() => []),
   ]);
 
   const allStandings = standingsRes?.standings ?? [];
@@ -75,7 +74,7 @@ async function TeamHubLoader({ params }: TeamHubRouteProps) {
       team={team}
       standing={standing}
       allStandings={allStandings}
-      injuries={injuriesByTeam[team.abbrev] ?? []}
+      injuries={injuries}
       clubStats={clubStats}
       roster={roster}
       schedule={schedule}

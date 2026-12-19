@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { MultiViewClient } from "@/components/multiview/multiview-client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MatchSkeleton } from "@/components/ui/loading-skeletons";
 
 export const metadata: Metadata = {
   title: "Multi-Game Command Center",
@@ -15,8 +16,8 @@ function MultiViewFallback() {
       <Skeleton className="h-9 w-72" />
       <Skeleton className="h-16 w-full rounded-xl" />
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Skeleton className="h-72 w-full rounded-xl" />
-        <Skeleton className="h-72 w-full rounded-xl" />
+        <MatchSkeleton label="Loading games" />
+        <MatchSkeleton />
       </div>
     </div>
   );

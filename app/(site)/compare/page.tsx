@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PlayerCompareClient } from "@/components/compare/player-compare-client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ListSkeleton } from "@/components/ui/loading-skeletons";
 
 export const metadata: Metadata = {
   title: "Player Comparison",
@@ -17,12 +18,12 @@ function CompareFallback() {
         <Skeleton className="h-4 w-96 max-w-full" />
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Skeleton className="h-36 w-full rounded-xl" />
-        <Skeleton className="h-36 w-full rounded-xl" />
+        <ListSkeleton label="Loading comparison" rows={2} />
+        <ListSkeleton rows={2} />
       </div>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <Skeleton className="h-96 w-full rounded-xl" />
-        <Skeleton className="h-96 w-full rounded-xl" />
+        <ListSkeleton />
+        <ListSkeleton />
       </div>
     </div>
   );

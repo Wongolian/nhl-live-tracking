@@ -9,7 +9,7 @@ import useSWR from "swr";
 import { playByPlayKey } from "@/lib/cacheKeys";
 import { jsonFetcher } from "@/lib/fetcher";
 import { jersey } from "@/lib/jersey";
-import { Skeleton } from "@/components/ui/skeleton";
+import { RinkSkeleton } from "@/components/ui/loading-skeletons";
 import { formatPeriodLabel } from "@/lib/gameStatus";
 import { getGoalScorerName, getGoalTeamAbbrev } from "@/lib/game-helpers";
 import type {
@@ -26,7 +26,7 @@ const GoalSequenceVisualizer = dynamic(
     import("./goal-sequence-visualizer").then((m) => m.GoalSequenceVisualizer),
   {
     ssr: false,
-    loading: () => <Skeleton className="h-64 w-full rounded-xl" />,
+    loading: () => <RinkSkeleton />,
   },
 );
 

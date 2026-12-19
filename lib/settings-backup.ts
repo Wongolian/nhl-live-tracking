@@ -5,8 +5,10 @@ import {
   type GoalAlertsConfig,
   updateGoalAlertsConfig,
 } from "@/lib/goal-alerts";
-import { publishWidgetSync } from "@/lib/widget-sync";
+import { publishWidgetSync, getStoredWidgetSyncKey } from "@/lib/widget-sync";
 import {
+  FANTASY_CATEGORIES,
+  MAX_WATCHLIST,
   type FantasyCategoryKey,
   type LeagueScoringProfile,
   type WatchedPlayer,
@@ -47,11 +49,11 @@ export function buildSettingsBackup(): SettingsBackupPayload {
     watchlist: readJsonStorage<WatchedPlayer[]>("nhl-player-watchlist-v1", []),
     watchlistCategories: readJsonStorage<FantasyCategoryKey[]>(
       "nhl-watchlist-categories-v1",
-      []
+      [],
     ),
     scoringProfile: readJsonStorage<LeagueScoringProfile | null>(
       "nhl-fantasy-scoring-profile-v1",
-      null
+      null,
     ),
     goalAlerts: readJsonStorage<GoalAlertsConfig>("nhl-goal-alerts-v1", {
       enabled: false,
@@ -84,12 +86,70 @@ export function downloadSettingsBackup(): void {
 export function importSettingsBackup(jsonText: string): {
   ok: boolean;
   message: string;
+  sync?: Promise<boolean>;
 } {
   try {
     const parsed = JSON.parse(jsonText) as Partial<SettingsBackupPayload>;
     if (!parsed || typeof parsed !== "object") {
       return { ok: false, message: "Invalid backup JSON format." };
     }
+
+    const fields = [
+      "favoriteTeam",
+      "watchlist",
+      "watchlistCategories",
+      "scoringProfile",
+      "goalAlerts",
+    ];
+    const sp = parsed.scoringProfile;
+    // Older partial exports have no version. Validate all fields before writing any store.
+    if (
+      (parsed.version !== undefined && parsed.version !== 1) ||
+      !fields.some((k) => k in parsed) ||
+      ("watchlist" in parsed &&
+        (!Array.isArray(parsed.watchlist) ||
+          parsed.watchlist.length > MAX_WATCHLIST)) ||
+      ("watchlistCategories" in parsed &&
+        (!Array.isArray(parsed.watchlistCategories) ||
+          parsed.watchlistCategories.some(
+            (key) => !FANTASY_CATEGORIES.some((c) => c.key === key),
+          ))) ||
+      (sp != null &&
+        (typeof sp.leagueName !== "string" ||
+          !sp.weights ||
+          typeof sp.weights !== "object" ||
+          Array.isArray(sp.weights) ||
+          Object.values(sp.weights).some((v) => !Number.isFinite(v)))) ||
+      ("goalAlerts" in parsed &&
+        (!parsed.goalAlerts ||
+          typeof parsed.goalAlerts !== "object" ||
+          Array.isArray(parsed.goalAlerts) ||
+          Object.entries(parsed.goalAlerts).some(([k, v]) =>
+            k === "teamFilter"
+              ? v !== null && typeof v !== "string"
+              : typeof v !== "boolean",
+          )))
+    ) {
+      return {
+        ok: false,
+        message: "Unsupported or invalid backup. No settings changed.",
+      };
+    }
+    const players = parsed.watchlist?.filter(
+      (p) =>
+        p &&
+        typeof p.id === "string" &&
+        /^\d{5,9}$/.test(p.id) &&
+        typeof p.name === "string" &&
+        p.name.trim() &&
+        typeof p.teamAbbrev === "string" &&
+        typeof p.position === "string",
+    );
+    if (parsed.watchlist?.length && !players?.length)
+      return {
+        ok: false,
+        message: "No valid players in the backup. No settings changed.",
+      };
 
     const syncPatch: Record<string, unknown> = {};
 
@@ -103,13 +163,10 @@ export function importSettingsBackup(jsonText: string): {
       syncPatch.favoriteTeam = fav;
     }
 
-    if (Array.isArray(parsed.watchlist)) {
-      const validPlayers = parsed.watchlist.filter(
-        (p): p is WatchedPlayer =>
-          Boolean(p) && typeof p.id === "string" && typeof p.name === "string"
-      );
-      replaceWatchlist(validPlayers);
-      syncPatch.watchlist = validPlayers;
+    if (players) {
+      replaceWatchlist(players);
+      syncPatch.watchlist = players;
+      if (!players.length) syncPatch.forceClear = true;
     }
 
     if (
@@ -141,11 +198,11 @@ export function importSettingsBackup(jsonText: string): {
       updateGoalAlertsConfig(parsed.goalAlerts);
     }
 
-    if (Object.keys(syncPatch).length > 0) {
-      publishWidgetSync(syncPatch);
-    }
-
-    return { ok: true, message: "Settings restored successfully." };
+    const sync =
+      Object.keys(syncPatch).length && getStoredWidgetSyncKey()
+        ? publishWidgetSync(syncPatch)
+        : undefined;
+    return { ok: true, message: "Settings restored locally.", sync };
   } catch {
     return { ok: false, message: "Could not parse backup JSON file." };
   }

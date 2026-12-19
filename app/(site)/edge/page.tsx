@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { EdgeHubClient } from "@/components/edge/edge-hub-client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ListSkeleton } from "@/components/ui/loading-skeletons";
 import { fetchEdgeLeagueHub, fetchEdgeTeamTop10Hub } from "@/lib/nhl";
 
 export const metadata: Metadata = {
@@ -19,7 +20,7 @@ function EdgeFallback() {
       </div>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {Array.from({ length: 4 }).map((_, idx) => (
-          <Skeleton key={idx} className="h-96 w-full rounded-xl" />
+          <ListSkeleton key={idx} />
         ))}
       </div>
     </div>

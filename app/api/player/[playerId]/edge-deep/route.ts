@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { PLAYER_ID_REGEX } from "@/lib/cacheKeys";
 import {
-  COMPLETED_CACHE_CONTROL,
   fetchGoalieEdgeDeep,
   fetchEdgeSkaterDetail,
   fetchEdgeGoalieDetail,
@@ -37,14 +36,14 @@ export async function GET(
         ? fetchEdgeGoalieDetail(playerId).catch(() => null)
         : null,
     ]);
-    if (!data && !skaterEdge && !goalieEdge)
+    if (!Object.values(data ?? {}).some(Boolean) && !skaterEdge && !goalieEdge)
       return NextResponse.json(
         { error: "Tracking unavailable" },
         { status: 503 },
       );
     return NextResponse.json(
       { position, data, skaterEdge, goalieEdge },
-      { headers: { "Cache-Control": COMPLETED_CACHE_CONTROL } },
+      { headers: { "Cache-Control": data && Object.values(data).every(Boolean) && (skaterEdge || goalieEdge) ? "public, s-maxage=120" : "no-store" } },
     );
   } catch (err) {
     console.error("Error fetching deep EDGE player data:", err);

@@ -608,6 +608,17 @@ export function MomentumChart({
           })}
         </svg>
 
+        {goals.length > 0 && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Goals on the chart">
+            {goals.map(g => (
+              <button key={g.eventId} type="button" aria-pressed={hoveredGoalId === g.eventId}
+                className="rounded-lg border px-2 py-1.5 text-xs hover:bg-muted aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                onClick={() => setHoveredGoalId(hoveredGoalId === g.eventId ? null : g.eventId)}>
+                P{g.period} {g.time} · {g.scorer}
+              </button>
+            ))}
+          </div>
+        )}
         {/* Interactive Goal Detail / Model Footnote */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-[0.6875rem] text-muted-foreground">
           {hoveredGoal ? (
@@ -623,7 +634,7 @@ export function MomentumChart({
             <span>
               {metric === "xg"
                 ? "Expected Goals (xGF) estimated from NHL play-by-play shot distance, angle, shot type, rebounds, and strength state."
-                : "Hover any goal logo on the curve for scorer and shot xG details."}
+                : "Select a goal for scorer and shot xG details."}
             </span>
           )}
         </div>

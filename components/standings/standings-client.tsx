@@ -1,4 +1,6 @@
 "use client";
+import { useQueryValue } from "@/lib/use-query-value";
+import { TableSkeleton } from "@/components/ui/loading-skeletons";
 import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import { jersey } from "@/lib/jersey";
 
@@ -14,7 +16,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { standingsKey } from "@/lib/cacheKeys";
+import { isCalendarDate, standingsKey } from "@/lib/cacheKeys";
 import { useFavoriteTeam } from "@/lib/favorites";
 import { jsonFetcher } from "@/lib/fetcher";
 import { formatSlateHeading } from "@/lib/game-helpers";
@@ -28,9 +30,10 @@ const conferences = ["Eastern", "Western"];
 
 export function StandingsClient() {
   const favorite = useFavoriteTeam();
-  const [date, change] = useState<string | null>(null);
+  const [dayParam, change] = useQueryValue("date", "", isCalendarDate);
+  const date = dayParam || null;
   const [calendar, show] = useState(false);
-  const [view, switchView] = useState("League");
+  const [view, switchView] = useQueryValue("view", "League", v => views.some(item => item.value === v));
   const { data, error, isLoading, mutate } = useSWR<NhlStandingsResponse>(
     standingsKey(date),
     jsonFetcher,
@@ -40,7 +43,7 @@ export function StandingsClient() {
   const day = date ?? rows[0]?.date;
   const league = [...rows].sort((a, b) => a.leagueSequence - b.leagueSequence);
   function pick(value: string | null) {
-    change(value);
+    change(value ?? "");
     show(false);
   }
   return (
@@ -98,13 +101,11 @@ export function StandingsClient() {
           <Button onClick={() => void mutate()}>Retry</Button>
         </div>
       )}
-      {!rows.length && !error && (
-        <p>
-          {isLoading
-            ? "Loading standings..."
-            : "No standings available for this date."}
-        </p>
-      )}
+      {!rows.length && !error && (isLoading ? (
+        <TableSkeleton label="Loading standings" rows={8} />
+      ) : (
+        <p>No standings available for this date.</p>
+      ))}
       {rows.length > 0 &&
         (view === "League" ? (
           <StandingsTable

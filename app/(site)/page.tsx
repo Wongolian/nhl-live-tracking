@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { ScoreboardServer } from "@/components/scoreboard/scoreboard-server";
-import { Skeleton } from "@/components/ui/skeleton";
+import { MatchSkeleton } from "@/components/ui/loading-skeletons";
 
 export default function Scores({ searchParams }: PageProps<"/">) {
   return (
@@ -13,9 +13,9 @@ export default function Scores({ searchParams }: PageProps<"/">) {
                 <h1>Game day</h1>
               </div>
             </div>
-            <div className="wrap grid gap-3 py-8">
+            <div className="wrap grid gap-3 py-8 md:grid-cols-2">
               {[1, 2, 3, 4].map((id) => (
-                <Skeleton key={id} className={id === 1 ? "h-80" : "h-24"} />
+                <MatchSkeleton key={id} />
               ))}
             </div>
           </div>

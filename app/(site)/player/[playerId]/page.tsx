@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PlayerProfileClient } from "@/components/player/player-profile-client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ProfileSkeleton, TableSkeleton } from "@/components/ui/loading-skeletons";
 import { DirectionalTransition } from "@/components/ui/view-transition-wrappers";
 import { PLAYER_ID_REGEX } from "@/lib/cacheKeys";
-import { fetchNhlPlayerGameLog, fetchNhlPlayerLanding } from "@/lib/nhl";
+import { fetchNhlPlayerGameLog, fetchNhlPlayerHeader, fetchNhlPlayerLanding } from "@/lib/nhl";
 
 interface PlayerRouteProps {
   params: Promise<{ playerId: string }>;
@@ -20,7 +21,7 @@ export async function generateMetadata({
   }
 
   try {
-    const player = await fetchNhlPlayerLanding(playerId);
+    const player = await fetchNhlPlayerHeader(playerId);
     if (player) {
       const name = `${player.firstName?.default ?? ""} ${
         player.lastName?.default ?? ""
@@ -41,9 +42,9 @@ function PlayerFallback() {
   return (
     <div className="mx-auto w-full max-w-360 space-y-6 px-3 sm:px-5 lg:px-6">
       <Skeleton className="h-8 w-32" />
-      <Skeleton className="h-52 w-full rounded-2xl" />
+      <ProfileSkeleton />
       <Skeleton className="h-9 w-80" />
-      <Skeleton className="h-80 w-full rounded-xl" />
+      <TableSkeleton label="Loading player statistics" />
     </div>
   );
 }
@@ -54,16 +55,16 @@ async function PlayerLoader({ params }: PlayerRouteProps) {
     notFound();
   }
 
-  // Start game log in parallel with landing since it does not depend on player.position.
-  const gameLogPromise = fetchNhlPlayerGameLog(playerId).catch(() => null);
-  const player = await fetchNhlPlayerLanding(playerId).catch(() => null);
+  const gameLog = fetchNhlPlayerGameLog(playerId)
+    .then(result => result?.gameLog ?? null)
+    .catch(() => null);
+  const player = await fetchNhlPlayerLanding(playerId);
   if (!player) {
     notFound();
   }
 
-  const gameLogRes = await gameLogPromise;
   return (
-    <PlayerProfileClient player={player} gameLog={gameLogRes?.gameLog ?? []} />
+    <PlayerProfileClient player={player} gameLog={gameLog} />
   );
 }
 

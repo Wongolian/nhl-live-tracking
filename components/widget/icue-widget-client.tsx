@@ -1,4 +1,5 @@
 "use client";
+import { MatchSkeleton } from "@/components/ui/loading-skeletons";
 import { LayoutGrid, ScanEye, UsersRound } from "lucide-react";
 import { jersey } from "@/lib/jersey";
 
@@ -337,7 +338,7 @@ export function IcueWidgetClient() {
                 <ChevronLeft />
               </button>
               <button
-                aria-label="Jump to today"
+                title="Jump to today"
                 onClick={() => update("date", null)}
               >
                 {day ? formatSlateHeading(day) : "Today"}
@@ -411,13 +412,13 @@ export function IcueWidgetClient() {
       </header>
       {fantasy ? (
         <Fantasy synced={synced} syncing={syncing} onSelectGameId={select} />
+      ) : !data && !error ? (
+        <MatchSkeleton label="Loading games" />
       ) : !games.length ? (
         <div className="idle">
           {error
             ? "Scores unavailable"
-            : !data
-              ? "Loading games…"
-              : !all.length
+            : !all.length
                 ? "No games scheduled"
                 : "No matching games"}
           {error ? (

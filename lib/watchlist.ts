@@ -12,7 +12,7 @@ export interface WatchedPlayer {
   slotGroup?: "active" | "bench" | "ir";
 }
 
-const MAX_WATCHLIST = 24;
+export const MAX_WATCHLIST = 24;
 const EMPTY_LIST: WatchedPlayer[] = [];
 
 function parseList(raw: string | null): WatchedPlayer[] {
@@ -25,7 +25,7 @@ function parseList(raw: string | null): WatchedPlayer[] {
         (item): item is WatchedPlayer =>
           Boolean(item) &&
           typeof item.id === "string" &&
-          typeof item.name === "string"
+          typeof item.name === "string",
       )
       .slice(0, MAX_WATCHLIST);
   } catch {
@@ -48,23 +48,51 @@ export function toggleWatchedPlayer(player: WatchedPlayer): boolean {
     watchlistStore.set(current.filter((p) => p.id !== player.id));
     return false;
   }
-  watchlistStore.set([player, ...current].slice(0, MAX_WATCHLIST));
+  if (current.length >= MAX_WATCHLIST) return false;
+  watchlistStore.set([player, ...current]);
   return true;
+}
+
+export function mergeRoster(
+  current: WatchedPlayer[],
+  incoming: WatchedPlayer[],
+) {
+  const players = new Map(current.map((p) => [p.id, p]));
+  const skipped: string[] = [];
+  const added = new Set<string>();
+  const updated = new Set<string>();
+  for (const player of incoming) {
+    const previous = players.get(player.id);
+    if (!previous && players.size >= MAX_WATCHLIST) {
+      skipped.push(player.name);
+      continue;
+    }
+    if (!previous) added.add(player.id);
+    else if (!added.has(player.id)) updated.add(player.id);
+    players.set(player.id, { ...previous, ...player });
+  }
+  return {
+    players: [...players.values()],
+    added: added.size,
+    updated: updated.size,
+    skipped,
+  };
+}
+
+export function importWatchedPlayers(incoming: WatchedPlayer[]) {
+  const result = mergeRoster(watchlistStore.getSnapshot(), incoming);
+  if (result.added || result.updated) watchlistStore.set(result.players);
+  return result;
 }
 
 export function addWatchedPlayer(player: WatchedPlayer): void {
   const current = watchlistStore.getSnapshot();
-  const existingIdx = current.findIndex((p) => p.id === player.id);
-  if (existingIdx >= 0) {
-    const next = [...current];
-    next[existingIdx] = {
-      ...next[existingIdx],
-      ...player,
-    };
-    watchlistStore.set(next);
-    return;
-  }
-  watchlistStore.set([player, ...current].slice(0, MAX_WATCHLIST));
+  if (
+    !current.some((p) => p.id === player.id) &&
+    current.length < MAX_WATCHLIST
+  )
+    watchlistStore.set([player, ...current]);
+  else importWatchedPlayers([player]);
 }
 
 export function removeWatchedPlayer(playerId: string): void {
@@ -148,7 +176,7 @@ export const FANTASY_LEAGUE_PRESET: FantasyCategoryKey[] = [
 ];
 
 const VALID_CAT_KEYS = new Set<FantasyCategoryKey>(
-  FANTASY_CATEGORIES.map((c) => c.key)
+  FANTASY_CATEGORIES.map((c) => c.key),
 );
 
 function normalizeCategories(keys: FantasyCategoryKey[]): FantasyCategoryKey[] {
@@ -219,10 +247,16 @@ function parseScoringProfile(raw: string | null): LeagueScoringProfile | null {
       return {
         leagueName: parsed.leagueName,
         weights: parsed.weights,
-        ...(typeof parsed.teamName === "string" ? { teamName: parsed.teamName } : {}),
-        ...(typeof parsed.seasonPoints === "number" ? { seasonPoints: parsed.seasonPoints } : {}),
+        ...(typeof parsed.teamName === "string"
+          ? { teamName: parsed.teamName }
+          : {}),
+        ...(typeof parsed.seasonPoints === "number"
+          ? { seasonPoints: parsed.seasonPoints }
+          : {}),
         ...(typeof parsed.rank === "number" ? { rank: parsed.rank } : {}),
-        ...(typeof parsed.teamCount === "number" ? { teamCount: parsed.teamCount } : {}),
+        ...(typeof parsed.teamCount === "number"
+          ? { teamCount: parsed.teamCount }
+          : {}),
       };
     }
     return null;
@@ -241,7 +275,7 @@ const scoringProfileStore =
   });
 
 export function setLeagueScoringProfile(
-  profile: LeagueScoringProfile | null
+  profile: LeagueScoringProfile | null,
 ): void {
   scoringProfileStore.set(profile);
 }

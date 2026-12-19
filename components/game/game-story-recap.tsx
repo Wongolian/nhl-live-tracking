@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ListSkeleton } from "@/components/ui/loading-skeletons";
 import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import { gameStoryKey } from "@/lib/cacheKeys";
 import { jsonFetcher } from "@/lib/fetcher";
@@ -128,8 +128,8 @@ export function GameStoryRecap({
   if (isLoading && !landing && !rightRail) {
     return (
       <div className="space-y-4">
-        <Skeleton className="h-32 w-full rounded-2xl" />
-        <Skeleton className="h-72 w-full rounded-2xl" />
+        <ListSkeleton label="Loading game recap" rows={2} />
+        <ListSkeleton rows={4} />
       </div>
     );
   }
@@ -623,7 +623,7 @@ export function GameStoryRecap({
                       </div>
                       <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted">
                         <div
-                          className={cn("h-full transition-all")}
+                          className={cn("h-full transition-colors")}
                           style={{
                             width: `${awayPct}%`,
                             backgroundColor: awayColor,

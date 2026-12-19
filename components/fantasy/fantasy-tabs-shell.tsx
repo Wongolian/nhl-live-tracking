@@ -2,14 +2,14 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { Skeleton } from "@/components/ui/skeleton";
+import { TableSkeleton } from "@/components/ui/loading-skeletons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const EspnLeagueHub = dynamic(
   () => import("./espn-league-hub").then((m) => m.EspnLeagueHub),
   {
     ssr: false,
-    loading: () => <Skeleton className="h-96 w-full rounded-xl" />,
+    loading: () => <TableSkeleton label="Loading fantasy league" />,
   },
 );
 

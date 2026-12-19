@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { TEAM_ABBREV_REGEX } from "@/lib/cacheKeys";
 import {
-  COMPLETED_CACHE_CONTROL,
   fetchTeamEdgeDeep,
   fetchTeamLeagueAnalytics,
   fetchEdgeTeamDetail,
@@ -34,14 +33,14 @@ export async function GET(
       fetchEdgeTeamDetail(team.id).catch(() => null),
       fetchTeamLeagueAnalytics(team.id).catch(() => null),
     ]);
-    if (!deep && !teamEdge && !teamAnalytics)
+    if (!Object.values(deep ?? {}).some(Boolean) && !teamEdge && !teamAnalytics)
       return NextResponse.json(
         { error: "Tracking unavailable" },
         { status: 503 },
       );
     const data = { ...deep, teamEdge, teamAnalytics };
     return NextResponse.json(data, {
-      headers: { "Cache-Control": COMPLETED_CACHE_CONTROL },
+      headers: { "Cache-Control": deep && Object.values(deep).every(Boolean) && teamEdge && teamAnalytics ? "public, s-maxage=120" : "no-store" },
     });
   } catch (err) {
     console.error("Error fetching deep EDGE team data:", err);

@@ -1,7 +1,10 @@
 "use client";
+import { Button } from "@/components/ui/button";
 import { jersey } from "@/lib/jersey";
 
-import { useMemo, useState } from "react";
+import { useQueryValue } from "@/lib/use-query-value";
+import { getCurrentNhlSeasonId } from "@/lib/schedule-strength";
+import { use, Suspense, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
@@ -43,7 +46,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
+import {
+  MetricsSkeleton,
+  CalendarSkeleton,
+  ListSkeleton,
+} from "@/components/ui/loading-skeletons";
 import {
   Table,
   TableBody,
@@ -96,7 +103,7 @@ const TeamEdgePanel = dynamic(
   () => import("./team-edge-panel").then((m) => m.TeamEdgePanel),
   {
     ssr: false,
-    loading: () => <Skeleton className="h-72 w-full rounded-xl" />,
+    loading: () => <MetricsSkeleton label="Loading club tracking" />,
   },
 );
 
@@ -104,7 +111,7 @@ const TeamMonthlyCalendar = dynamic(
   () => import("./team-monthly-calendar").then((m) => m.TeamMonthlyCalendar),
   {
     ssr: false,
-    loading: () => <Skeleton className="h-72 w-full rounded-xl" />,
+    loading: () => <CalendarSkeleton />,
   },
 );
 
@@ -329,24 +336,134 @@ function ScheduleGameRow({
   );
 }
 
+function ClubInjuries({
+  rows,
+  team,
+}: {
+  rows: Promise<EspnInjuryItem[]>;
+  team?: NhlTeam;
+}) {
+  const injuries = use(rows);
+  if (!injuries.length) return null;
+  return team ? (
+    <InjuryReportCard
+      title={team.commonName + " Injury Report"}
+      subtitle="Current NHL injury designations via ESPN"
+      injuries={injuries}
+      teamAbbrev={team.abbrev}
+    />
+  ) : (
+    <span className="rounded-full bg-destructive/15 px-1.5 py-0.5 text-[0.625rem] font-bold text-destructive group-data-[state=active]:bg-transparent group-data-[state=active]:text-inherit tabular-nums">
+      {injuries.length} IR
+    </span>
+  );
+}
+
+function ArchiveControls({
+  seasons,
+  selectedSeason,
+  archiveSeasonId,
+  isArchiveMode,
+  selectedGameType,
+  setSelectedSeason,
+  setSelectedGameType,
+}: {
+  seasons: Promise<NhlClubStatsSeasonEntry[]>;
+  selectedSeason: string;
+  archiveSeasonId: string;
+  isArchiveMode: boolean;
+  selectedGameType: 2 | 3;
+  setSelectedSeason: (value: string) => void;
+  setSelectedGameType: (value: 2 | 3) => void;
+}) {
+  const availableSeasons = use(seasons);
+  const recentSeasons = useMemo(
+    () =>
+      [...availableSeasons].sort((a, b) => b.season - a.season).slice(0, 15),
+    [availableSeasons],
+  );
+
+  const activeSeasonEntry = useMemo(
+    () =>
+      recentSeasons.find((s) => String(s.season) === archiveSeasonId) ?? null,
+    [recentSeasons, archiveSeasonId],
+  );
+  const hasPlayoffsForSeason = activeSeasonEntry
+    ? activeSeasonEntry.gameTypes.includes(3)
+    : true;
+
+  return (
+    <>
+      {" "}
+      {recentSeasons.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2.5">
+          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+            <History className="size-3.5 text-primary" />
+            <span>Club Archive</span>
+            {isArchiveMode && (
+              <Badge variant="secondary" className="text-[0.625rem]">
+                Archive
+              </Badge>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              value={selectedSeason}
+              onValueChange={(val) => {
+                setSelectedSeason(val);
+                setSelectedGameType(2);
+              }}
+            >
+              <SelectTrigger aria-label="Season" className="h-8 w-40 text-xs">
+                <SelectValue placeholder="Season" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="current">Current Season</SelectItem>
+                {recentSeasons.map((s) => (
+                  <SelectItem key={s.season} value={String(s.season)}>
+                    {formatSeasonLabel(s.season)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <SegmentedControl
+              ariaLabel="Select season type"
+              value={String(selectedGameType)}
+              onValueChange={(val) => setSelectedGameType(val === "3" ? 3 : 2)}
+              options={[
+                { value: "2", label: "Regular" },
+                {
+                  value: "3",
+                  label: "Playoffs",
+                  disabled: !hasPlayoffsForSeason,
+                },
+              ]}
+            />
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function TeamHubClient({
   team,
   standing,
   allStandings = [],
-  injuries = [],
+  injuries,
   clubStats,
   roster,
   schedule,
-  availableSeasons = [],
+  availableSeasons,
 }: {
   team: NhlTeam;
   standing: NhlStandingsTeam | null;
   allStandings?: NhlStandingsTeam[];
-  injuries?: EspnInjuryItem[];
+  injuries: Promise<EspnInjuryItem[]>;
   clubStats: NhlClubStatsResponse | null;
   roster: NhlClubRosterResponse | null;
   schedule: NhlClubScheduleResponse | null;
-  availableSeasons?: NhlClubStatsSeasonEntry[];
+  availableSeasons: Promise<NhlClubStatsSeasonEntry[]>;
 }) {
   const isDark = useIsDarkTheme();
   const favoriteTeam = useFavoriteTeam();
@@ -357,25 +474,34 @@ export function TeamHubClient({
   const [skaterPosFilter, setSkaterPosFilter] = useState<
     "all" | "forwards" | "defense"
   >("all");
-  const [selectedSeason, setSelectedSeason] = useState<string>("current");
-  const [selectedGameType, setSelectedGameType] = useState<2 | 3>(2);
+  const [selectedSeason, setSelectedSeason] = useQueryValue(
+    "season",
+    "current",
+    (value) =>
+      /^\d{8}$/.test(value) &&
+      Number(value.slice(4)) === Number(value.slice(0, 4)) + 1,
+  );
+  const [gameType, setGameType] = useQueryValue(
+    "gameType",
+    "2",
+    (v) => v === "3",
+  );
+  const selectedGameType = gameType === "3" ? 3 : 2;
   const [scheduleView, setScheduleView] = useState<"calendar" | "list">(
     "calendar",
-  );
-
-  const recentSeasons = useMemo(
-    () =>
-      [...availableSeasons].sort((a, b) => b.season - a.season).slice(0, 15),
-    [availableSeasons],
   );
 
   const isArchiveMode = selectedSeason !== "current" || selectedGameType !== 2;
   const archiveSeasonId =
     selectedSeason === "current"
-      ? String(clubStats?.season ?? recentSeasons[0]?.season ?? "")
+      ? String(clubStats?.season ?? getCurrentNhlSeasonId())
       : selectedSeason;
 
-  const { data: archiveData, isLoading: archiveLoading } = useSWR<{
+  const {
+    data: archiveData,
+    isLoading: archiveLoading,
+    mutate: retryArchive,
+  } = useSWR<{
     season: string;
     gameType: 2 | 3;
     clubStats: NhlClubStatsResponse | null;
@@ -391,16 +517,7 @@ export function TeamHubClient({
   const activeClubStats = isArchiveMode
     ? (archiveData?.clubStats ?? null)
     : clubStats;
-  const activeRoster = isArchiveMode ? (archiveData?.roster ?? roster) : roster;
-
-  const activeSeasonEntry = useMemo(
-    () =>
-      recentSeasons.find((s) => String(s.season) === archiveSeasonId) ?? null,
-    [recentSeasons, archiveSeasonId],
-  );
-  const hasPlayoffsForSeason = activeSeasonEntry
-    ? activeSeasonEntry.gameTypes.includes(3)
-    : true;
+  const activeRoster = isArchiveMode ? (archiveData?.roster ?? null) : roster;
 
   const teamBarColor = getTeamBarColor(team.abbrev, isDark);
 
@@ -580,12 +697,12 @@ export function TeamHubClient({
           <TabsTrigger value="stats">Season stats</TabsTrigger>
           <TabsTrigger value="edge">EDGE &amp; Analytics</TabsTrigger>
           <TabsTrigger value="schedule">Schedule</TabsTrigger>
-          <TabsTrigger value="roster" className="gap-1.5">
+          <TabsTrigger value="roster" className="group gap-1.5">
             Roster
-            {injuries.length > 0 && (
-              <span className="rounded-full bg-destructive/15 px-1.5 py-0.5 text-[0.625rem] font-bold text-destructive tabular-nums">
-                {injuries.length} IR
-              </span>
+            {!isArchiveMode && (
+              <Suspense fallback={null}>
+                <ClubInjuries rows={injuries} />
+              </Suspense>
             )}
           </TabsTrigger>
         </TabsList>
@@ -600,58 +717,29 @@ export function TeamHubClient({
         </TabsContent>
 
         <TabsContent value="stats" className="space-y-5">
-          {recentSeasons.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2.5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                <History className="size-3.5 text-primary" />
-                <span>Club Archive</span>
-                {isArchiveMode && (
-                  <Badge variant="secondary" className="text-[0.625rem]">
-                    Archive
-                  </Badge>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Select
-                  value={selectedSeason}
-                  onValueChange={(val) => {
-                    setSelectedSeason(val);
-                    setSelectedGameType(2);
-                  }}
-                >
-                  <SelectTrigger className="h-8 w-40 text-xs">
-                    <SelectValue placeholder="Season" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="current">Current Season</SelectItem>
-                    {recentSeasons.map((s) => (
-                      <SelectItem key={s.season} value={String(s.season)}>
-                        {formatSeasonLabel(s.season)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <SegmentedControl
-                  ariaLabel="Select season type"
-                  value={String(selectedGameType)}
-                  onValueChange={(val) =>
-                    setSelectedGameType(val === "3" ? 3 : 2)
-                  }
-                  options={[
-                    { value: "2", label: "Regular" },
-                    {
-                      value: "3",
-                      label: "Playoffs",
-                      disabled: !hasPlayoffsForSeason,
-                    },
-                  ]}
-                />
-              </div>
-            </div>
-          )}
+          <Suspense
+            fallback={<div className="h-14 animate-pulse rounded-xl bg-card" />}
+          >
+            <ArchiveControls
+              seasons={availableSeasons}
+              selectedSeason={selectedSeason}
+              archiveSeasonId={archiveSeasonId}
+              isArchiveMode={isArchiveMode}
+              selectedGameType={selectedGameType}
+              setSelectedSeason={setSelectedSeason}
+              setSelectedGameType={(v) => setGameType(String(v))}
+            />
+          </Suspense>
 
-          {isArchiveMode && archiveLoading ? (
-            <Skeleton className="h-80 w-full rounded-xl" />
+          {isArchiveMode && archiveLoading && !archiveData ? (
+            <MetricsSkeleton label="Loading team statistics" />
+          ) : isArchiveMode && !activeClubStats ? (
+            <Card className="p-4" role="status">
+              Statistics unavailable for this season.
+              <Button variant="outline" onClick={() => void retryArchive()}>
+                Retry statistics
+              </Button>
+            </Card>
           ) : (
             <>
               {(teamLeaders.topPoints ||
@@ -1276,16 +1364,16 @@ export function TeamHubClient({
         </TabsContent>
 
         <TabsContent value="roster" className="space-y-5">
-          {injuries.length > 0 && !isArchiveMode && (
-            <InjuryReportCard
-              title={`${team.commonName} Injury Report`}
-              subtitle="Current NHL injury designations via ESPN"
-              injuries={injuries}
-              teamAbbrev={team.abbrev}
-            />
+          {isArchiveMode && (
+            <h2>Roster · {formatSeasonLabel(Number(archiveSeasonId))}</h2>
           )}
-          {isArchiveMode && archiveLoading ? (
-            <Skeleton className="h-80 w-full rounded-xl" />
+          {!isArchiveMode && (
+            <Suspense fallback={null}>
+              <ClubInjuries rows={injuries} team={team} />
+            </Suspense>
+          )}
+          {isArchiveMode && archiveLoading && !archiveData ? (
+            <ListSkeleton label="Loading roster" rows={8} />
           ) : activeRoster ? (
             <>
               <RosterGroupCard
@@ -1307,6 +1395,11 @@ export function TeamHubClient({
           ) : (
             <Card className="p-8 text-center text-sm text-muted-foreground">
               Roster data isn&apos;t available for {team.fullName}.
+              {isArchiveMode && (
+                <Button variant="outline" onClick={() => void retryArchive()}>
+                  Retry roster
+                </Button>
+              )}
             </Card>
           )}
         </TabsContent>

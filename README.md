@@ -40,6 +40,12 @@ Open [/widget](http://localhost:3000/widget) in a browser source or on a second 
 
 The scoreboard refreshes every 15 seconds during play and every minute otherwise. Completed date-specific slates stop polling. Local preferences stay in browser storage. Widget pairing uses temporary files on the same server and can lose data when the server is replaced. For pairing, choose the same unique key on each device. Anyone with that key can read or replace the shared settings. Keep it out of public URLs and screenshots. Separate server instances do not share these files.
 
+## Importing and restoring preferences
+
+Private ESPN imports use session storage by default. Connect with **Remember private credentials** selected to persist them on this device. Existing saved private connections keep their previous preference. Disconnect to clear the saved configuration. The app sends private credentials through its server to ESPN when loading a league. The userscript asks you to verify the destination before sending anything.
+
+Roster import previews matches and exclusions. Existing players stay on the watchlist when the 24-player limit is reached. You can undo a settings restore while the main settings panel remains open. A local restore can succeed even if a paired display is offline.
+
 ## Checks
 
 Run `npm test`, `npm run lint`, `npm run typecheck` and `npm run build`. Use `npm start` to serve the production build.

@@ -1,10 +1,11 @@
 "use client";
+import { useMotionPlayback } from "@/lib/use-motion";
+import { RinkSkeleton } from "@/components/ui/loading-skeletons";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ExternalLink,
-  Loader2,
   Pause,
   Play,
   RotateCcw,
@@ -61,7 +62,7 @@ export function GoalSequenceVisualizer({
 }) {
   const isDark = useIsDarkTheme();
   const clipUid = useId().replaceAll(":", "");
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useMotionPlayback();
   const [speed, setSpeed] = useState<(typeof SPEED_OPTIONS)[number]>(1);
   const [progress, setProgress] = useState(0);
   const [hoveredPlayerId, setHoveredPlayerId] = useState<number | null>(null);
@@ -126,7 +127,7 @@ export function GoalSequenceVisualizer({
 
         setSpriteReplay(parsed);
         setProgress(0);
-        setPlaying(true);
+        setPlaying(null);
       } catch (err) {
         if (cancelled || controller.signal.aborted) return;
         setSpriteError(
@@ -147,7 +148,7 @@ export function GoalSequenceVisualizer({
       cancelled = true;
       controller.abort();
     };
-  }, [rawSpriteUrl, spriteReplay, fetchNonce]);
+  }, [rawSpriteUrl, spriteReplay, fetchNonce, setPlaying]);
 
   const meta = useMemo(() => {
     const awayAbbrev = playByPlay?.awayTeam?.abbrev?.toUpperCase() ?? "AWAY";
@@ -204,7 +205,7 @@ export function GoalSequenceVisualizer({
       }
       setSpriteReplay(parsed);
       setProgress(0);
-      setPlaying(true);
+      setPlaying(null);
       setSpritePaste("");
       setSpritePopoverOpen(false);
     } catch {
@@ -336,12 +337,7 @@ export function GoalSequenceVisualizer({
   return (
     <div className="mt-2.5 space-y-2.5 rounded-xl border border-border bg-muted/25 p-3">
       {spriteLoading && !spriteReplay ? (
-        <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-          <Loader2 className="size-6 animate-spin text-primary" />
-          <p className="text-xs font-medium text-muted-foreground">
-            Loading NHL optical-tracking sprite…
-          </p>
-        </div>
+        <RinkSkeleton />
       ) : !spriteReplay || !spriteSample ? (
         <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
           <p className="max-w-md text-xs text-muted-foreground">
@@ -447,7 +443,7 @@ export function GoalSequenceVisualizer({
                 type="button"
                 size="xs"
                 variant="secondary"
-                onClick={() => setPlaying((p) => !p)}
+                onClick={() => setPlaying(!playing)}
                 aria-label={playing ? "Pause goal replay" : "Play goal replay"}
                 className="gap-1"
               >

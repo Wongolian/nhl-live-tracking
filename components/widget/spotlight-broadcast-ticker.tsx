@@ -1,4 +1,5 @@
 "use client";
+import { useMotionPlayback } from "@/lib/use-motion";
 
 import { useEffect, useState } from "react";
 import { Pause, Play } from "lucide-react";
@@ -96,9 +97,8 @@ export function SpotlightBroadcastTicker({
   onSelectGame: (id: number) => void;
 }) {
   const [index, set] = useState(0);
-  const [stop, toggle] = useState(
-    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-  );
+  const [playing, setPlaying] = useMotionPlayback();
+  const stop = !playing;
   const box = details?.boxscore;
   const stats = box?.playerByGameStats;
   const slides =
@@ -151,9 +151,10 @@ export function SpotlightBroadcastTicker({
       {slide && (
         <button
           className="ticker-stats"
-          aria-label={stop ? "Play player stats" : "Pause player stats"}
-          onClick={() => toggle(!stop)}
+          title={stop ? "Play player stats" : "Pause player stats"}
+          onClick={() => setPlaying(stop)}
         >
+          <span className="sr-only">{stop ? "Play player stats" : "Pause player stats"}</span>
           {stop ? <Play size={15} /> : <Pause size={15} />}
           <b>{slide.badge}</b>
           <span>{slide.items.join("   /   ")}</span>

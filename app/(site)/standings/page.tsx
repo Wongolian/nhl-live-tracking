@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { SWRConfig } from "swr";
 import { StandingsClient } from "@/components/standings/standings-client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TableSkeleton } from "@/components/ui/loading-skeletons";
 import { standingsKey } from "@/lib/cacheKeys";
 import { fetchNhlStandings } from "@/lib/nhl";
 
@@ -23,8 +24,8 @@ function StandingsFallback() {
         <Skeleton className="h-8 w-28" />
       </div>
       <Skeleton className="h-9 w-80" />
-      <Skeleton className="h-80 w-full rounded-xl" />
-      <Skeleton className="h-80 w-full rounded-xl" />
+      <TableSkeleton label="Loading standings" rows={8} />
+      <TableSkeleton rows={8} />
     </div>
   );
 }

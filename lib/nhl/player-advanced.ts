@@ -1,9 +1,9 @@
+import { fetchSeasonReports } from "./player-reports";
 import { cacheLife } from "next/cache";
 import { PLAYER_ID_REGEX } from "@/lib/cacheKeys";
 import {
   fetchWithTimeout,
   NHL_API_BASE,
-  NHL_STATS_REST_BASE,
   NhlApiError,
 } from "./client";
 
@@ -213,6 +213,7 @@ export interface EdgeGoalieDetail {
 }
 
 export interface PlayerAdvancedStatsPayload {
+  unavailable?: string[];
   isGoalie: boolean;
   gameType: 2 | 3;
   skaterSeasons: SkaterMergedSeasonStats[];
@@ -225,26 +226,6 @@ export interface PlayerAdvancedStatsPayload {
 
 type RawRow = Record<string, unknown>;
 
-async function fetchStatsReport(
-  role: "skater" | "goalie",
-  report: string,
-  playerId: string,
-  gameType: 2 | 3
-): Promise<RawRow[]> {
-  const cayenne = encodeURIComponent(
-    `playerId=${playerId} and gameTypeId=${gameType}`
-  );
-  const url = `${NHL_STATS_REST_BASE}/${role}/${report}?limit=-1&sort=seasonId&dir=DESC&cayenneExp=${cayenne}`;
-  try {
-    const res = await fetchWithTimeout(url);
-    if (!res.ok) return [];
-    const json = (await res.json()) as { data?: RawRow[] };
-    return Array.isArray(json.data) ? json.data : [];
-  } catch {
-    return [];
-  }
-}
-
 function num(v: unknown): number | null {
   if (typeof v === "number" && !Number.isNaN(v)) return v;
   return null;
@@ -254,7 +235,7 @@ function num0(v: unknown): number {
   return num(v) ?? 0;
 }
 
-function indexBySeason(rows: RawRow[]): Map<number, RawRow> {
+function indexBySeason(rows: RawRow[] = []): Map<number, RawRow> {
   const map = new Map<number, RawRow>();
   for (const row of rows) {
     const seasonId = num(row.seasonId);
@@ -270,7 +251,8 @@ function indexBySeason(rows: RawRow[]): Map<number, RawRow> {
 export async function fetchPlayerAdvancedStats(
   playerId: string,
   isGoalie: boolean,
-  gameType: 2 | 3 = 2
+  gameType: 2 | 3 = 2,
+  section: "standard" | "analytics" | "compare" | "all" = "all",
 ): Promise<PlayerAdvancedStatsPayload> {
   "use cache";
 
@@ -279,16 +261,28 @@ export async function fetchPlayerAdvancedStats(
     throw new NhlApiError("Invalid NHL player ID.", 400);
   }
 
-  cacheLife("leagueData");
+  const unavailable = new Set<string>();
+  const standard = section === "standard" || section === "all";
+  const analytics = section === "analytics" || section === "all";
+  const compare = section === "compare";
 
   if (isGoalie) {
-    const [summary, advanced, savesByStrength, shootout] = await Promise.all([
-      fetchStatsReport("goalie", "summary", cleanId, gameType),
-      fetchStatsReport("goalie", "advanced", cleanId, gameType),
-      fetchStatsReport("goalie", "savesByStrength", cleanId, gameType),
-      fetchStatsReport("goalie", "shootout", cleanId, gameType),
-    ]);
+    const { summary, advanced, savesByStrength, shootout } =
+      await fetchSeasonReports(
+        "goalie",
+        cleanId,
+        gameType,
+        [
+          ...(standard || compare ? ["advanced"] : []),
+          ...(analytics || compare ? ["savesByStrength"] : []),
+          ...(analytics ? ["shootout"] : []),
+        ],
+        compare,
+        unavailable,
+      );
 
+    if (summary.length && !unavailable.size) cacheLife({ stale: 60, revalidate: 60, expire: 660 });
+    else cacheLife("liveScores");
     const advMap = indexBySeason(advanced);
     const strMap = indexBySeason(savesByStrength);
     const soMap = indexBySeason(shootout);
@@ -341,15 +335,14 @@ export async function fetchPlayerAdvancedStats(
 
     return {
       isGoalie: true,
+      unavailable: [...unavailable],
       gameType,
       skaterSeasons: [],
       goalieSeasons,
     };
   }
 
-  // Skater: NHL Stats REST spreads advanced metrics across 10 separate report endpoints;
-  // fetch all reports in parallel and join by 8-digit seasonId.
-  const [
+  const {
     summary,
     realtime,
     summaryshooting,
@@ -360,19 +353,26 @@ export async function fetchPlayerAdvancedStats(
     goalsForAgainst,
     timeonice,
     shootout,
-  ] = await Promise.all([
-    fetchStatsReport("skater", "summary", cleanId, gameType),
-    fetchStatsReport("skater", "realtime", cleanId, gameType),
-    fetchStatsReport("skater", "summaryshooting", cleanId, gameType),
-    fetchStatsReport("skater", "percentages", cleanId, gameType),
-    fetchStatsReport("skater", "puckPossessions", cleanId, gameType),
-    fetchStatsReport("skater", "scoringRates", cleanId, gameType),
-    fetchStatsReport("skater", "faceoffwins", cleanId, gameType),
-    fetchStatsReport("skater", "goalsForAgainst", cleanId, gameType),
-    fetchStatsReport("skater", "timeonice", cleanId, gameType),
-    fetchStatsReport("skater", "shootout", cleanId, gameType),
-  ]);
+  } = await fetchSeasonReports(
+    "skater",
+    cleanId,
+    gameType,
+    [
+      "realtime",
+      ...(standard
+        ? ["faceoffwins", "goalsForAgainst", "timeonice", "shootout"]
+        : []),
+      ...(analytics ? ["summaryshooting"] : []),
+      ...(analytics || compare
+        ? ["percentages", "puckPossessions", "scoringRates"]
+        : []),
+    ],
+    compare,
+    unavailable,
+  );
 
+  if (summary.length && !unavailable.size) cacheLife({ stale: 60, revalidate: 60, expire: 660 });
+  else cacheLife("liveScores");
   const rtMap = indexBySeason(realtime);
   const ssMap = indexBySeason(summaryshooting);
   const pctMap = indexBySeason(percentages);
@@ -446,8 +446,7 @@ export async function fetchPlayerAdvancedStats(
         usatAgainst: num(ss?.usatAgainst),
         usatPct: num(pct?.usatPercentage) ?? num(pp?.usatPct),
         usatRelative: num(ss?.usatRelative) ?? num(pct?.usatRelative),
-        onIceShootingPct:
-          num(pct?.shootingPct5v5) ?? num(pp?.onIceShootingPct),
+        onIceShootingPct: num(pct?.shootingPct5v5) ?? num(pp?.onIceShootingPct),
         onIceSavePct: num(pct?.skaterSavePct5v5),
         pdo: num(pct?.skaterShootingPlusSavePct5v5),
         offensiveZoneStartPct: num(pp?.offensiveZoneStartPct),
@@ -484,6 +483,7 @@ export async function fetchPlayerAdvancedStats(
 
   return {
     isGoalie: false,
+    unavailable: [...unavailable],
     gameType,
     skaterSeasons,
     goalieSeasons: [],

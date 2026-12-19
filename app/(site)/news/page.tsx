@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { NewsWireClient } from "@/components/news/news-wire-client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ListSkeleton } from "@/components/ui/loading-skeletons";
 import { fetchEspnTransactions } from "@/lib/espn/nhl";
 import { fetchCombinedLeagueNews } from "@/lib/nhl/news";
 
@@ -19,7 +20,7 @@ function NewsFallback() {
         <Skeleton className="h-4 w-96" />
       </div>
       <Skeleton className="h-9 w-72" />
-      <Skeleton className="h-96 w-full rounded-xl" />
+      <ListSkeleton label="Loading news" rows={7} />
     </div>
   );
 }

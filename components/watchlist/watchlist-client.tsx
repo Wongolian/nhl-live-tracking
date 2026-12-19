@@ -43,6 +43,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TableSkeleton, ListSkeleton } from "@/components/ui/loading-skeletons";
 import {
   Table,
   TableBody,
@@ -63,6 +64,8 @@ import { getTeamBarColor } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
 import {
+  MAX_WATCHLIST,
+  importWatchedPlayers,
   addWatchedPlayer,
   clearWatchlist,
   DEFAULT_WATCHLIST_CATEGORIES,
@@ -107,6 +110,18 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
   const scoringProfile = useLeagueScoringProfile();
   const widgetSyncKey = useWidgetSyncKey();
   const activeWeights = scoringProfile?.weights ?? DEFAULT_FANTASY_WEIGHTS;
+  const [syncWarning, setSyncWarning] = useState(false);
+  function clearPairedRoster() {
+    if (widgetSyncKey)
+      void publishWidgetSync(
+        { watchlist: [], forceClear: true },
+        widgetSyncKey,
+      ).then((ok) => setSyncWarning(!ok));
+  }
+  function removePlayer(id: string) {
+    removeWatchedPlayer(id);
+    if (watchlist.length === 1) clearPairedRoster();
+  }
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
 
@@ -163,7 +178,12 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
     [watchlist],
   );
 
-  const { data, isLoading } = useSWR<WatchlistTonightResponse>(
+  const {
+    data,
+    isLoading,
+    error: watchError,
+    mutate: retryWatch,
+  } = useSWR<WatchlistTonightResponse>(
     idsCsv ? `/api/watchlist/tonight?ids=${encodeURIComponent(idsCsv)}` : null,
     jsonFetcher,
     {
@@ -296,7 +316,15 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
       )}
     >
       <div className="section-top">
-        <h2 className="division-title">Watchlist · {watchlist.length} / 24</h2>
+        {syncWarning && (
+          <p role="status">
+            Local roster changed. Check pairing settings to retry sync.
+          </p>
+        )}
+        <h2 className="division-title">
+          Watchlist · {watchlist.length} / {MAX_WATCHLIST}
+          {watchlist.length >= MAX_WATCHLIST && " · Full"}
+        </h2>
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           <Popover>
             <PopoverTrigger asChild>
@@ -374,7 +402,16 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
               type="button"
               variant="outline"
               size="sm"
-              onClick={clearWatchlist}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    "Remove all watched players from your watchlist and paired display?",
+                  )
+                ) {
+                  clearWatchlist();
+                  clearPairedRoster();
+                }
+              }}
               className="gap-1.5"
             >
               <Trash2 className="size-3.5" />
@@ -414,7 +451,7 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
                       <button
                         key={hit.id}
                         type="button"
-                        disabled={added}
+                        disabled={added || watchlist.length >= MAX_WATCHLIST}
                         onClick={() => handleAddSearchHit(hit)}
                         className="flex cursor-pointer items-center justify-between gap-2 rounded-md border border-transparent bg-card px-2.5 py-2 text-left text-xs transition-colors hover:border-primary/40 disabled:cursor-default disabled:opacity-60"
                       >
@@ -460,7 +497,9 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
               <button
                 key={p.id}
                 style={jersey(p.teamAbbrev)}
-                disabled={watchedIdSet.has(p.id)}
+                disabled={
+                  watchedIdSet.has(p.id) || watchlist.length >= MAX_WATCHLIST
+                }
                 onClick={() => addWatchedPlayer(p)}
               >
                 <TeamLogoBadge abbrev={p.teamAbbrev} size="sm" />
@@ -499,7 +538,7 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
               type="button"
               size="sm"
               onClick={() => {
-                STARTER_PLAYERS.slice(0, 5).forEach(addWatchedPlayer);
+                importWatchedPlayers(STARTER_PLAYERS.slice(0, 5));
               }}
             >
               Add five starters
@@ -621,10 +660,16 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
             </div>
           )}
 
+          {(watchError || Boolean(data?.missingIds?.length)) && (
+            <p role="status">
+              Some watched players could not be loaded.{" "}
+              <Button onClick={() => void retryWatch()}>Retry players</Button>
+            </p>
+          )}
           {isLoading && !data && (
             <div className="space-y-3">
-              <Skeleton className="h-44 w-full rounded-xl" />
-              <Skeleton className="h-32 w-full rounded-xl" />
+              <TableSkeleton label="Loading watchlist" rows={4} />
+              <ListSkeleton rows={3} />
             </div>
           )}
 
@@ -797,7 +842,7 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
                               variant="ghost"
                               size="icon-xs"
                               aria-label={`Remove ${item.name}`}
-                              onClick={() => removeWatchedPlayer(item.id)}
+                              onClick={() => removePlayer(item.id)}
                             >
                               <Trash2 className="size-3.5 text-muted-foreground hover:text-destructive" />
                             </Button>
@@ -936,7 +981,7 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
                               variant="ghost"
                               size="icon-xs"
                               aria-label={`Remove ${item.name}`}
-                              onClick={() => removeWatchedPlayer(item.id)}
+                              onClick={() => removePlayer(item.id)}
                             >
                               <Trash2 className="size-3.5 text-muted-foreground hover:text-destructive" />
                             </Button>
@@ -1009,7 +1054,7 @@ export function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
                       variant="ghost"
                       size="icon-xs"
                       aria-label={`Remove ${item.name}`}
-                      onClick={() => removeWatchedPlayer(item.id)}
+                      onClick={() => removePlayer(item.id)}
                     >
                       <Trash2 className="size-3.5 text-muted-foreground hover:text-destructive" />
                     </Button>

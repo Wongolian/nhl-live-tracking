@@ -30,7 +30,7 @@ export function StatComparisonBar({
       )}
     >
       <div
-        className="h-full transition-all duration-300"
+        className="h-full transition-colors duration-300"
         style={{
           width: `${awayPct}%`,
           backgroundColor: awayColor,
@@ -38,7 +38,7 @@ export function StatComparisonBar({
       />
       <div className="w-0.5 shrink-0 bg-card" />
       <div
-        className="h-full transition-all duration-300"
+        className="h-full transition-colors duration-300"
         style={{
           width: `${homePct}%`,
           backgroundColor: homeColor,

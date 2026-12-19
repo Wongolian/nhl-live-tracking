@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { ArrowUpRight, Star } from "lucide-react";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import {
   getBroadcastSummary,
@@ -23,7 +23,7 @@ interface Props {
   favorite: string | null;
   follow: (code: string) => void;
   open: () => void;
-  feature?: { index: number; count: number; move: (by: number) => void };
+  feature?: boolean;
 }
 export function GameCard({ game, favorite, follow, open, feature }: Props) {
   const { awayTeam: away, homeTeam: home } = game;
@@ -111,30 +111,11 @@ export function GameCard({ game, favorite, follow, open, feature }: Props) {
       <Link
         prefetch={false}
         href={"/game/" + game.id}
-        aria-label={"Open " + away.abbrev + " at " + home.abbrev}
+        aria-label={(future ? "Preview " : "Game Center ") + away.abbrev + " at " + home.abbrev}
       >
         <span>{future ? "Preview" : "Game Center"}</span>
         <ArrowUpRight size={17} />
       </Link>
-      {feature && feature.count > 1 && (
-        <div className="ot-turn">
-          <button
-            aria-label="Previous featured game"
-            onClick={() => feature.move(-1)}
-          >
-            <ChevronLeft size={18} />
-          </button>
-          <span>
-            {feature.index + 1} / {feature.count}
-          </span>
-          <button
-            aria-label="Next featured game"
-            onClick={() => feature.move(1)}
-          >
-            <ChevronRight size={18} />
-          </button>
-        </div>
-      )}
     </article>
   );
 }

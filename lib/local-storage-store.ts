@@ -54,10 +54,13 @@ export function createLocalStorageStore<T>({
   }
 
   function subscribe(callback: () => void): () => void {
-    window.addEventListener("storage", callback);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === storageKey) callback();
+    };
+    window.addEventListener("storage", onStorage);
     window.addEventListener(changeEvent, callback);
     return () => {
-      window.removeEventListener("storage", callback);
+      window.removeEventListener("storage", onStorage);
       window.removeEventListener(changeEvent, callback);
     };
   }

@@ -1,6 +1,7 @@
 "use client";
+import { useQueryValue } from "@/lib/use-query-value";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { orderGames } from "@/lib/slate";
 import { GameHeroBanner } from "@/components/game/game-hero-banner";
@@ -11,7 +12,7 @@ import { GoalClipDialog } from "@/components/game/goal-clip-dialog";
 
 import { LocalDateTime } from "@/components/ui/local-date-time";
 
-import { Skeleton } from "@/components/ui/skeleton";
+import { MatchSkeleton } from "@/components/ui/loading-skeletons";
 
 import { gameDetailsKey, scoresKey } from "@/lib/cacheKeys";
 import { useFavoriteTeam } from "@/lib/favorites";
@@ -223,8 +224,8 @@ export function MultiViewClient() {
     else url.searchParams.set("games", ids.join(","));
     window.history.replaceState(null, "", url);
   };
-  const [layout, setLayout] = useState("Grid");
-  const [feedScope, setFeedScope] = useState<"all" | "pinned">("all");
+  const [layout, setLayout] = useQueryValue("layout", "Grid", v => v === "Stack");
+  const [feedScope, setFeedScope] = useQueryValue("scope", "all", v => v === "pinned");
 
   const { data, isLoading, error, mutate } = useSWR<NhlScoreboardResponse>(
     scoresKey(null),
@@ -344,8 +345,8 @@ export function MultiViewClient() {
           Scores unavailable · Retry
         </button>
       )}
-      {isLoading ? (
-        <Skeleton className="h-72" />
+      {isLoading && !data ? (
+        <MatchSkeleton label="Loading games" />
       ) : (
         <div className="wall-layout">
           <div

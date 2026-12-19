@@ -1,6 +1,6 @@
 "use client";
 
-import { ViewTransition } from "react";
+import { ViewTransition, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AlertCircle, ArrowLeft } from "lucide-react";
@@ -8,10 +8,15 @@ import useSWR from "swr";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import {
+  RinkSkeleton,
+  TableSkeleton,
+  ListSkeleton,
+  MetricsSkeleton,
+} from "@/components/ui/loading-skeletons";
 import { gameDetailsKey, playByPlayKey, shiftsKey } from "@/lib/cacheKeys";
 import { jsonFetcher } from "@/lib/fetcher";
-import { isGameLive, isGameUpcoming } from "@/lib/gameStatus";
+import { isGameLive, isGameUpcoming, isGameFinished } from "@/lib/gameStatus";
 import type {
   NhlGameDetailsPayload,
   NhlPlayByPlayResponse,
@@ -30,7 +35,7 @@ import { ScoringSummary } from "./scoring-summary";
 
 const RinkShotMap = dynamic(
   () => import("./rink-shot-map").then((m) => m.RinkShotMap),
-  { loading: () => <Skeleton className="h-80" /> },
+  { loading: () => <RinkSkeleton /> },
 );
 const MomentumChart = dynamic(() =>
   import("./momentum-chart").then((m) => m.MomentumChart),
@@ -39,7 +44,7 @@ const BoxscoreSheet = dynamic(
   () => import("./boxscore-sheet").then((m) => m.BoxscoreSheet),
   {
     ssr: false,
-    loading: () => <Skeleton className="h-96 w-full rounded-2xl" />,
+    loading: () => <TableSkeleton label="Loading box score" />,
   },
 );
 
@@ -47,7 +52,7 @@ const GameStoryRecap = dynamic(
   () => import("./game-story-recap").then((m) => m.GameStoryRecap),
   {
     ssr: false,
-    loading: () => <Skeleton className="h-96 w-full rounded-2xl" />,
+    loading: () => <ListSkeleton label="Loading game recap" />,
   },
 );
 
@@ -55,7 +60,7 @@ const MatchupPreview = dynamic(
   () => import("./matchup-preview").then((m) => m.MatchupPreview),
   {
     ssr: false,
-    loading: () => <Skeleton className="h-96 w-full rounded-2xl" />,
+    loading: () => <MetricsSkeleton label="Loading matchup" />,
   },
 );
 
@@ -63,7 +68,7 @@ const PlayByPlayFeed = dynamic(
   () => import("./play-by-play-feed").then((m) => m.PlayByPlayFeed),
   {
     ssr: false,
-    loading: () => <Skeleton className="h-96 w-full rounded-2xl" />,
+    loading: () => <ListSkeleton label="Loading play-by-play" rows={7} />,
   },
 );
 
@@ -71,7 +76,7 @@ const ShiftChart = dynamic(
   () => import("./shift-chart").then((m) => m.ShiftChart),
   {
     ssr: false,
-    loading: () => <Skeleton className="h-96 w-full rounded-2xl" />,
+    loading: () => <TableSkeleton label="Loading shifts" rows={9} />,
   },
 );
 
@@ -137,32 +142,52 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
       ? requested
       : "summary";
 
-  const { data: playByPlay, isLoading: pbpLoading } =
-    useSWR<NhlPlayByPlayResponse>(
-      source && !isUpcoming && ["ice", "pbp", "shifts"].includes(activeTab)
-        ? playByPlayKey(gameId)
-        : null,
-      jsonFetcher,
-      {
-        revalidateOnFocus: true,
-        revalidateIfStale: false,
-        dedupingInterval: 5000,
-        refreshInterval: (latestData) =>
-          isGameLive(latestData?.gameState ?? source?.gameState) ? 15000 : 0,
-      },
-    );
+  const {
+    data: playByPlay,
+    isLoading: pbpLoading,
+    error: playError,
+    mutate: retryPlays,
+  } = useSWR<NhlPlayByPlayResponse>(
+    source && !isUpcoming && ["ice", "pbp", "shifts"].includes(activeTab)
+      ? playByPlayKey(gameId)
+      : null,
+    jsonFetcher,
+    {
+      revalidateOnFocus: true,
+      revalidateIfStale: false,
+      dedupingInterval: 5000,
+      refreshInterval: (latestData) =>
+        isGameLive(latestData?.gameState ?? source?.gameState) ? 15000 : 0,
+    },
+  );
 
-  const { data: shiftData, isLoading: shiftsLoading } =
-    useSWR<NhlShiftChartsResponse>(
-      source && !isUpcoming && activeTab === "shifts"
-        ? shiftsKey(gameId)
-        : null,
-      jsonFetcher,
-      {
-        revalidateOnFocus: false,
-        dedupingInterval: 30000,
-      },
-    );
+  const {
+    data: shiftData,
+    isLoading: shiftsLoading,
+    error: shiftError,
+    mutate: retryShifts,
+  } = useSWR<NhlShiftChartsResponse>(
+    source && !isUpcoming && activeTab === "shifts" ? shiftsKey(gameId) : null,
+    jsonFetcher,
+    {
+      refreshInterval: isGameLive(source) ? 30000 : 0,
+      revalidateOnFocus: true,
+      dedupingInterval: 10000,
+    },
+  );
+
+  const liveShifts = activeTab === "shifts" && isGameLive(source);
+  const previousLiveGame = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      previousLiveGame.current === gameId &&
+      activeTab === "shifts" &&
+      isGameFinished(source)
+    ) {
+      void retryShifts();
+    }
+    previousLiveGame.current = liveShifts ? gameId : null;
+  }, [activeTab, gameId, liveShifts, source, retryShifts]);
 
   if (isLoading && !data) return <GameCenterFallback />;
 
@@ -173,7 +198,9 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
           <AlertCircle />
           <AlertTitle>Unable to load game data</AlertTitle>
           <AlertDescription>
-            Could not load details for game {gameId}.
+            {error?.status === 429
+              ? "The NHL is limiting requests. Game details will retry automatically."
+              : `Could not load details for game ${gameId}.`}
           </AlertDescription>
         </Alert>
         <Button onClick={() => void mutate()}>Retry</Button>
@@ -218,6 +245,14 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
         <p role="alert">
           Live updates paused. Showing the last available score.{" "}
           <button onClick={() => void mutate()}>Retry</button>
+        </p>
+      )}
+      {!error && !isUpcoming && (!boxscore || !landing) && (
+        <p role="status">
+          Some game details are unavailable.{" "}
+          <button className="underline" onClick={() => void mutate()}>
+            Retry details
+          </button>
         </p>
       )}
       <MatchBoard
@@ -281,6 +316,22 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
               default="none"
             >
               <div className="space-y-5">
+                {playError && (
+                  <p role="status">
+                    Play updates unavailable.{" "}
+                    <Button onClick={() => void retryPlays()}>
+                      Retry plays
+                    </Button>
+                  </p>
+                )}
+                {shiftError && (
+                  <p role="status">
+                    Shift updates unavailable.{" "}
+                    <Button onClick={() => void retryShifts()}>
+                      Retry shifts
+                    </Button>
+                  </p>
+                )}
                 {activeTab === "summary" && (
                   <>
                     <ScoringSummary
@@ -297,7 +348,7 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
                 )}
                 {activeTab === "ice" &&
                   (pbpLoading && !playByPlay ? (
-                    <Skeleton className="h-80 w-full rounded-2xl" />
+                    <RinkSkeleton />
                   ) : playByPlay ? (
                     <>
                       <RinkShotMap playByPlay={playByPlay} />
@@ -329,7 +380,7 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
 
                 {activeTab === "pbp" &&
                   (pbpLoading && !playByPlay ? (
-                    <Skeleton className="h-96 w-full rounded-2xl" />
+                    <ListSkeleton label="Loading play-by-play" rows={7} />
                   ) : playByPlay ? (
                     <PlayByPlayFeed playByPlay={playByPlay} />
                   ) : (
@@ -342,8 +393,9 @@ export function GameCenterClient({ gameId }: { gameId: string }) {
                   ))}
 
                 {activeTab === "shifts" &&
+                  (!shiftError || shiftData) &&
                   (shiftsLoading && !shiftData ? (
-                    <Skeleton className="h-96 w-full rounded-2xl" />
+                    <TableSkeleton label="Loading shifts" rows={9} />
                   ) : (
                     <ShiftChart
                       shifts={shiftData?.data ?? []}

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { DATE_REGEX } from "@/lib/cacheKeys";
+import { isCalendarDate } from "@/lib/cacheKeys";
 import {
   areAllScoreboardGamesFinished,
   COMPLETED_CACHE_CONTROL,
@@ -11,7 +11,7 @@ import {
 export async function GET(request: NextRequest) {
   const date = request.nextUrl.searchParams.get("date");
 
-  if (date && !DATE_REGEX.test(date)) {
+  if (date && !isCalendarDate(date)) {
     return NextResponse.json(
       { error: "Invalid date format. Expected YYYY-MM-DD." },
       { status: 400 }

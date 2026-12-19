@@ -1,9 +1,8 @@
 "use client";
+import { sumNullable } from "@/lib/metric-total";
 
 import { useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
 import useSWR from "swr";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -13,7 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
+import { TableSkeleton } from "@/components/ui/loading-skeletons";
 import { StatHeaderTooltip } from "@/components/ui/stat-tooltip";
 import {
   Table,
@@ -26,6 +25,8 @@ import {
 import { playerAdvancedKey } from "@/lib/cacheKeys";
 import { jsonFetcher } from "@/lib/fetcher";
 import {
+  formatGaa,
+  formatSavePct,
   formatPct,
   formatPlusMinus,
   formatSeasonLabel,
@@ -33,6 +34,7 @@ import {
 } from "@/lib/formatters";
 import type {
   PlayerAdvancedStatsPayload,
+  NhlPlayerSeasonTotal,
   SkaterMergedSeasonStats,
 } from "@/lib/nhl";
 import { NHL_REGULAR_SEASON_GAMES } from "@/lib/schedule-strength";
@@ -63,21 +65,6 @@ function fmtTotalToi(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
-function sumNullable(
-  rows: SkaterMergedSeasonStats[],
-  pick: (r: SkaterMergedSeasonStats) => number | null
-): number | null {
-  let hasAny = false;
-  let total = 0;
-  for (const r of rows) {
-    const v = pick(r);
-    if (v != null) {
-      hasAny = true;
-      total += v;
-    }
-  }
-  return hasAny ? total : null;
-}
 
 function avg84(total: number | null, gp: number): string {
   if (total == null || gp <= 0) return "—";
@@ -1081,19 +1068,21 @@ export function PlayerAdvancedStats({
   playerId,
   isGoalie,
   section,
+  seasonTotals,
   initialRegularSeason,
 }: {
   playerId: number;
   isGoalie: boolean;
   section: "standard" | "analytics";
+  seasonTotals?: NhlPlayerSeasonTotal[];
   initialRegularSeason: PlayerAdvancedStatsPayload | null;
 }) {
   const [gameType, setGameType] = useState<2 | 3>(2);
 
   const roleParam = isGoalie ? "G" : "S";
-  const key = `${playerAdvancedKey(playerId, gameType)}&role=${roleParam}`;
+  const key = `${playerAdvancedKey(playerId, gameType)}&role=${roleParam}&section=${section}`;
 
-  const { data, isLoading } = useSWR<PlayerAdvancedStatsPayload>(
+  const { data, isLoading, error, mutate, isValidating } = useSWR<PlayerAdvancedStatsPayload>(
     key,
     jsonFetcher,
     {
@@ -1103,9 +1092,19 @@ export function PlayerAdvancedStats({
           : undefined,
       revalidateOnFocus: false,
       dedupingInterval: 60000,
-    }
+    },
   );
 
+  const hasReports = isGoalie
+    ? data?.goalieSeasons.length
+    : data?.skaterSeasons.length;
+  const seasons = seasonTotals
+    ?.filter((row) => row.leagueAbbrev === "NHL" && row.gameTypeId === gameType)
+    .sort((a, b) => b.season - a.season);
+  const rows = section === "standard" ? seasons : undefined;
+  const pending = isLoading && !data;
+  const count = new Set(seasons?.map((row) => row.season)).size;
+  const skeletonRows = count ? Math.min(count + 1, 16) : 6;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1114,6 +1113,7 @@ export function PlayerAdvancedStats({
             type="button"
             size="xs"
             variant={gameType === 2 ? "default" : "outline"}
+            aria-pressed={gameType === 2}
             onClick={() => setGameType(2)}
           >
             Regular season
@@ -1122,27 +1122,114 @@ export function PlayerAdvancedStats({
             type="button"
             size="xs"
             variant={gameType === 3 ? "default" : "outline"}
+            aria-pressed={gameType === 3}
             onClick={() => setGameType(3)}
           >
             Playoffs
           </Button>
-          {isLoading && (
-            <Badge variant="muted" className="gap-1">
-              <Loader2 className="size-3 animate-spin" />
-              Loading…
-            </Badge>
-          )}
         </div>
 
         <span className="text-[0.6875rem] text-muted-foreground">
-          Official NHL Stats REST API
+          Official NHL statistics
         </span>
       </div>
 
-      {isLoading && !data ? (
-        <div className="space-y-4">
-          <Skeleton className="h-72 w-full rounded-xl" />
-          <Skeleton className="h-64 w-full rounded-xl" />
+      {(error || Boolean(data?.unavailable?.length)) && (
+        <div role="status" className="flex flex-wrap items-center gap-3 text-sm">
+          {hasReports ? "Some reports are unavailable. Incomplete career totals are hidden." : "NHL reports could not be loaded."}
+          <Button size="sm" variant="outline" disabled={isValidating} onClick={() => void mutate()}>Retry reports</Button>
+        </div>
+      )}
+      {pending && !rows?.length ? (
+        <div className="space-y-5">
+          <TableSkeleton
+            label="Loading advanced statistics"
+            rows={skeletonRows}
+            grouped={section === "analytics" && !isGoalie}
+          />
+          <TableSkeleton rows={skeletonRows} />
+        </div>
+      ) : !hasReports ? (
+        <div className="space-y-3">
+          {rows?.length ? (
+            <Card className="overflow-hidden">
+              <CardHeader>
+                <CardTitle>Season by Season</CardTitle>
+              </CardHeader>
+              <Table className="tabular-nums">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Season</TableHead>
+                    <TableHead>Team</TableHead>
+                    {(isGoalie
+                      ? ["GP", "W", "L", "OT", "GAA", "SV%", "SO"]
+                      : ["GP", "G", "A", "PTS", "+/-", "PPG", "SOG", "PIM"]
+                    ).map((label) => (
+                      <TableHead key={label} className="text-right">
+                        {label}
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((row) => (
+                    <TableRow
+                      key={[
+                        row.season,
+                        row.sequence,
+                        row.teamName?.default,
+                      ].join("-")}
+                    >
+                      <TableCell>{formatSeasonLabel(row.season)}</TableCell>
+                      <TableCell>
+                        {row.teamCommonName?.default ?? row.teamName?.default}
+                      </TableCell>
+                      {(isGoalie
+                        ? [
+                            row.gamesPlayed,
+                            row.wins,
+                            row.losses,
+                            row.otLosses,
+                            formatGaa(row.goalsAgainstAvg),
+                            formatSavePct(row.savePctg),
+                            row.shutouts,
+                          ]
+                        : [
+                            row.gamesPlayed,
+                            row.goals,
+                            row.assists,
+                            row.points,
+                            row.plusMinus == null
+                              ? null
+                              : formatPlusMinus(row.plusMinus),
+                            row.powerPlayGoals,
+                            row.shots,
+                            row.pim,
+                          ]
+                      ).map((value, index) => (
+                        <TableCell key={index} className="text-right">
+                          {value ?? "—"}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Card>
+          ) : null}
+          {pending && (
+            <TableSkeleton
+              label="Loading additional statistics"
+              rows={skeletonRows}
+            />
+          )}
+          {!isLoading && !error && !data?.unavailable?.length && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {rows?.length
+                ? "Additional NHL reports are unavailable for this selection."
+                : "No NHL reports available for this selection."}
+            </p>
+          )}
         </div>
       ) : data?.isGoalie ? (
         <GoalieDeepDiveTables

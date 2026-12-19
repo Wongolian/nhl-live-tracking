@@ -86,12 +86,7 @@ export function ScoreboardToolbar({
                 key={day.date}
                 onClick={() => pick(day.date)}
                 aria-pressed={day.date === selected}
-                aria-label={
-                  formatSlateHeading(day.date) +
-                  ", " +
-                  day.numberOfGames +
-                  " games"
-                }
+                title={formatSlateHeading(day.date)}
               >
                 <strong>
                   {!date && day.date === selected ? "Today" : day.dayAbbrev}{" "}

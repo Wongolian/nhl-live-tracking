@@ -1,7 +1,9 @@
+import { connection } from "next/server";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { LeadersClient } from "@/components/leaders/leaders-client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ListSkeleton } from "@/components/ui/loading-skeletons";
 import { fetchNhlGoalieLeaders, fetchNhlSkaterLeaders } from "@/lib/nhl";
 
 export const metadata: Metadata = {
@@ -20,7 +22,7 @@ function LeadersFallback() {
       <Skeleton className="h-9 w-48" />
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {Array.from({ length: 6 }).map((_, idx) => (
-          <Skeleton key={idx} className="h-96 w-full rounded-xl" />
+          <ListSkeleton key={idx} />
         ))}
       </div>
     </div>
@@ -28,9 +30,11 @@ function LeadersFallback() {
 }
 
 async function LeadersLoader() {
+  // Cache each ranking feed separately. Never prerender an outage into the page.
+  await connection();
   const [skaters, goalies] = await Promise.all([
-    fetchNhlSkaterLeaders(15),
-    fetchNhlGoalieLeaders(15),
+    fetchNhlSkaterLeaders(15).catch(() => null),
+    fetchNhlGoalieLeaders(15).catch(() => null),
   ]);
 
   return <LeadersClient skaters={skaters} goalies={goalies} />;

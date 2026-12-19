@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import { ArrowRight, Star } from "lucide-react";
@@ -15,7 +15,10 @@ import { getTeamBarColor } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { useWatchlist } from "@/lib/watchlist";
 
+const PREVIEW_COUNT = 5;
+
 export function WatchlistTonightStrip() {
+  const [expanded, setExpanded] = useState(false);
   const isDark = useIsDarkTheme();
   const watchlist = useWatchlist();
   const idsCsv = useMemo(
@@ -24,51 +27,59 @@ export function WatchlistTonightStrip() {
         .map((p) => p.id)
         .sort()
         .join(","),
-    [watchlist]
+    [watchlist],
   );
 
-  const { data } = useSWR<WatchlistTonightResponse>(
+  const { data, error, mutate } = useSWR<WatchlistTonightResponse>(
     idsCsv ? `/api/watchlist/tonight?ids=${encodeURIComponent(idsCsv)}` : null,
     jsonFetcher,
     {
       refreshInterval: (latest) => {
         const hasLive = (latest?.items ?? []).some(
-          (i) => i.game && isGameLive(i.game.gameState)
+          (i) => i.game && isGameLive(i.game.gameState),
         );
         return hasLive ? 20000 : 60000;
       },
       revalidateOnFocus: false,
-    }
+    },
   );
 
   const playingTonight = useMemo(
     () => (data?.items ?? []).filter((i) => i.game != null),
-    [data?.items]
+    [data?.items],
   );
 
-  if (watchlist.length === 0 || playingTonight.length === 0) return null;
+  const incomplete = Boolean(error || data?.missingIds?.length);
+  if (!watchlist.length || (!playingTonight.length && !incomplete)) return null;
 
   return (
-    <Card className="p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-          <Star className="size-3.5 fill-amber-400 text-amber-500" />
-          <span>Watched Players Tonight</span>
-          <Badge variant="secondary" className="h-4 px-1.5 text-[0.625rem] tabular-nums">
-            {playingTonight.length}
-          </Badge>
-        </div>
-        <Link
-          href="/fantasy"
-          className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-primary hover:underline"
-        >
-          Fantasy Hub
-          <ArrowRight className="size-3" />
-        </Link>
-      </div>
-
-      <div className="flex gap-2 overflow-x-auto pb-0.5">
-        {playingTonight.map((item) => {
+    <Card className="min-w-0 overflow-hidden">
+      <h3 className="flex items-center gap-2 px-4 pt-4 pb-2 text-base font-bold tracking-tight">
+        <Star
+          aria-hidden="true"
+          className="size-4 shrink-0 fill-amber-400 text-amber-500"
+        />
+        Watched Players Tonight
+        <Badge variant="secondary" className="ml-auto text-xs tabular-nums">
+          {playingTonight.length}
+        </Badge>
+      </h3>
+      {incomplete && (
+        <p role="status" className="px-4 py-2 text-xs">
+          Some player updates are unavailable.{" "}
+          <button
+            className="text-primary underline"
+            onClick={() => void mutate()}
+          >
+            Retry
+          </button>
+        </p>
+      )}
+      <div className="divide-y divide-border">
+        {(expanded
+          ? playingTonight
+          : playingTonight.slice(0, PREVIEW_COUNT)
+        ).map((item) => {
           const g = item.game!;
           const live = isGameLive(g.gameState);
           const teamColor = item.teamAbbrev
@@ -84,7 +95,8 @@ export function WatchlistTonightStrip() {
             <Link
               key={item.id}
               href={`/game/${g.gameId}`}
-              className="flex shrink-0 items-center gap-2 rounded-lg border border-border bg-muted/30 px-2.5 py-1.5 text-xs transition-colors hover:border-primary/40 hover:bg-muted/60"
+              prefetch={false}
+              className="flex items-center gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               <Avatar
                 className="size-9 shrink-0 border"
@@ -92,19 +104,21 @@ export function WatchlistTonightStrip() {
               >
                 <AvatarImage
                   src={item.headshot ?? undefined}
-                  alt={item.name}
+                  alt=""
                   className="object-cover"
                 />
                 <AvatarFallback className="text-[0.625rem]">
                   {item.teamAbbrev ?? "NHL"}
                 </AvatarFallback>
               </Avatar>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1 font-semibold text-foreground">
                   {live && (
-                    <span className="size-1.5 rounded-full bg-live animate-pulse" />
+                    <span className="size-1.5 shrink-0 rounded-full bg-live motion-safe:animate-pulse">
+                      <span className="sr-only">Live</span>
+                    </span>
                   )}
-                  <span className="max-w-30 truncate">{item.name}</span>
+                  <span className="truncate">{item.name}</span>
                   <span className="text-[0.625rem] text-muted-foreground">
                     {item.teamAbbrev}
                   </span>
@@ -116,6 +130,24 @@ export function WatchlistTonightStrip() {
             </Link>
           );
         })}
+      </div>
+      <div className="flex items-center justify-between gap-3 border-t px-4 py-3 text-xs font-semibold text-primary">
+        {playingTonight.length > PREVIEW_COUNT && (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+            className="hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {expanded ? "Show fewer" : "Show all " + playingTonight.length}
+          </button>
+        )}
+        <Link
+          href="/fantasy"
+          className="ml-auto inline-flex items-center gap-1 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Fantasy Hub <ArrowRight aria-hidden="true" className="size-3.5" />
+        </Link>
       </div>
     </Card>
   );

@@ -1,4 +1,5 @@
 "use client";
+import { useMotionPlayback } from "@/lib/use-motion";
 import { jersey } from "@/lib/jersey";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -102,11 +103,7 @@ export function WidgetSpotlightView({
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [manualGameId, setManualGameId] = useState<number | null>(null);
-  const [autoCycle, setAutoCycle] = useState(
-    () =>
-      liveGames.length > 1 &&
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-  );
+  const [autoCycle, setAutoCycle] = useMotionPlayback(liveGames.length > 1);
 
   useEffect(() => {
     if (paused || !autoCycle || pool.length <= 1) return;
@@ -385,7 +382,7 @@ export function WidgetSpotlightView({
         </button>
         <button
           className="duel"
-          aria-label={
+          title={
             "Game details for " + awayTeam.abbrev + " at " + homeTeam.abbrev
           }
           onClick={() => onOpenFullModal(activeGame)}

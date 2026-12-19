@@ -31,6 +31,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { setStoredFavoriteTeam, useFavoriteTeam } from "@/lib/favorites";
 import {
   downloadSettingsBackup,
+  buildSettingsBackup,
   importSettingsBackup,
 } from "@/lib/settings-backup";
 import {
@@ -77,6 +78,7 @@ export function SettingsPopover() {
   const [syncBusy, setSyncBusy] = useState<"pull" | "push" | null>(null);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
+  const [undoBackup, setUndoBackup] = useState<string | null>(null);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -143,6 +145,7 @@ export function SettingsPopover() {
     const ok = await publishWidgetSync(
       {
         watchlist,
+        forceClear: !watchlist.length,
         categories,
         scoringProfile,
         favoriteTeam,
@@ -383,14 +386,45 @@ export function SettingsPopover() {
             e.target.value = "";
             if (!file) return;
             void file.text().then((text) => {
+              if (
+                !window.confirm(
+                  "Restore settings from " +
+                    file.name +
+                    "? Included settings will replace yours and may sync to paired displays.",
+                )
+              )
+                return;
+              const previous = JSON.stringify(buildSettingsBackup());
               const res = importSettingsBackup(text);
+              if (res.ok) setUndoBackup(previous);
               setBackupNotice(res.message);
+              void res.sync?.then((ok) =>
+                setBackupNotice(
+                  ok
+                    ? "Settings restored and synced."
+                    : "Restored locally. Sync failed. Retry in pairing settings.",
+                ),
+              );
             });
           }}
         />
         {backupNotice && (
           <p className="text-[0.6875rem] text-muted-foreground">
-            {backupNotice}
+            <span role="status">{backupNotice}</span>
+            {undoBackup && (
+              <button
+                className="ml-2 text-primary underline"
+                onClick={() => {
+                  const result = importSettingsBackup(undoBackup);
+                  setBackupNotice(
+                    result.ok ? "Previous settings restored." : result.message,
+                  );
+                  setUndoBackup(null);
+                }}
+              >
+                Undo restore
+              </button>
+            )}
           </p>
         )}
       </div>

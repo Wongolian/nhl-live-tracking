@@ -128,9 +128,10 @@ export async function fetchNhlClubStatsBySeason(
   const res = await fetchWithTimeout(
     `${NHL_API_BASE}/club-stats/${code}/${season}/${gameType}`
   );
-  if (res.status === 404 || !res.ok) {
-    cacheLife("leagueData");
-    return null;
+  if (!res.ok) {
+    cacheLife("liveScores");
+    if (res.status === 404) return null;
+    throw new NhlApiError("Club feed unavailable", res.status >= 500 ? 502 : res.status);
   }
   cacheLife("leagueData");
   return (await res.json()) as NhlClubStatsResponse;
@@ -149,9 +150,10 @@ export async function fetchNhlClubRosterBySeason(
   const res = await fetchWithTimeout(
     `${NHL_API_BASE}/roster/${code}/${season}`
   );
-  if (res.status === 404 || !res.ok) {
-    cacheLife("leagueData");
-    return null;
+  if (!res.ok) {
+    cacheLife("liveScores");
+    if (res.status === 404) return null;
+    throw new NhlApiError("Club feed unavailable", res.status >= 500 ? 502 : res.status);
   }
   cacheLife("leagueData");
   return (await res.json()) as NhlClubRosterResponse;
@@ -175,9 +177,10 @@ export async function fetchNhlClubScheduleMonth(
   const res = await fetchWithTimeout(
     `${NHL_API_BASE}/club-schedule/${code}/month/${cleanMonth}`
   );
-  if (res.status === 404 || !res.ok) {
-    cacheLife("leagueData");
-    return null;
+  if (!res.ok) {
+    cacheLife("liveScores");
+    if (res.status === 404) return null;
+    throw new NhlApiError("Club feed unavailable", res.status >= 500 ? 502 : res.status);
   }
   cacheLife("leagueData");
   return (await res.json()) as NhlClubScheduleMonthResponse;

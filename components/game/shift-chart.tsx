@@ -169,7 +169,7 @@ export function ShiftChart({
                   type="button"
                   onClick={() => setSelectedSide(side)}
                   className={cn(
-                    "inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-all",
+                    "inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors",
                     active
                       ? "bg-foreground text-background shadow-xs"
                       : "text-muted-foreground hover:text-foreground"

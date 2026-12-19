@@ -1,4 +1,5 @@
 "use client";
+import { useQueryValue } from "@/lib/use-query-value";
 import { jersey } from "@/lib/jersey";
 
 import { useMemo, useState } from "react";
@@ -22,6 +23,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ListSkeleton } from "@/components/ui/loading-skeletons";
 
 import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import { jsonFetcher } from "@/lib/fetcher";
@@ -242,7 +244,7 @@ function SeriesCard({
       disabled={!hasTeams}
       onClick={() => hasTeams && onSelect(series)}
       className={cn(
-        "group w-full overflow-hidden rounded-xl border bg-card text-left transition-all",
+        "group w-full overflow-hidden rounded-xl border bg-card text-left transition-colors",
         hasTeams
           ? "cursor-pointer hover:border-primary/50 hover:shadow-sm"
           : "cursor-default opacity-75",
@@ -410,7 +412,7 @@ function SeriesDetailDialog({
                 Series Schedule &amp; Results
               </div>
 
-              {isLoading && (
+              {isLoading && !data && (
                 <div className="space-y-2">
                   {Array.from({ length: 4 }).map((_, i) => (
                     <Skeleton key={i} className="h-16 w-full rounded-lg" />
@@ -424,7 +426,7 @@ function SeriesDetailDialog({
                 </p>
               )}
 
-              {!isLoading && !error && data?.games && data.games.length > 0 && (
+              {!error && data?.games && data.games.length > 0 && (
                 <div className="space-y-2">
                   {data.games.map((game) => {
                     const status = formatGameStatusBadge(game);
@@ -577,7 +579,8 @@ export function PlayoffBracketClient({
   initialData: NhlPlayoffBracketResponse | null;
 }) {
   const isDark = useIsDarkTheme();
-  const [year, setYear] = useState<number>(initialYear);
+  const [yearParam, setYear] = useQueryValue("year", String(initialYear), v => /^\d{4}$/.test(v) && Number(v) <= initialYear && Number(v) > initialYear - 5);
+  const year = Number(yearParam);
   const [selectedSeries, setSelectedSeries] = useState<NhlPlayoffSeries | null>(
     null,
   );
@@ -614,13 +617,13 @@ export function PlayoffBracketClient({
     return null;
   }, [cupFinal]);
 
-  const [round, choose] = useState("All rounds");
   const rounds = [
     ["First round", "ABCDEFGH"],
     ["Second round", "IJKL"],
     ["Conference finals", "MN"],
     ["Cup final", "O"],
   ];
+  const [round, choose] = useQueryValue("round", "All rounds", v => rounds.some(r => r[0] === v));
   return (
     <div className="wrap studio playoffs-page">
       <div className="section-top">
@@ -629,7 +632,7 @@ export function PlayoffBracketClient({
           aria-label="Playoff year"
           value={year}
           onChange={(e) => {
-            setYear(Number(e.target.value));
+            setYear(e.target.value);
             setSelectedSeries(null);
           }}
         >
@@ -665,7 +668,7 @@ export function PlayoffBracketClient({
           <Button onClick={() => void mutate()}>Retry</Button>
         </p>
       )}
-      {isLoading && !data && <Skeleton className="h-72" />}
+      {isLoading && !data && <ListSkeleton label="Loading playoff bracket" />}
       {data && !data.series?.length && (
         <p>Matchups have yet to be announced.</p>
       )}

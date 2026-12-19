@@ -45,8 +45,10 @@ export function StatHeaderTooltip({
     <Tooltip>
       <TooltipTrigger asChild>
         <span
+          tabIndex={0}
+          aria-label={title + ". " + definition}
           className={cn(
-            "inline-flex cursor-help items-center decoration-dotted underline-offset-4 hover:underline",
+            "inline-flex rounded focus-visible:ring-2 focus-visible:ring-ring cursor-help items-center decoration-dotted underline-offset-4 hover:underline",
             className
           )}
         >

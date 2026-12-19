@@ -26,9 +26,9 @@ const EMPTY_PAYLOAD: WidgetSyncPayload = {
   updatedAt: null,
 };
 
-function resolveSyncKey(request: Request): string {
+function resolveSyncKey(request: Request): string | null {
   const raw = new URL(request.url).searchParams.get("key")?.trim() ?? "";
-  return /^[a-zA-Z0-9_-]{1,40}$/.test(raw) ? raw : "default";
+  return /^[a-zA-Z0-9_-]{2,40}$/.test(raw) ? raw : null;
 }
 
 function getLocalSyncPath(syncKey: string): string {
@@ -159,13 +159,18 @@ async function writeStoredPayload(
 ): Promise<void> {
   const serialized = JSON.stringify(payload);
   const targetPath = getLocalSyncPath(syncKey);
-  const tempPath = `${targetPath}.${process.pid}.tmp`;
+  const tempPath = `${targetPath}.${crypto.randomUUID()}.tmp`;
   await fs.writeFile(tempPath, serialized, "utf8");
   await fs.rename(tempPath, targetPath);
 }
 
 export async function GET(request: Request) {
   const syncKey = resolveSyncKey(request);
+  if (!syncKey)
+    return NextResponse.json(
+      { error: "A pairing key is required." },
+      { status: 400, headers: { "Cache-Control": "no-store" } },
+    );
   const payload = await readStoredPayload(syncKey);
   return NextResponse.json(
     {
@@ -180,9 +185,16 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const syncKey = resolveSyncKey(request);
+  if (!syncKey)
+    return NextResponse.json(
+      { error: "A pairing key is required." },
+      { status: 400, headers: { "Cache-Control": "no-store" } },
+    );
   let body: Record<string, unknown>;
   try {
     body = (await request.json()) as Record<string, unknown>;
+    if (!body || typeof body !== "object" || Array.isArray(body))
+      throw new Error("Invalid patch");
   } catch {
     return NextResponse.json(
       { error: "Invalid widget sync payload" },
@@ -190,6 +202,14 @@ export async function POST(request: Request) {
     );
   }
 
+  // Serialize patches to this key within the process. Other pairs can write independently.
+  const previous = pending.get(syncKey) ?? Promise.resolve();
+  let release!: () => void;
+  const done = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  pending.set(syncKey, done);
+  await previous;
   try {
     const existing = await readStoredPayload(syncKey);
     const incomingWatchlist =
@@ -236,5 +256,10 @@ export async function POST(request: Request) {
       { error: "Failed to persist widget sync state" },
       { status: 502, headers: { "Cache-Control": "no-store" } },
     );
+  } finally {
+    release();
+    if (pending.get(syncKey) === done) pending.delete(syncKey);
   }
 }
+
+const pending = new Map<string, Promise<void>>();

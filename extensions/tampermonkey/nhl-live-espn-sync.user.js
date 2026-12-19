@@ -189,6 +189,9 @@
       const seasonId = params.get("seasonId") || defaultSeasonYear();
       const rawTeamId = params.get("teamId");
       const teamId = rawTeamId ? Number(rawTeamId) : null;
+      const destination = getAppUrl();
+      if (!window.confirm("Send league settings and available private ESPN credentials to " + destination +
+          "? The app uses its server to load your league and keeps private settings for this tab by default.")) return;
       const { swid, espnS2 } = await readEspnCookies();
 
       const payload = {
@@ -200,7 +203,7 @@
       };
 
       const encoded = encodeBase64Utf8(payload);
-      const targetUrl = `${getAppUrl()}/fantasy#espnSync=${encoded}`;
+      const targetUrl = `${destination}/fantasy#espnSync=${encoded}`;
 
       if (!espnS2) {
         showToast(

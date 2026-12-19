@@ -4,8 +4,12 @@ import { cn } from "@/lib/utils";
 function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
+      aria-hidden="true"
       data-slot="skeleton"
-      className={cn("animate-pulse rounded-lg bg-muted", className)}
+      className={cn(
+        "motion-safe:animate-pulse max-w-full rounded-lg bg-foreground/10",
+        className,
+      )}
       {...props}
     />
   );

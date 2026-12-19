@@ -71,6 +71,7 @@ export interface WatchlistTonightItem {
 export interface WatchlistTonightResponse {
   date: string | null;
   items: WatchlistTonightItem[];
+  missingIds?: string[];
 }
 
 function findSkaterInBoxscore(
@@ -134,7 +135,7 @@ export async function GET(request: NextRequest) {
   try {
     const [scores, landings] = await Promise.all([
       fetchNhlScores(null),
-      mapLimited(ids, 6, (id) => fetchNhlPlayerLanding(id).catch(() => null)),
+      mapLimited(ids, 6, (id) => fetchNhlPlayerLanding(id, "watchlist").catch(() => null)),
     ]);
 
     const gamesByTeam = new Map<string, NhlScoreboardGame>();
@@ -189,17 +190,19 @@ export async function GET(request: NextRequest) {
       }`.trim();
 
       const cur = landing.featuredStats?.regularSeason?.subSeason;
-      const seasonSummary = isGoalie
-        ? `${cur?.wins ?? 0}-${cur?.losses ?? 0}-${cur?.otLosses ?? 0} • ${
-            cur?.savePctg != null
-              ? `.${Math.round(cur.savePctg * 1000)
-                  .toString()
-                  .padStart(3, "0")}`
-              : "—"
-          } SV%`
-        : `${cur?.gamesPlayed ?? 0} GP • ${cur?.goals ?? 0}G ${
-            cur?.assists ?? 0
-          }A ${cur?.points ?? 0}P`;
+      const seasonSummary = !cur
+        ? "Season stats unavailable"
+        : isGoalie
+          ? `${cur?.wins ?? 0}-${cur?.losses ?? 0}-${cur?.otLosses ?? 0} • ${
+              cur?.savePctg != null
+                ? `.${Math.round(cur.savePctg * 1000)
+                    .toString()
+                    .padStart(3, "0")}`
+                : "—"
+            } SV%`
+          : `${cur?.gamesPlayed ?? 0} GP • ${cur?.goals ?? 0}G ${
+              cur?.assists ?? 0
+            }A ${cur?.points ?? 0}P`;
 
       const matchedGame = teamAbbrev
         ? (gamesByTeam.get(teamAbbrev) ?? null)
@@ -310,11 +313,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         date: scores?.currentDate ?? null,
+        missingIds: ids.filter((_, i) => !landings[i]),
         items,
       } satisfies WatchlistTonightResponse,
       {
         headers: {
-          "Cache-Control": "public, s-maxage=15, stale-while-revalidate=45",
+          "Cache-Control": landings.some(p => !p) ? "no-store" : "public, s-maxage=15, stale-while-revalidate=45",
         },
       },
     );

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CalendarSkeleton } from "@/components/ui/loading-skeletons";
 import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import {
   buildMonthCalendarCells,
@@ -164,7 +164,7 @@ export function TeamMonthlyCalendar({ team }: { team: NhlTeam }) {
             type="button"
             variant="outline"
             size="xs"
-            aria-label="Previous month"
+            title="Previous month"
             disabled={!data?.previousMonth}
             onClick={() => {
               if (data?.previousMonth) setSelectedMonth(data.previousMonth);
@@ -200,10 +200,8 @@ export function TeamMonthlyCalendar({ team }: { team: NhlTeam }) {
       <Separator />
 
       <CardContent className="p-0">
-        {isLoading ? (
-          <div className="p-4">
-            <Skeleton className="h-96 w-full rounded-xl" />
-          </div>
+        {isLoading && !data ? (
+          <CalendarSkeleton />
         ) : error ? (
           <p className="py-10 text-center text-xs text-muted-foreground">
             Unable to load monthly schedule for {team.fullName}.
@@ -248,7 +246,7 @@ export function TeamMonthlyCalendar({ team }: { team: NhlTeam }) {
                             "inline-flex size-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
                             isToday
                               ? "bg-primary font-bold text-primary-foreground"
-                              : "text-muted-foreground/70"
+                              : "text-muted-foreground"
                           )}
                         >
                           {cell.dayNumber}
@@ -271,7 +269,7 @@ export function TeamMonthlyCalendar({ team }: { team: NhlTeam }) {
                     <Link
                       key={cell.date}
                       href={`/game/${primaryGame.id}`}
-                      aria-label={`${formatShortGameDate(cell.date)}: ${team.abbrev} ${
+                      title={`${formatShortGameDate(cell.date)}: ${team.abbrev} ${
                         isHome ? "vs" : "at"
                       } ${oppAbbrev}${outcome ? ` (${outcome.label})` : ""}`}
                       style={{

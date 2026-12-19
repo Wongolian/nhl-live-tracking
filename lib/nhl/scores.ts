@@ -1,5 +1,5 @@
 import { cacheLife } from "next/cache";
-import { DATE_REGEX } from "@/lib/cacheKeys";
+import { isCalendarDate } from "@/lib/cacheKeys";
 import { isGameFinished } from "@/lib/gameStatus";
 import { fetchWithTimeout, NHL_SCORE_BASE, NhlApiError } from "./client";
 import type { NhlScoreboardResponse } from "./types";
@@ -17,7 +17,7 @@ export async function fetchNhlScores(
 ): Promise<NhlScoreboardResponse> {
   "use cache";
 
-  if (date && !DATE_REGEX.test(date)) {
+  if (date && !isCalendarDate(date)) {
     throw new NhlApiError("Invalid date format. Expected YYYY-MM-DD.", 400);
   }
 

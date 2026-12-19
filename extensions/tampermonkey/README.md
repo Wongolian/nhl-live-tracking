@@ -14,4 +14,4 @@ A lightweight userscript that adds a floating **Sync to NHL Live** pill on `http
 
 ## Security
 
-The script passes the payload to `/fantasy#espnSync=...` using the **URL hash fragment (`#`)**. Browsers never send `#` fragments to the server in HTTP requests, and `/fantasy` immediately clears the hash from the address bar via `history.replaceState` after saving to `localStorage`.
+The script passes the payload to `/fantasy#espnSync=...` using the **URL hash fragment (`#`)**. Browsers never send `#` fragments to the server in HTTP requests, and `/fantasy` immediately clears the hash from the address bar via `history.replaceState` after import. Private imports use tab-scoped session storage by default. The app sends credentials through its server to ESPN when loading league data. Confirm the destination before importing. Disconnect to clear saved settings.

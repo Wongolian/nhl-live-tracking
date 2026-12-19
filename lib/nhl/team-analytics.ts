@@ -1,3 +1,4 @@
+import { getCurrentNhlSeasonId } from "@/lib/schedule-strength";
 import { cacheLife } from "next/cache";
 import { fetchWithTimeout, NHL_STATS_REST_BASE } from "./client";
 
@@ -37,13 +38,6 @@ interface RawTeamRestRow {
   [key: string]: unknown;
 }
 
-function defaultSeasonId(): number {
-  const now = new Date();
-  const y = now.getUTCFullYear();
-  const m = now.getUTCMonth() + 1;
-  return m >= 9 ? Number(`${y}${y + 1}`) : Number(`${y - 1}${y}`);
-}
-
 /**
  * Ranks a target team's metric against all NHL clubs and computes the league average.
  * Ties share the best (lowest) rank number in standard sports ranking order.
@@ -51,10 +45,10 @@ function defaultSeasonId(): number {
 export function computeMetricRank(
   values: { teamId: number; value: number }[],
   targetTeamId: number,
-  higherIsBetter: boolean
+  higherIsBetter: boolean,
 ): RankedTeamMetric | null {
   const valid = values.filter(
-    (v) => Number.isFinite(v.value) && Number.isInteger(v.teamId)
+    (v) => Number.isFinite(v.value) && Number.isInteger(v.teamId),
   );
   if (valid.length === 0) return null;
 
@@ -62,7 +56,7 @@ export function computeMetricRank(
   if (!target) return null;
 
   const sorted = [...valid].sort((a, b) =>
-    higherIsBetter ? b.value - a.value : a.value - b.value
+    higherIsBetter ? b.value - a.value : a.value - b.value,
   );
   const rankIdx = sorted.findIndex((v) => v.value === target.value);
   const sum = valid.reduce((acc, v) => acc + v.value, 0);
@@ -76,12 +70,19 @@ export function computeMetricRank(
 }
 
 async function fetchStatsRestRows(path: string): Promise<RawTeamRestRow[]> {
+  "use cache";
   try {
     const res = await fetchWithTimeout(`${NHL_STATS_REST_BASE}${path}`);
-    if (!res.ok) return [];
+    if (!res.ok) {
+      cacheLife("liveScores");
+      return [];
+    }
     const json = (await res.json()) as { data?: unknown };
+    if (Array.isArray(json.data) && json.data.length) cacheLife("leagueData");
+    else cacheLife("liveScores");
     return Array.isArray(json.data) ? (json.data as RawTeamRestRow[]) : [];
   } catch {
+    cacheLife("liveScores");
     return [];
   }
 }
@@ -90,7 +91,7 @@ function rankFromRows(
   rows: RawTeamRestRow[],
   targetTeamId: number,
   pick: (row: RawTeamRestRow) => number | null,
-  higherIsBetter = true
+  higherIsBetter = true,
 ): RankedTeamMetric | null {
   const list: { teamId: number; value: number }[] = [];
   for (const row of rows) {
@@ -121,7 +122,7 @@ function perGameField(row: RawTeamRestRow, key: string): number | null {
  */
 export async function fetchTeamLeagueAnalytics(
   teamId: number,
-  seasonId?: number
+  seasonId?: number,
 ): Promise<TeamLeagueAnalytics | null> {
   "use cache";
 
@@ -130,7 +131,8 @@ export async function fetchTeamLeagueAnalytics(
     return null;
   }
 
-  const season = seasonId && seasonId > 20000000 ? seasonId : defaultSeasonId();
+  const season =
+    seasonId && seasonId > 20000000 ? seasonId : getCurrentNhlSeasonId();
   const cayenne = encodeURIComponent(`seasonId=${season} and gameTypeId=2`);
 
   const [summaryRows, pctRows, realtimeRows, penaltyRows] = await Promise.all([
@@ -140,7 +142,13 @@ export async function fetchTeamLeagueAnalytics(
     fetchStatsRestRows(`/team/penalties?limit=50&cayenneExp=${cayenne}`),
   ]);
 
-  cacheLife("leagueData");
+  if (
+    [summaryRows, pctRows, realtimeRows, penaltyRows].every(
+      (rows) => rows.length,
+    )
+  )
+    cacheLife("leagueData");
+  else cacheLife("liveScores");
 
   if (
     summaryRows.length === 0 &&
@@ -158,57 +166,57 @@ export async function fetchTeamLeagueAnalytics(
     goalsForPct5v5: rankFromRows(
       pctRows,
       teamId,
-      (r) => numField(r, "goalsForPct5v5") ?? numField(r, "evGoalsForPct")
+      (r) => numField(r, "goalsForPct5v5") ?? numField(r, "evGoalsForPct"),
     ),
     shootingPct5v5: rankFromRows(pctRows, teamId, (r) =>
-      numField(r, "shootingPct5v5")
+      numField(r, "shootingPct5v5"),
     ),
-    savePct5v5: rankFromRows(pctRows, teamId, (r) =>
-      numField(r, "savePct5v5")
+    savePct5v5: rankFromRows(pctRows, teamId, (r) => numField(r, "savePct5v5")),
+    ppPct: rankFromRows(summaryRows, teamId, (r) =>
+      numField(r, "powerPlayPct"),
     ),
-    ppPct: rankFromRows(summaryRows, teamId, (r) => numField(r, "powerPlayPct")),
     pkPct: rankFromRows(summaryRows, teamId, (r) =>
-      numField(r, "penaltyKillPct")
+      numField(r, "penaltyKillPct"),
     ),
     faceoffWinPct: rankFromRows(summaryRows, teamId, (r) =>
-      numField(r, "faceoffWinPct")
+      numField(r, "faceoffWinPct"),
     ),
     netPenaltiesPer60: rankFromRows(penaltyRows, teamId, (r) =>
-      numField(r, "netPenaltiesPer60")
+      numField(r, "netPenaltiesPer60"),
     ),
     goalsForPerGame: rankFromRows(summaryRows, teamId, (r) =>
-      numField(r, "goalsForPerGame")
+      numField(r, "goalsForPerGame"),
     ),
     goalsAgainstPerGame: rankFromRows(
       summaryRows,
       teamId,
       (r) => numField(r, "goalsAgainstPerGame"),
-      false
+      false,
     ),
     shotsForPerGame: rankFromRows(summaryRows, teamId, (r) =>
-      numField(r, "shotsForPerGame")
+      numField(r, "shotsForPerGame"),
     ),
     shotsAgainstPerGame: rankFromRows(
       summaryRows,
       teamId,
       (r) => numField(r, "shotsAgainstPerGame"),
-      false
+      false,
     ),
     hitsPerGame: rankFromRows(
       realtimeRows,
       teamId,
-      (r) => numField(r, "hitsPerGame") ?? perGameField(r, "hits")
+      (r) => numField(r, "hitsPerGame") ?? perGameField(r, "hits"),
     ),
     blockedShotsPerGame: rankFromRows(
       realtimeRows,
       teamId,
       (r) =>
-        numField(r, "blockedShotsPerGame") ?? perGameField(r, "blockedShots")
+        numField(r, "blockedShotsPerGame") ?? perGameField(r, "blockedShots"),
     ),
     takeawaysPerGame: rankFromRows(
       realtimeRows,
       teamId,
-      (r) => numField(r, "takeawaysPerGame") ?? perGameField(r, "takeaways")
+      (r) => numField(r, "takeawaysPerGame") ?? perGameField(r, "takeaways"),
     ),
   };
 }

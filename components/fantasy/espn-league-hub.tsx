@@ -1,9 +1,9 @@
 "use client";
+import { ListSkeleton } from "@/components/ui/loading-skeletons";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
-  CheckCircle2,
   Download,
   Link2,
   Loader2,
@@ -57,7 +57,10 @@ import { getDefaultEspnSeasonYear } from "@/lib/schedule-strength";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
 import {
-  addWatchedPlayer,
+  MAX_WATCHLIST,
+  mergeRoster,
+  useWatchlist,
+  importWatchedPlayers,
   setLeagueScoringProfile,
   setWatchlistCategories,
   type WatchedPlayer,
@@ -68,6 +71,7 @@ interface EspnFantasyConfig {
   seasonId: string;
   selectedTeamId: number | null;
   isPrivate: boolean;
+  remember?: boolean;
   swid: string;
   espnS2: string;
 }
@@ -100,12 +104,14 @@ function ordinal(n: number): string {
 function readStoredConfig(): EspnFantasyConfig {
   if (typeof window === "undefined") return DEFAULT_CONFIG;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const session = window.sessionStorage.getItem(STORAGE_KEY);
+    const raw = session ?? window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_CONFIG;
     const parsed = JSON.parse(raw) as Partial<EspnFantasyConfig>;
     return {
       leagueId: parsed.leagueId ?? "",
-      seasonId: parsed.seasonId ?? "2027",
+      seasonId: parsed.seasonId ?? DEFAULT_CONFIG.seasonId,
+      remember: !session && Boolean(parsed.isPrivate),
       selectedTeamId:
         typeof parsed.selectedTeamId === "number"
           ? parsed.selectedTeamId
@@ -121,7 +127,14 @@ function readStoredConfig(): EspnFantasyConfig {
 
 function saveStoredConfig(cfg: EspnFantasyConfig) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+    const persistent = !cfg.isPrivate || cfg.remember;
+    const target = persistent ? window.localStorage : window.sessionStorage;
+    const other = persistent ? window.sessionStorage : window.localStorage;
+    other.removeItem(STORAGE_KEY);
+    target.setItem(
+      STORAGE_KEY,
+      JSON.stringify(cfg.isPrivate ? cfg : { ...cfg, swid: "", espnS2: "" }),
+    );
   } catch {
     // ignore storage quota errors
   }
@@ -170,7 +183,11 @@ function parseEspnSyncHash(hash: string): Partial<EspnFantasyConfig> | null {
   }
 }
 
-import { EspnRosterSectionTable, EspnSeasonPointsStandings, TeamAvatar } from "./espn-league-tables";
+import {
+  EspnRosterSectionTable,
+  EspnSeasonPointsStandings,
+  TeamAvatar,
+} from "./espn-league-tables";
 
 /* -------------------------------------------------------------------------- */
 /* Main ESPN League Hub                                                       */
@@ -184,6 +201,7 @@ export function EspnLeagueHub() {
   const [error, setError] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(true);
   const [importingRoster, setImportingRoster] = useState(false);
+  const watchedPlayers = useWatchlist();
   const [actionBanner, setActionBanner] = useState<string | null>(null);
   const [statSplit, setStatSplit] = useState<EspnStatSplitKey>("season");
 
@@ -197,7 +215,7 @@ export function EspnLeagueHub() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           leagueId: cfg.leagueId.trim(),
-          seasonId: cfg.seasonId.trim() || "2027",
+          seasonId: cfg.seasonId.trim() || DEFAULT_CONFIG.seasonId,
           espnS2: cfg.isPrivate ? cfg.espnS2.trim() : undefined,
           swid: cfg.isPrivate ? cfg.swid.trim() : undefined,
         }),
@@ -212,7 +230,7 @@ export function EspnLeagueHub() {
           setShowSettings(true);
         }
         throw new Error(
-          json.error || `Failed to load league (HTTP ${res.status}).`
+          json.error || `Failed to load league (HTTP ${res.status}).`,
         );
       }
 
@@ -251,7 +269,7 @@ export function EspnLeagueHub() {
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to connect to ESPN Fantasy."
+          : "Unable to connect to ESPN Fantasy.",
       );
     } finally {
       setLoading(false);
@@ -268,17 +286,19 @@ export function EspnLeagueHub() {
       const merged: EspnFantasyConfig = {
         ...stored,
         leagueId: imported.leagueId,
-        seasonId: imported.seasonId || stored.seasonId || DEFAULT_CONFIG.seasonId,
+        seasonId:
+          imported.seasonId || stored.seasonId || DEFAULT_CONFIG.seasonId,
         selectedTeamId: imported.selectedTeamId ?? stored.selectedTeamId,
-        swid: imported.swid || stored.swid,
-        espnS2: imported.espnS2 || stored.espnS2,
-        isPrivate: Boolean(imported.espnS2 || imported.swid || stored.isPrivate),
+        swid: imported.swid ?? "",
+        espnS2: imported.espnS2 ?? "",
+        remember: false,
+        isPrivate: Boolean(imported.espnS2 || imported.swid),
       };
       saveStoredConfig(merged);
       window.history.replaceState(
         null,
         "",
-        window.location.pathname + window.location.search
+        window.location.pathname + window.location.search,
       );
       void Promise.resolve().then(() => {
         if (!active) return;
@@ -354,15 +374,19 @@ export function EspnLeagueHub() {
     return (
       league.currentMatchups.find(
         (m) =>
-          m.homeTeamId === selectedTeam.id || m.awayTeamId === selectedTeam.id
+          m.homeTeamId === selectedTeam.id || m.awayTeamId === selectedTeam.id,
       ) ?? null
     );
   }, [league, selectedTeam]);
 
   const rosterSkaterCols = useMemo<EspnStatMeta[]>(() => {
-    const gpCol: EspnStatMeta = { id: "34", abbrev: "GP", label: "Games Played" };
+    const gpCol: EspnStatMeta = {
+      id: "34",
+      abbrev: "GP",
+      label: "Games Played",
+    };
     const fromLeague = (league?.scoringCategories ?? []).filter(
-      (c) => !c.isGoalie && c.id !== "34"
+      (c) => !c.isGoalie && c.id !== "34",
     );
     if (fromLeague.length > 0) return [gpCol, ...fromLeague];
     return [
@@ -384,7 +408,7 @@ export function EspnLeagueHub() {
       isGoalie: true,
     };
     const fromLeague = (league?.scoringCategories ?? []).filter(
-      (c) => c.isGoalie && c.id !== "0"
+      (c) => c.isGoalie && c.id !== "0",
     );
     if (fromLeague.length > 0) return [gsCol, ...fromLeague];
     return [
@@ -403,34 +427,61 @@ export function EspnLeagueHub() {
     setImportingRoster(true);
     setActionBanner(null);
     try {
-      const candidates = selectedTeam.roster
-        .filter((p) => p.slotGroup !== "ir")
-        .slice(0, 24)
-        .map((p) => ({
-          fullName: p.fullName,
-          nhlTeamAbbrev: p.nhlTeamAbbrev,
-          position: p.position,
-          lineupSlot: p.lineupSlot,
-          slotGroup: p.slotGroup,
-        }));
+      const eligible = selectedTeam.roster.filter((p) => p.slotGroup !== "ir");
+      const candidates = eligible.slice(0, MAX_WATCHLIST).map((p) => ({
+        fullName: p.fullName,
+        nhlTeamAbbrev: p.nhlTeamAbbrev,
+        position: p.position,
+        lineupSlot: p.lineupSlot,
+        slotGroup: p.slotGroup,
+      }));
 
       const res = await fetch("/api/fantasy/espn/resolve-roster", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ players: candidates }),
       });
-      const json = (await res.json()) as {
-        resolved?: WatchedPlayer[];
+      if (!res.ok) throw new Error("Roster lookup failed");
+      const { resolved, unresolved } = (await res.json()) as {
+        resolved: WatchedPlayer[];
+        unresolved: string[];
       };
-      const resolved = json.resolved ?? [];
-      for (const player of resolved) {
-        addWatchedPlayer(player);
+      const preview = mergeRoster(watchedPlayers, resolved);
+      const extras = eligible.slice(MAX_WATCHLIST).map((p) => p.fullName);
+      const ir = selectedTeam.roster.length - eligible.length;
+      if (preview.added || preview.updated) {
+        const skipped = [...unresolved, ...preview.skipped, ...extras];
+        const review = [
+          `Add ${preview.added} players and update ${preview.updated} on your watchlist?`,
+          skipped.length
+            ? "Unmatched or over capacity: " + skipped.join(", ")
+            : "",
+          ir ? `Excluded ${ir} on injured reserve.` : "",
+          league?.watchlistCategories.length
+            ? "Use this league’s scoring categories."
+            : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n");
+        if (!window.confirm(review)) return;
       }
-      if (league && league.watchlistCategories.length > 0) {
+      const result = importWatchedPlayers(resolved);
+      const omitted = [...unresolved, ...result.skipped, ...extras];
+      if (
+        league &&
+        (result.added || result.updated) &&
+        league.watchlistCategories.length > 0
+      ) {
         setWatchlistCategories(league.watchlistCategories);
       }
       setActionBanner(
-        `Imported ${resolved.length} player${resolved.length === 1 ? "" : "s"} & synced ${league?.name ?? "league"} scoring weights to My Roster & Watchlist.`
+        [
+          `Added ${result.added} players and updated ${result.updated}.`,
+          omitted.length
+            ? "Unmatched or over capacity: " + omitted.join(", ") + "."
+            : "",
+          ir ? `Excluded ${ir} on injured reserve.` : "",
+        ].join(" "),
       );
     } catch {
       setActionBanner("Could not resolve NHL player IDs right now.");
@@ -457,7 +508,7 @@ export function EspnLeagueHub() {
       });
     }
     setActionBanner(
-      `Synced ${league.watchlistCategories.length} categories & point weights to My Roster & Watchlist.`
+      `Synced ${league.watchlistCategories.length} categories & point weights to My Roster & Watchlist.`,
     );
   };
 
@@ -486,7 +537,9 @@ export function EspnLeagueHub() {
             <CardDescription>
               Connect any public ESPN Fantasy Hockey league with your League ID,
               or supply your browser&apos;s `SWID` &amp; `espn_s2` cookies for a
-              private league. Credentials stay only in your browser.
+              private league. This app sends private credentials through its
+              server to ESPN when loading your league. By default, closing this
+              tab clears new private connections.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -558,6 +611,18 @@ export function EspnLeagueHub() {
                 />
               </div>
 
+              {config.isPrivate && (
+                <label className="flex gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={!!config.remember}
+                    onChange={(e) =>
+                      setConfig((c) => ({ ...c, remember: e.target.checked }))
+                    }
+                  />
+                  Remember private credentials on this device until I disconnect
+                </label>
+              )}
               {config.isPrivate && (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
@@ -634,6 +699,8 @@ export function EspnLeagueHub() {
           </CardContent>
         </Card>
       )}
+
+      {loading && !league && <ListSkeleton label="Loading fantasy league" />}
 
       {/* Connected League Experience */}
       {league && selectedTeam && (
@@ -757,8 +824,9 @@ export function EspnLeagueHub() {
                   {standingNeighbors.map((t) => {
                     const isMe = t.id === selectedTeam.id;
                     const diff =
-                      Math.round((t.totalPoints - selectedTeam.totalPoints) * 10) /
-                      10;
+                      Math.round(
+                        (t.totalPoints - selectedTeam.totalPoints) * 10,
+                      ) / 10;
                     return (
                       <button
                         key={t.id}
@@ -768,7 +836,7 @@ export function EspnLeagueHub() {
                           "flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-left transition-colors",
                           isMe
                             ? "border-primary/50 bg-primary/8"
-                            : "border-border bg-muted/25 hover:bg-muted/50"
+                            : "border-border bg-muted/25 hover:bg-muted/50",
                         )}
                       >
                         <div className="min-w-0">
@@ -782,10 +850,12 @@ export function EspnLeagueHub() {
                                   "text-[0.625rem] font-semibold tabular-nums",
                                   diff > 0
                                     ? "text-rose-600 dark:text-rose-400"
-                                    : "text-emerald-600 dark:text-emerald-400"
+                                    : "text-emerald-600 dark:text-emerald-400",
                                 )}
                               >
-                                {diff > 0 ? `+${diff.toFixed(1)} ahead` : `${Math.abs(diff).toFixed(1)} back`}
+                                {diff > 0
+                                  ? `+${diff.toFixed(1)} ahead`
+                                  : `${Math.abs(diff).toFixed(1)} back`}
                               </span>
                             )}
                           </div>
@@ -800,7 +870,7 @@ export function EspnLeagueHub() {
                                 "truncate text-xs",
                                 isMe
                                   ? "font-bold text-foreground"
-                                  : "font-medium text-foreground/90"
+                                  : "font-medium text-foreground/90",
                               )}
                             >
                               {t.name}
@@ -821,7 +891,7 @@ export function EspnLeagueHub() {
               {/* Compact Scoring Weights Strip */}
               {!league.isCategoryLeague &&
                 league.scoringCategories.some(
-                  (c) => c.pointsWeight != null
+                  (c) => c.pointsWeight != null,
                 ) && (
                   <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-3 text-[0.6875rem]">
                     <span className="font-semibold text-muted-foreground">
@@ -829,7 +899,7 @@ export function EspnLeagueHub() {
                     </span>
                     {league.scoringCategories
                       .filter(
-                        (c) => c.pointsWeight != null && c.pointsWeight !== 0
+                        (c) => c.pointsWeight != null && c.pointsWeight !== 0,
                       )
                       .map((c) => (
                         <Badge
@@ -856,8 +926,10 @@ export function EspnLeagueHub() {
           </Card>
 
           {actionBanner && (
-            <div className="flex items-center gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-              <CheckCircle2 className="size-4 shrink-0" />
+            <div
+              role="status"
+              className="rounded-lg border bg-muted px-3.5 py-2.5 text-xs font-medium text-foreground"
+            >
               <span>{actionBanner}</span>
             </div>
           )}
@@ -934,7 +1006,7 @@ export function EspnLeagueHub() {
                                 <p className="text-xl font-bold text-primary">
                                   {formatEspnStatValue(
                                     myScore,
-                                    league.isCategoryLeague ? 0 : 1
+                                    league.isCategoryLeague ? 0 : 1,
                                   )}
                                 </p>
                               </div>
@@ -948,7 +1020,7 @@ export function EspnLeagueHub() {
                                 <p className="text-xl font-bold text-foreground">
                                   {formatEspnStatValue(
                                     oppScore,
-                                    league.isCategoryLeague ? 0 : 1
+                                    league.isCategoryLeague ? 0 : 1,
                                   )}
                                 </p>
                               </div>
@@ -1003,12 +1075,12 @@ export function EspnLeagueHub() {
                                             "text-right text-xs tabular-nums",
                                             iLead
                                               ? "font-bold text-emerald-600 dark:text-emerald-400"
-                                              : "text-foreground"
+                                              : "text-foreground",
                                           )}
                                         >
                                           {formatEspnStatValue(
                                             myVal,
-                                            cat.decimals
+                                            cat.decimals,
                                           )}
                                         </TableCell>
                                         <TableCell
@@ -1016,12 +1088,12 @@ export function EspnLeagueHub() {
                                             "pr-4 text-right text-xs tabular-nums",
                                             oppLeads
                                               ? "font-bold text-rose-600 dark:text-rose-400"
-                                              : "text-muted-foreground"
+                                              : "text-muted-foreground",
                                           )}
                                         >
                                           {formatEspnStatValue(
                                             oppVal,
-                                            cat.decimals
+                                            cat.decimals,
                                           )}
                                         </TableCell>
                                       </TableRow>
@@ -1068,7 +1140,9 @@ export function EspnLeagueHub() {
                             <TableHead className="text-right">L</TableHead>
                             <TableHead className="text-right">T</TableHead>
                             <TableHead className="text-right">WIN%</TableHead>
-                            <TableHead className="pr-4 text-right">PF</TableHead>
+                            <TableHead className="pr-4 text-right">
+                              PF
+                            </TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -1080,7 +1154,7 @@ export function EspnLeagueHub() {
                                 onClick={() => handleSelectTeam(t.id)}
                                 className={cn(
                                   "cursor-pointer",
-                                  isSelected && "bg-primary/10"
+                                  isSelected && "bg-primary/10",
                                 )}
                               >
                                 <TableCell className="pl-4 text-xs font-bold tabular-nums text-muted-foreground">
@@ -1098,7 +1172,7 @@ export function EspnLeagueHub() {
                                         "text-xs",
                                         isSelected
                                           ? "font-bold text-primary"
-                                          : "font-medium text-foreground"
+                                          : "font-medium text-foreground",
                                       )}
                                     >
                                       {t.name}

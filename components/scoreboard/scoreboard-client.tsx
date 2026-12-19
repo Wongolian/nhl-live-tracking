@@ -6,10 +6,9 @@ import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { CLOSE_QUICK_VIEW_EVENT } from "@/components/layout/quick-view-event";
 import { PreGameWirePanel } from "@/components/news/pregame-wire-panel";
-import { WatchlistTonightStrip } from "@/components/watchlist/watchlist-tonight-strip";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { DATE_REGEX, scoresKey } from "@/lib/cacheKeys";
+import { MatchSkeleton } from "@/components/ui/loading-skeletons";
+import { isCalendarDate, scoresKey } from "@/lib/cacheKeys";
 import { setStoredFavoriteTeam, useFavoriteTeam } from "@/lib/favorites";
 import { jsonFetcher } from "@/lib/fetcher";
 import {
@@ -20,6 +19,7 @@ import {
 } from "@/lib/gameStatus";
 import type { NhlScoreboardResponse } from "@/lib/nhl";
 import { orderGames } from "@/lib/slate";
+import { FeaturedGames } from "./featured-games";
 import { GameCard } from "./game-card";
 import { ScoreboardToolbar, type Filter } from "./scoreboard-toolbar";
 
@@ -53,7 +53,7 @@ export function ScoreboardClient() {
   function filterBy(value: Filter) {
     change("filter", value === "all" ? undefined : value);
   }
-  const date = raw && DATE_REGEX.test(raw) ? raw : null;
+  const date = raw && isCalendarDate(raw) ? raw : null;
   const team = useFavoriteTeam();
 
   const [selected, select] = useState<number | null>(null);
@@ -104,17 +104,16 @@ export function ScoreboardClient() {
     ),
   };
   const current = filter === "favorite" && !team ? "all" : filter;
+  const captions: Record<Filter, string> = {
+    all: compact ? "Schedule" : "All Games",
+    live: "Live games",
+    upcoming: "Upcoming games",
+    final: "Final scores",
+    favorite: `${team} games`,
+  };
   const visible = orderGames(groups[current], team);
-  const index = Math.max(
-    0,
-    visible.findIndex((g) => g.id === focus),
-  );
-  const featured = visible[index];
   const follow = (code: string) =>
     setStoredFavoriteTeam(team === code ? null : code);
-  const schedule = compact
-    ? visible
-    : visible.filter((g) => g.id !== featured?.id);
   const active = games.find((game) => game.id === selected);
 
   return (
@@ -134,7 +133,6 @@ export function ScoreboardClient() {
       />
       <div className="wrap ot-layout">
         <div className="ot-games">
-          {!date && <WatchlistTonightStrip />}
           {error && (
             <div role="alert" className="flex items-center gap-3 py-5">
               {data ? "Scores may be out of date." : "Scores are unavailable."}
@@ -144,9 +142,13 @@ export function ScoreboardClient() {
             </div>
           )}
           {!data && !error && (
-            <div className="matches" aria-busy="true">
+            <div
+              className="matches"
+              aria-busy="true"
+              aria-label="Loading scores"
+            >
               {[1, 2, 3, 4].map((id) => (
-                <Skeleton key={id} className="h-60" />
+                <MatchSkeleton key={id} />
               ))}
             </div>
           )}
@@ -168,37 +170,28 @@ export function ScoreboardClient() {
               )}
             </div>
           )}
-          {featured && !compact && (
-            <GameCard
-              feature={{
-                index,
-                count: visible.length,
-                move: (by) =>
-                  change(
-                    "game",
-                    String(
-                      visible[(index + by + visible.length) % visible.length]
-                        .id,
-                    ),
-                  ),
-              }}
-              game={featured}
+          {!compact && visible.length > 0 && (
+            <FeaturedGames
+              key={date ?? "today"}
+              games={visible}
+              initialId={focus}
               favorite={team}
               follow={follow}
-              open={() => select(featured.id)}
+              open={select}
+              onNavigate={(id) => change("game", String(id))}
+              quickViewOpen={Boolean(active)}
             />
           )}
-          {schedule.length > 0 && (
+          {visible.length > 0 && (
             <h2 className="ot-caption">
-              {compact ? "Schedule" : "Other games"}{" "}
-              <span>{schedule.length}</span>
+              {captions[current]} <span>{visible.length}</span>
             </h2>
           )}
           <div
             className={compact ? "ot-list dense" : "ot-list"}
             data-count={visible.length}
           >
-            {schedule.map((game) => (
+            {visible.map((game) => (
               <GameCard
                 key={game.id}
                 game={game}
@@ -209,7 +202,7 @@ export function ScoreboardClient() {
             ))}
           </div>
         </div>
-        <PreGameWirePanel />
+        <PreGameWirePanel showWatchlist={!date} />
         {active && (
           <QuickView
             gameId={active.id}
