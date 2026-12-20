@@ -135,7 +135,7 @@ async function safeEdgeFetch<T>(url: string): Promise<T | null> {
 }
 
 export async function fetchSkaterEdgeDeep(
-  playerId: string
+  playerId: string,
 ): Promise<SkaterEdgeDeepPayload> {
   "use cache";
 
@@ -146,25 +146,31 @@ export async function fetchSkaterEdgeDeep(
   const [speedDetail, shotSpeedDetail, zoneTimeDetail, shotLocationDetail] =
     await Promise.all([
       safeEdgeFetch<SkaterEdgeDeepPayload["speedDetail"]>(
-        `${NHL_API_BASE}/edge/skater-skating-speed-detail/${playerId}/now`
+        `${NHL_API_BASE}/edge/skater-skating-speed-detail/${playerId}/now`,
       ),
       safeEdgeFetch<SkaterEdgeDeepPayload["shotSpeedDetail"]>(
-        `${NHL_API_BASE}/edge/skater-shot-speed-detail/${playerId}/now`
+        `${NHL_API_BASE}/edge/skater-shot-speed-detail/${playerId}/now`,
       ),
       safeEdgeFetch<SkaterEdgeDeepPayload["zoneTimeDetail"]>(
-        `${NHL_API_BASE}/edge/skater-zone-time/${playerId}/now`
+        `${NHL_API_BASE}/edge/skater-zone-time/${playerId}/now`,
       ),
       safeEdgeFetch<SkaterEdgeDeepPayload["shotLocationDetail"]>(
-        `${NHL_API_BASE}/edge/skater-shot-location-detail/${playerId}/now`
+        `${NHL_API_BASE}/edge/skater-shot-location-detail/${playerId}/now`,
       ),
     ]);
 
-  cacheLife("leagueData");
+  if (
+    [speedDetail, shotSpeedDetail, zoneTimeDetail, shotLocationDetail].every(
+      Boolean,
+    )
+  )
+    cacheLife("leagueData");
+  else cacheLife("liveScores");
   return { speedDetail, shotSpeedDetail, zoneTimeDetail, shotLocationDetail };
 }
 
 export async function fetchGoalieEdgeDeep(
-  playerId: string
+  playerId: string,
 ): Promise<GoalieEdgeDeepPayload> {
   "use cache";
 
@@ -175,22 +181,24 @@ export async function fetchGoalieEdgeDeep(
   const [fiveOnFiveDetail, shotLocationDetail, savePctgDetail] =
     await Promise.all([
       safeEdgeFetch<GoalieEdgeDeepPayload["fiveOnFiveDetail"]>(
-        `${NHL_API_BASE}/edge/goalie-5v5-detail/${playerId}/now`
+        `${NHL_API_BASE}/edge/goalie-5v5-detail/${playerId}/now`,
       ),
       safeEdgeFetch<GoalieEdgeDeepPayload["shotLocationDetail"]>(
-        `${NHL_API_BASE}/edge/goalie-shot-location-detail/${playerId}/now`
+        `${NHL_API_BASE}/edge/goalie-shot-location-detail/${playerId}/now`,
       ),
       safeEdgeFetch<GoalieEdgeDeepPayload["savePctgDetail"]>(
-        `${NHL_API_BASE}/edge/goalie-save-percentage-detail/${playerId}/now`
+        `${NHL_API_BASE}/edge/goalie-save-percentage-detail/${playerId}/now`,
       ),
     ]);
 
-  cacheLife("leagueData");
+  if ([fiveOnFiveDetail, shotLocationDetail, savePctgDetail].every(Boolean))
+    cacheLife("leagueData");
+  else cacheLife("liveScores");
   return { fiveOnFiveDetail, shotLocationDetail, savePctgDetail };
 }
 
 export async function fetchTeamEdgeDeep(
-  teamId: number
+  teamId: number,
 ): Promise<TeamEdgeDeepPayload | null> {
   "use cache";
 
@@ -202,19 +210,25 @@ export async function fetchTeamEdgeDeep(
   const [speedDetail, shotSpeedDetail, zoneTimeDetail, shotLocationDetail] =
     await Promise.all([
       safeEdgeFetch<TeamEdgeDeepPayload["speedDetail"]>(
-        `${NHL_API_BASE}/edge/team-skating-speed-detail/${teamId}/now`
+        `${NHL_API_BASE}/edge/team-skating-speed-detail/${teamId}/now`,
       ),
       safeEdgeFetch<TeamEdgeDeepPayload["shotSpeedDetail"]>(
-        `${NHL_API_BASE}/edge/team-shot-speed-detail/${teamId}/now`
+        `${NHL_API_BASE}/edge/team-shot-speed-detail/${teamId}/now`,
       ),
       safeEdgeFetch<TeamEdgeDeepPayload["zoneTimeDetail"]>(
-        `${NHL_API_BASE}/edge/team-zone-time-details/${teamId}/now`
+        `${NHL_API_BASE}/edge/team-zone-time-details/${teamId}/now`,
       ),
       safeEdgeFetch<TeamEdgeDeepPayload["shotLocationDetail"]>(
-        `${NHL_API_BASE}/edge/team-shot-location-detail/${teamId}/now`
+        `${NHL_API_BASE}/edge/team-shot-location-detail/${teamId}/now`,
       ),
     ]);
 
-  cacheLife("leagueData");
+  if (
+    [speedDetail, shotSpeedDetail, zoneTimeDetail, shotLocationDetail].every(
+      Boolean,
+    )
+  )
+    cacheLife("leagueData");
+  else cacheLife("liveScores");
   return { speedDetail, shotSpeedDetail, zoneTimeDetail, shotLocationDetail };
 }

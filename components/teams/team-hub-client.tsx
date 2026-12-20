@@ -78,7 +78,6 @@ import {
 } from "@/lib/schedule-strength";
 import type { EspnInjuryItem } from "@/lib/espn/nhl";
 import type {
-  EdgeTeamDetail,
   NhlClubRosterResponse,
   NhlClubScheduleResponse,
   NhlClubSkaterStat,
@@ -87,7 +86,6 @@ import type {
   NhlRosterPlayer,
   NhlScheduleGame,
   NhlStandingsTeam,
-  TeamLeagueAnalytics,
 } from "@/lib/nhl";
 import { getTeamBarColor, getTeamLogoUrl, type NhlTeam } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
@@ -332,24 +330,20 @@ export function TeamHubClient({
   team,
   standing,
   allStandings = [],
-  teamEdge = null,
   injuries = [],
   clubStats,
   roster,
   schedule,
   availableSeasons = [],
-  teamAnalytics = null,
 }: {
   team: NhlTeam;
   standing: NhlStandingsTeam | null;
   allStandings?: NhlStandingsTeam[];
-  teamEdge?: EdgeTeamDetail | null;
   injuries?: EspnInjuryItem[];
   clubStats: NhlClubStatsResponse | null;
   roster: NhlClubRosterResponse | null;
   schedule: NhlClubScheduleResponse | null;
   availableSeasons?: NhlClubStatsSeasonEntry[];
-  teamAnalytics?: TeamLeagueAnalytics | null;
 }) {
   const isDark = useIsDarkTheme();
   const favoriteTeam = useFavoriteTeam();
@@ -702,8 +696,6 @@ export function TeamHubClient({
           <TeamEdgePanel
             team={team}
             standing={standing}
-            teamEdge={teamEdge}
-            teamAnalytics={teamAnalytics}
             scheduleGames={schedule?.games ?? []}
             allStandings={allStandings}
           />

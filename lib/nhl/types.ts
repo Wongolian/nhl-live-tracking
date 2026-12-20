@@ -683,6 +683,8 @@ export interface NhlPlayerDraftDetails {
   round?: number;
   pickInRound?: number;
   overallPick?: number;
+  draftedFromTeam?: NhlLocalizedString;
+  draftedFromLeagueAbbrev?: NhlLocalizedString;
 }
 
 export interface NhlPlayerStatLine {
@@ -723,6 +725,9 @@ export interface NhlPlayerSeasonTotal extends NhlPlayerStatLine {
 }
 
 export interface NhlPlayerGameLogEntry {
+  teamScore?: number;
+  opponentScore?: number;
+  periodType?: string;
   gameId: number;
   gameDate: string;
   teamAbbrev?: string;
@@ -746,11 +751,21 @@ export interface NhlPlayerGameLogEntry {
 }
 
 export interface NhlPlayerAward {
+  logos?: { light?: string; dark?: string };
+  years?: number[];
+  description?: string;
   trophy?: NhlLocalizedString;
   seasons?: { seasonId?: number }[];
 }
 
 export interface NhlPlayerLandingResponse {
+  isCaptain?: boolean;
+  hasEdgeStats?: boolean;
+  biography?: string;
+  age?: number;
+  ranks?: Partial<Record<keyof NhlPlayerStatLine, string>>;
+  careerRanks?: Partial<Record<keyof NhlPlayerStatLine, string>>;
+  recentTotals?: NhlPlayerStatLine & { record?: string; saves?: number };
   playerId: number;
   isActive?: boolean;
   currentTeamId?: number;

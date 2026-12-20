@@ -1,3 +1,4 @@
+import { mapLimited } from "@/lib/parallel";
 import { NextRequest, NextResponse } from "next/server";
 import { PLAYER_ID_REGEX } from "@/lib/cacheKeys";
 import {
@@ -70,11 +71,12 @@ export interface WatchlistTonightItem {
 export interface WatchlistTonightResponse {
   date: string | null;
   items: WatchlistTonightItem[];
+  missingIds?: string[];
 }
 
 function findSkaterInBoxscore(
   box: NhlBoxscoreResponse | null,
-  playerId: number
+  playerId: number,
 ): NhlBoxscoreSkater | null {
   if (!box?.playerByGameStats) return null;
   const groups = [
@@ -88,7 +90,7 @@ function findSkaterInBoxscore(
 
 function findGoalieInBoxscore(
   box: NhlBoxscoreResponse | null,
-  playerId: number
+  playerId: number,
 ): NhlBoxscoreGoalie | null {
   if (!box?.playerByGameStats) return null;
   const groups = [
@@ -117,8 +119,8 @@ export async function GET(request: NextRequest) {
       idsParam
         .split(",")
         .map((s) => s.trim())
-        .filter((s) => PLAYER_ID_REGEX.test(s))
-    )
+        .filter((s) => PLAYER_ID_REGEX.test(s)),
+    ),
   )
     .sort()
     .slice(0, 24);
@@ -132,10 +134,8 @@ export async function GET(request: NextRequest) {
 
   try {
     const [scores, landings] = await Promise.all([
-      fetchNhlScores(null).catch(() => null),
-      Promise.all(
-        ids.map((id) => fetchNhlPlayerLanding(id).catch(() => null))
-      ),
+      fetchNhlScores(null),
+      mapLimited(ids, 6, (id) => fetchNhlPlayerLanding(id, "watchlist").catch(() => null)),
     ]);
 
     const gamesByTeam = new Map<string, NhlScoreboardGame>();
@@ -161,26 +161,22 @@ export async function GET(request: NextRequest) {
       Map<number, PlayerGameSpecialStats>
     >();
     const gamesById = new Map<number, NhlScoreboardGame>(
-      (scores?.games ?? []).map((g) => [g.id, g])
+      (scores?.games ?? []).map((g) => [g.id, g]),
     );
 
-    await Promise.all(
-      Array.from(neededGameIds).map(async (gid) => {
-        const details = await fetchNhlGameDetails(String(gid)).catch(
-          () => null
-        );
-        gameDetailsMap.set(gid, details);
-        const sg = gamesById.get(gid);
-        specialStatsByGame.set(
-          gid,
-          deriveSpecialTeamsAndGwg(
-            details?.landing,
-            sg?.awayTeam.score,
-            sg?.homeTeam.score
-          )
-        );
-      })
-    );
+    await mapLimited(Array.from(neededGameIds), 3, async (gid) => {
+      const details = await fetchNhlGameDetails(String(gid)).catch(() => null);
+      gameDetailsMap.set(gid, details);
+      const sg = gamesById.get(gid);
+      specialStatsByGame.set(
+        gid,
+        deriveSpecialTeamsAndGwg(
+          details?.landing,
+          sg?.awayTeam.score,
+          sg?.homeTeam.score,
+        ),
+      );
+    });
 
     const items: WatchlistTonightItem[] = [];
 
@@ -194,19 +190,23 @@ export async function GET(request: NextRequest) {
       }`.trim();
 
       const cur = landing.featuredStats?.regularSeason?.subSeason;
-      const seasonSummary = isGoalie
-        ? `${cur?.wins ?? 0}-${cur?.losses ?? 0}-${cur?.otLosses ?? 0} • ${
-            cur?.savePctg != null
-              ? `.${Math.round(cur.savePctg * 1000)
-                  .toString()
-                  .padStart(3, "0")}`
-              : "—"
-          } SV%`
-        : `${cur?.gamesPlayed ?? 0} GP • ${cur?.goals ?? 0}G ${
-            cur?.assists ?? 0
-          }A ${cur?.points ?? 0}P`;
+      const seasonSummary = !cur
+        ? "Season stats unavailable"
+        : isGoalie
+          ? `${cur?.wins ?? 0}-${cur?.losses ?? 0}-${cur?.otLosses ?? 0} • ${
+              cur?.savePctg != null
+                ? `.${Math.round(cur.savePctg * 1000)
+                    .toString()
+                    .padStart(3, "0")}`
+                : "—"
+            } SV%`
+          : `${cur?.gamesPlayed ?? 0} GP • ${cur?.goals ?? 0}G ${
+              cur?.assists ?? 0
+            }A ${cur?.points ?? 0}P`;
 
-      const matchedGame = teamAbbrev ? gamesByTeam.get(teamAbbrev) ?? null : null;
+      const matchedGame = teamAbbrev
+        ? (gamesByTeam.get(teamAbbrev) ?? null)
+        : null;
       let gameInfo: WatchlistTonightGame | null = null;
       let skaterTonight: WatchlistSkaterTonight | null = null;
       let goalieTonight: WatchlistGoalieTonight | null = null;
@@ -272,7 +272,7 @@ export async function GET(request: NextRequest) {
               const ppa = special?.ppa ?? 0;
               const ppp = Math.max(
                 special?.ppp ?? 0,
-                sStat.powerPlayGoals ?? 0
+                sStat.powerPlayGoals ?? 0,
               );
               skaterTonight = {
                 goals: sStat.goals ?? 0,
@@ -313,19 +313,20 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         date: scores?.currentDate ?? null,
+        missingIds: ids.filter((_, i) => !landings[i]),
         items,
       } satisfies WatchlistTonightResponse,
       {
         headers: {
-          "Cache-Control": "public, s-maxage=15, stale-while-revalidate=45",
+          "Cache-Control": landings.some(p => !p) ? "no-store" : "public, s-maxage=15, stale-while-revalidate=45",
         },
-      }
+      },
     );
   } catch (err) {
     console.error("Error in /api/watchlist/tonight:", err);
     return NextResponse.json(
       { error: "Failed to load tonight's watchlist stats." },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

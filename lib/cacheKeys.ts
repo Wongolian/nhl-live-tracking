@@ -4,7 +4,17 @@ export const GAME_ID_REGEX = /^\d{10}$/;
 export const PLAYER_ID_REGEX = /^\d{5,9}$/;
 export const TEAM_ABBREV_REGEX = /^[A-Z]{3}$/;
 export const SEASON_ID_REGEX = /^\d{8}$/;
-export const MONTH_REGEX = /^\d{4}-\d{2}$/;
+export const MONTH_REGEX = /^\d{4}-(?:0[1-9]|1[0-2])$/;
+export function isCalendarDate(value: string) {
+  if (!DATE_REGEX.test(value)) return false;
+  const day = new Date(value + "T00:00:00Z");
+  return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value;
+}
+
+// A full day of margin keeps late games in North America on short caching.
+export function isHistoricalDay(day: string) {
+  return day < new Date(Date.now() - 86400000).toISOString().slice(0,10);
+}
 
 export const SCORES_API_PREFIX = "/api/scores";
 

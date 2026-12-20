@@ -57,7 +57,7 @@ import { getDefaultEspnSeasonYear } from "@/lib/schedule-strength";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
 import {
-  addWatchedPlayer,
+  importWatchedPlayers,
   setLeagueScoringProfile,
   setWatchlistCategories,
   type WatchedPlayer,
@@ -419,18 +419,19 @@ export function EspnLeagueHub() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ players: candidates }),
       });
-      const json = (await res.json()) as {
-        resolved?: WatchedPlayer[];
+      if (!res.ok) throw new Error("Roster resolution failed");
+      const { resolved, unresolved } = (await res.json()) as {
+        resolved: WatchedPlayer[];
+        unresolved: string[];
       };
-      const resolved = json.resolved ?? [];
-      for (const player of resolved) {
-        addWatchedPlayer(player);
-      }
+      const { added, updated, skipped } = importWatchedPlayers(resolved);
+      const missed = [...unresolved, ...skipped];
       if (league && league.watchlistCategories.length > 0) {
         setWatchlistCategories(league.watchlistCategories);
       }
       setActionBanner(
-        `Imported ${resolved.length} player${resolved.length === 1 ? "" : "s"} & synced ${league?.name ?? "league"} scoring weights to My Roster & Watchlist.`
+        "Added " + added + " and updated " + updated + " players." +
+          (missed.length ? " Could not import " + missed.join(", ") + "." : "")
       );
     } catch {
       setActionBanner("Could not resolve NHL player IDs right now.");

@@ -200,6 +200,23 @@ https://api-web.nhle.com/
 
 ### Players
 
+#### Player profiles (v2)
+
+The site fetches these GET endpoints in parallel under `https://api-web.nhle.com/v2/player/{player}`.
+
+| Path | Data |
+| --- | --- |
+| `/header` | Identity, team, captain status and EDGE availability |
+| `/bio` | Vitals, draft, biography and awards |
+| `/player-stats` | Ranked stat lines, recent form, season history and career totals |
+| `/game-log/now` | Current game log with home and away scores |
+
+The full game log uses `id` while `last5.games` uses `gameId`. Use `homeRoadFlag` to identify the player's team for each game. The adapter in `lib/nhl/player-v2.ts` normalizes the responses. The v1 landing and game log routes below provide fallbacks.
+
+#### Advanced player reports
+
+Skater and goalie reports use `https://api.nhle.com/stats/rest/en/{role}/{report}`. The site sets `isAggregate=false`, `isGame=false`, an ascending JSON sort by player ID, and paginated `start` and `limit` values. The filter order matters. For the 2026–27 regular season, use `gameTypeId=2 and seasonId<=20262027 and seasonId>=20262027`. For player reports, place `skaterFullName likeIgnoreCase "%Connor McDavid%"` after the season range, or `goalieFullName likeIgnoreCase "%Connor Hellebuyck%"` before the range and after the game type. The server verifies each returned player ID and falls back to sorted league pages when the name filter cannot identify the full history. The advanced route accepts `section=standard` or `section=analytics`. Omitting `section` returns both sets of reports. See `lib/nhl/player-reports.ts`.
+
 #### Get Game Log
 - **Endpoint**: `/v1/player/{player}/game-log/{season}/{game-type}`
 - **Method**: GET

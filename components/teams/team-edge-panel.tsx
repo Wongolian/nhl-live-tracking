@@ -78,15 +78,11 @@ function overlayCaption(
 export function TeamEdgePanel({
   team,
   standing,
-  teamEdge,
-  teamAnalytics = null,
   scheduleGames,
   allStandings,
 }: {
   team: NhlTeam;
   standing: NhlStandingsTeam | null;
-  teamEdge: EdgeTeamDetail | null;
-  teamAnalytics?: TeamLeagueAnalytics | null;
   scheduleGames: NhlScheduleGame[];
   allStandings: NhlStandingsTeam[];
 }) {
@@ -98,11 +94,17 @@ export function TeamEdgePanel({
   const distUnit = isMetric ? "km" : "mi";
 
   const { data: edgeDeep, isLoading: edgeDeepLoading } =
-    useSWR<TeamEdgeDeepPayload>(teamEdgeDeepKey(team.abbrev), jsonFetcher, {
+    useSWR<TeamEdgeDeepPayload & {
+      teamEdge: EdgeTeamDetail | null;
+      teamAnalytics: TeamLeagueAnalytics | null;
+    }>(teamEdgeDeepKey(team.abbrev), jsonFetcher, {
       revalidateOnFocus: false,
       dedupingInterval: 60000,
     });
 
+  if (edgeDeepLoading && !edgeDeep) return <Skeleton className="h-64 w-full rounded-2xl" />;
+  const teamEdge = edgeDeep?.teamEdge;
+  const teamAnalytics = edgeDeep?.teamAnalytics ?? null;
   const pace = calculatePointsPace(standing?.points, standing?.gamesPlayed);
   const sos = calculateRemainingScheduleStrength(
     team.abbrev,
@@ -526,10 +528,7 @@ export function TeamEdgePanel({
       <TeamAnalyticsPanel analytics={teamAnalytics} teamColor={teamBarColor} />
 
       {/* Deep Team EDGE Breakdowns */}
-      {edgeDeepLoading ? (
-        <Skeleton className="h-64 w-full rounded-2xl" />
-      ) : (
-        edgeDeep && (
+      {edgeDeep && (
           <div className="space-y-5">
             {edgeDeep.zoneTimeDetail?.zoneTimeDetails &&
               edgeDeep.zoneTimeDetail.zoneTimeDetails.length > 0 && (
@@ -694,7 +693,6 @@ export function TeamEdgePanel({
                 )}
             </div>
           </div>
-        )
       )}
     </div>
   );

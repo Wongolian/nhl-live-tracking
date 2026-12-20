@@ -52,6 +52,38 @@ export function toggleWatchedPlayer(player: WatchedPlayer): boolean {
   return true;
 }
 
+export function mergeRoster(
+  current: WatchedPlayer[],
+  incoming: WatchedPlayer[],
+) {
+  const players = new Map(current.map((p) => [p.id, p]));
+  const skipped: string[] = [];
+  const added = new Set<string>();
+  const updated = new Set<string>();
+  for (const player of incoming) {
+    const previous = players.get(player.id);
+    if (!previous && players.size >= MAX_WATCHLIST) {
+      skipped.push(player.name);
+      continue;
+    }
+    if (!previous) added.add(player.id);
+    else if (!added.has(player.id)) updated.add(player.id);
+    players.set(player.id, { ...previous, ...player });
+  }
+  return {
+    players: [...players.values()],
+    added: added.size,
+    updated: updated.size,
+    skipped,
+  };
+}
+
+export function importWatchedPlayers(incoming: WatchedPlayer[]) {
+  const result = mergeRoster(watchlistStore.getSnapshot(), incoming);
+  if (result.added || result.updated) watchlistStore.set(result.players);
+  return result;
+}
+
 export function addWatchedPlayer(player: WatchedPlayer): void {
   const current = watchlistStore.getSnapshot();
   const existingIdx = current.findIndex((p) => p.id === player.id);

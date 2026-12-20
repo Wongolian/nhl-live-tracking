@@ -139,13 +139,9 @@ const LOCATION_ORDER = ["high", "mid", "long", "all"];
 export function PlayerEdgePanel({
   playerId,
   isGoalie,
-  skaterEdge,
-  goalieEdge,
 }: {
   playerId?: number;
   isGoalie: boolean;
-  skaterEdge: EdgeSkaterDetail | null;
-  goalieEdge: EdgeGoalieDetail | null;
 }) {
   const unit = useUnitSystem();
   const isMetric = unit === "metric";
@@ -153,12 +149,16 @@ export function PlayerEdgePanel({
 
   const { data: deepResp, isLoading: deepLoading } = useSWR<{
     position: "skater" | "goalie";
-    data: SkaterEdgeDeepPayload | GoalieEdgeDeepPayload;
+    data: SkaterEdgeDeepPayload | GoalieEdgeDeepPayload | null;
+    skaterEdge: EdgeSkaterDetail | null;
+    goalieEdge: EdgeGoalieDetail | null;
   }>(
     playerId ? playerEdgeDeepKey(playerId, isGoalie ? "goalie" : "skater") : null,
     jsonFetcher,
     { revalidateOnFocus: false, dedupingInterval: 60000 }
   );
+  const { skaterEdge, goalieEdge } = deepResp ?? {};
+  if (deepLoading && !deepResp) return <Skeleton className="h-56 w-full rounded-xl" />;
   if (isGoalie) {
     if (!goalieEdge || (!goalieEdge.stats && !goalieEdge.shotLocationSummary?.length)) {
       return (
@@ -304,14 +304,10 @@ export function PlayerEdgePanel({
         )}
 
         {/* Goalie Deep EDGE Breakdown */}
-        {deepLoading ? (
-          <Skeleton className="h-48 w-full rounded-xl" />
-        ) : (
-          deepResp?.position === "goalie" && (
-            <GoalieDeepEdgeSection
-              deep={deepResp.data as GoalieEdgeDeepPayload}
-            />
-          )
+        {deepResp?.data && deepResp.position === "goalie" && (
+          <GoalieDeepEdgeSection
+            deep={deepResp.data as GoalieEdgeDeepPayload}
+          />
         )}
       </div>
     );
@@ -592,16 +588,12 @@ export function PlayerEdgePanel({
       )}
 
       {/* Skater Deep EDGE Breakdown */}
-      {deepLoading ? (
-        <Skeleton className="h-56 w-full rounded-xl" />
-      ) : (
-        deepResp?.position === "skater" && (
-          <SkaterDeepEdgeSection
-            deep={deepResp.data as SkaterEdgeDeepPayload}
-            isMetric={isMetric}
-            speedUnit={speedUnit}
-          />
-        )
+      {deepResp?.data && deepResp.position === "skater" && (
+        <SkaterDeepEdgeSection
+          deep={deepResp.data as SkaterEdgeDeepPayload}
+          isMetric={isMetric}
+          speedUnit={speedUnit}
+        />
       )}
     </div>
   );

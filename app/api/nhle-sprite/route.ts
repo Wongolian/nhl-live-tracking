@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/nhl/client";
 import { NextRequest, NextResponse } from "next/server";
 
 const ALLOWED_HOST = "wsr.nhle.com";
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const upstream = await fetch(parsed.toString(), {
+    const upstream = await fetchWithTimeout(parsed.toString(), {
       method: "GET",
       headers: {
         "User-Agent":

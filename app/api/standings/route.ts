@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { DATE_REGEX } from "@/lib/cacheKeys";
+import { isCalendarDate, isHistoricalDay } from "@/lib/cacheKeys";
 import {
   COMPLETED_CACHE_CONTROL,
   fetchNhlStandings,
@@ -9,7 +9,7 @@ import {
 export async function GET(request: NextRequest) {
   const date = request.nextUrl.searchParams.get("date");
 
-  if (date && !DATE_REGEX.test(date)) {
+  if (date && !isCalendarDate(date)) {
     return NextResponse.json(
       { error: "Invalid date format. Expected YYYY-MM-DD." },
       { status: 400 }
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
     const data = await fetchNhlStandings(date);
     return NextResponse.json(data, {
       headers: {
-        "Cache-Control": date
+        "Cache-Control": date && isHistoricalDay(date)
           ? COMPLETED_CACHE_CONTROL
           : "public, s-maxage=120, stale-while-revalidate=300",
       },

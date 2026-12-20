@@ -1081,26 +1081,20 @@ export function PlayerAdvancedStats({
   playerId,
   isGoalie,
   section,
-  initialRegularSeason,
 }: {
   playerId: number;
   isGoalie: boolean;
   section: "standard" | "analytics";
-  initialRegularSeason: PlayerAdvancedStatsPayload | null;
 }) {
   const [gameType, setGameType] = useState<2 | 3>(2);
 
   const roleParam = isGoalie ? "G" : "S";
-  const key = `${playerAdvancedKey(playerId, gameType)}&role=${roleParam}`;
+  const key = `${playerAdvancedKey(playerId, gameType)}&role=${roleParam}&section=${section}`;
 
   const { data, isLoading } = useSWR<PlayerAdvancedStatsPayload>(
     key,
     jsonFetcher,
     {
-      fallbackData:
-        gameType === 2 && initialRegularSeason
-          ? initialRegularSeason
-          : undefined,
       revalidateOnFocus: false,
       dedupingInterval: 60000,
     }

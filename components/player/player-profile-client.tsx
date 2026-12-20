@@ -30,11 +30,8 @@ import {
   formatSeasonLabel,
 } from "@/lib/formatters";
 import type {
-  EdgeGoalieDetail,
-  EdgeSkaterDetail,
   NhlPlayerGameLogEntry,
   NhlPlayerLandingResponse,
-  PlayerAdvancedStatsPayload,
 } from "@/lib/nhl";
 import {
   NHL_REGULAR_SEASON_GAMES,
@@ -79,15 +76,9 @@ const PlayerGameLog = dynamic(
 export function PlayerProfileClient({
   player,
   gameLog,
-  initialAdvancedStats,
-  skaterEdge,
-  goalieEdge,
 }: {
   player: NhlPlayerLandingResponse;
   gameLog: NhlPlayerGameLogEntry[];
-  initialAdvancedStats: PlayerAdvancedStatsPayload | null;
-  skaterEdge: EdgeSkaterDetail | null;
-  goalieEdge: EdgeGoalieDetail | null;
 }) {
   const isDark = useIsDarkTheme();
   const unit = useUnitSystem();
@@ -478,7 +469,6 @@ export function PlayerProfileClient({
             playerId={player.playerId}
             isGoalie={isGoalie}
             section="standard"
-            initialRegularSeason={initialAdvancedStats}
           />
         </TabsContent>
 
@@ -487,16 +477,13 @@ export function PlayerProfileClient({
             playerId={player.playerId}
             isGoalie={isGoalie}
             section="analytics"
-            initialRegularSeason={initialAdvancedStats}
           />
         </TabsContent>
 
         <TabsContent value="edge">
           <PlayerEdgePanel
-            playerId={player.playerId}
+            playerId={player.hasEdgeStats === false ? undefined : player.playerId}
             isGoalie={isGoalie}
-            skaterEdge={skaterEdge}
-            goalieEdge={goalieEdge}
           />
         </TabsContent>
       </Tabs>

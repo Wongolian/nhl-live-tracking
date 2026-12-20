@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { LeadersClient } from "@/components/leaders/leaders-client";
@@ -28,12 +29,14 @@ function LeadersFallback() {
 }
 
 async function LeadersLoader() {
+  await connection();
   const [skaters, goalies] = await Promise.all([
-    fetchNhlSkaterLeaders(15),
-    fetchNhlGoalieLeaders(15),
+    fetchNhlSkaterLeaders(15).catch(() => null),
+    fetchNhlGoalieLeaders(15).catch(() => null),
   ]);
 
-  return <LeadersClient skaters={skaters} goalies={goalies} />;
+  if (!skaters && !goalies) throw new Error("NHL rankings are unavailable.");
+  return <LeadersClient skaters={skaters ?? {}} goalies={goalies ?? {}} />;
 }
 
 export default function LeadersPage() {

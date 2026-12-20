@@ -72,7 +72,7 @@ export function WidgetFantasyView({
   const useInternalSync = syncedProp === undefined && syncingProp === undefined;
   const { data: fetchedSynced, isLoading: fetchedSyncing } =
     useSWR<WidgetSyncPayload>(
-      useInternalSync ? getWidgetSyncUrl(effectiveSyncKey) : null,
+      useInternalSync && effectiveSyncKey ? getWidgetSyncUrl(effectiveSyncKey) : null,
       jsonFetcher,
       {
         refreshInterval: 30000,

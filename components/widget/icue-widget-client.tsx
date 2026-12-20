@@ -211,7 +211,7 @@ export function IcueWidgetClient() {
   const effectiveSyncKey = urlSyncKey ?? storedSyncKey;
 
   const { data: syncedWidget, isLoading: syncingWidget } =
-    useSWR<WidgetSyncPayload>(getWidgetSyncUrl(effectiveSyncKey), jsonFetcher, {
+    useSWR<WidgetSyncPayload>(effectiveSyncKey ? getWidgetSyncUrl(effectiveSyncKey) : null, jsonFetcher, {
       refreshInterval: viewMode === "fantasy" ? 30000 : 60000,
       revalidateOnFocus: true,
     });

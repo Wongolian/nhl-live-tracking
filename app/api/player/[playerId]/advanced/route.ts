@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { PLAYER_ID_REGEX } from "@/lib/cacheKeys";
 import {
-  fetchNhlPlayerLanding,
+  fetchNhlPlayerHeader,
   fetchPlayerAdvancedStats,
   LIVE_CACHE_CONTROL,
   NhlApiError,
@@ -9,7 +9,7 @@ import {
 
 export async function GET(
   request: NextRequest,
-  context: RouteContext<"/api/player/[playerId]/advanced">
+  context: RouteContext<"/api/player/[playerId]/advanced">,
 ) {
   const { playerId } = await context.params;
   if (!PLAYER_ID_REGEX.test(playerId)) {
@@ -18,19 +18,42 @@ export async function GET(
 
   const rawGameType = request.nextUrl.searchParams.get("gameType");
   const gameType: 2 | 3 = rawGameType === "3" ? 3 : 2;
+  const requested = request.nextUrl.searchParams.get("section");
+  const section =
+    requested === "standard" || requested === "analytics" ? requested : "all";
   const roleParam = request.nextUrl.searchParams.get("role");
 
   try {
+    if (
+      (roleParam !== null && !["G", "S"].includes(roleParam)) ||
+      (requested !== null &&
+        !["all", "standard", "analytics"].includes(requested)) ||
+      (rawGameType !== null && !["2", "3"].includes(rawGameType))
+    ) {
+      return NextResponse.json(
+        { error: "Invalid report options." },
+        { status: 400 },
+      );
+    }
     let isGoalie = roleParam === "G";
     if (!roleParam) {
-      const landing = await fetchNhlPlayerLanding(playerId);
+      const landing = await fetchNhlPlayerHeader(playerId);
       isGoalie = landing?.position === "G";
     }
 
-    const data = await fetchPlayerAdvancedStats(playerId, isGoalie, gameType);
+    const data = await fetchPlayerAdvancedStats(
+      playerId,
+      isGoalie,
+      gameType,
+      section,
+    );
     return NextResponse.json(data, {
       headers: {
-        "Cache-Control": LIVE_CACHE_CONTROL,
+        "Cache-Control": data.unavailable?.length
+          ? "no-store"
+          : data.skaterSeasons.length || data.goalieSeasons.length
+            ? "public, max-age=60, stale-while-revalidate=60, stale-if-error=600"
+            : LIVE_CACHE_CONTROL,
       },
     });
   } catch (err) {

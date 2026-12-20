@@ -6,11 +6,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DirectionalTransition } from "@/components/ui/view-transition-wrappers";
 import { PLAYER_ID_REGEX } from "@/lib/cacheKeys";
 import {
-  fetchEdgeGoalieDetail,
-  fetchEdgeSkaterDetail,
   fetchNhlPlayerGameLog,
   fetchNhlPlayerLanding,
-  fetchPlayerAdvancedStats,
+  fetchNhlPlayerHeader,
 } from "@/lib/nhl";
 
 interface PlayerRouteProps {
@@ -26,7 +24,7 @@ export async function generateMetadata({
   }
 
   try {
-    const player = await fetchNhlPlayerLanding(playerId);
+    const player = await fetchNhlPlayerHeader(playerId);
     if (player) {
       const name = `${player.firstName?.default ?? ""} ${
         player.lastName?.default ?? ""
@@ -62,27 +60,17 @@ async function PlayerLoader({ params }: PlayerRouteProps) {
 
   // Start game log in parallel with landing since it does not depend on player.position.
   const gameLogPromise = fetchNhlPlayerGameLog(playerId).catch(() => null);
-  const player = await fetchNhlPlayerLanding(playerId).catch(() => null);
+  const player = await fetchNhlPlayerLanding(playerId);
   if (!player) {
     notFound();
   }
 
-  const isGoalie = player.position === "G";
-
-  const [gameLogRes, advancedStats, skaterEdge, goalieEdge] = await Promise.all([
-    gameLogPromise,
-    fetchPlayerAdvancedStats(playerId, isGoalie, 2).catch(() => null),
-    !isGoalie ? fetchEdgeSkaterDetail(playerId).catch(() => null) : Promise.resolve(null),
-    isGoalie ? fetchEdgeGoalieDetail(playerId).catch(() => null) : Promise.resolve(null),
-  ]);
+  const gameLogRes = await gameLogPromise;
 
   return (
     <PlayerProfileClient
       player={player}
       gameLog={gameLogRes?.gameLog ?? []}
-      initialAdvancedStats={advancedStats}
-      skaterEdge={skaterEdge}
-      goalieEdge={goalieEdge}
     />
   );
 }

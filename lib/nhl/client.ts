@@ -15,11 +15,13 @@ export const COMPLETED_CACHE_CONTROL =
 /** Typed error surfaced by server NHL API helpers with an HTTP status code for Route Handlers. */
 export class NhlApiError extends Error {
   status: number;
+  retryAfter: number;
 
-  constructor(message: string, status = 502) {
+  constructor(message: string, status = 502, retryAfter = 0) {
     super(message);
     this.name = "NhlApiError";
     this.status = status;
+    this.retryAfter = retryAfter;
   }
 }
 
