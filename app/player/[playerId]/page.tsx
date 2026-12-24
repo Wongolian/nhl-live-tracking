@@ -78,7 +78,7 @@ async function PlayerLoader({ params }: PlayerRouteProps) {
 export default function PlayerProfilePage({ params }: PlayerRouteProps) {
   return (
     <DirectionalTransition>
-      <main className="pt-5">
+      <main className="pt-6">
         <Suspense
           fallback={
             <ViewTransition exit="slide-down">

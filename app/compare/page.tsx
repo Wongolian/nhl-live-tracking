@@ -30,7 +30,7 @@ function CompareFallback() {
 
 export default function ComparePage() {
   return (
-    <main className="pt-5">
+    <main className="pt-6">
       <Suspense fallback={<CompareFallback />}>
         <PlayerCompareClient />
       </Suspense>

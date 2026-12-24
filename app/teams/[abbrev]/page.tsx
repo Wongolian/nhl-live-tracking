@@ -87,7 +87,7 @@ async function TeamHubLoader({ params }: TeamHubRouteProps) {
 export default function TeamHubPage({ params }: TeamHubRouteProps) {
   return (
     <DirectionalTransition>
-      <main className="pt-5">
+      <main className="pt-6">
         <Suspense
           fallback={
             <ViewTransition exit="slide-down">

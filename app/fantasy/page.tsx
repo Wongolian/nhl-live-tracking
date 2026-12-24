@@ -22,7 +22,7 @@ function FantasyFallback() {
 
 export default function FantasyPage() {
   return (
-    <main className="pt-5">
+    <main className="pt-6">
       <div className="mx-auto w-full max-w-360 px-3 sm:px-5 lg:px-6">
         <FantasyTabsShell
           watchlistContent={

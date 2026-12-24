@@ -111,7 +111,7 @@ async function GameCenterLoader({ params }: GameRouteProps) {
 export default function GameCenterRoute({ params }: GameRouteProps) {
   return (
     <DirectionalTransition>
-      <main className="pt-5">
+      <main className="pt-6">
         <Suspense
           fallback={
             <ViewTransition exit="slide-down">

@@ -18,6 +18,7 @@ import {
 } from "@/components/layout/score-ticker-bar";
 import { PreGameWirePanel } from "@/components/news/pregame-wire-panel";
 import { WatchlistTonightStrip } from "@/components/watchlist/watchlist-tonight-strip";
+import { FeaturedGames } from "./featured-games";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +28,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { ScoreboardSkeleton } from "@/components/ui/loading-skeletons";
 import { DATE_REGEX, scoresKey } from "@/lib/cacheKeys";
 import { setStoredFavoriteTeam, useFavoriteTeam } from "@/lib/favorites";
 import { jsonFetcher } from "@/lib/fetcher";
@@ -75,17 +77,8 @@ function GameGrid({
   onOpenGame: (game: NhlScoreboardGame) => void;
   onPreloadModal: () => void;
 }) {
-  const gridColsClass =
-    games.length === 1
-      ? "grid-cols-1 md:grid-cols-2"
-      : games.length === 2
-        ? "grid-cols-1 sm:grid-cols-2"
-        : games.length === 3
-          ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
-          : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
-
   return (
-    <div className={`grid items-stretch gap-3.5 ${gridColsClass}`}>
+    <div className="ot-list" data-count={games.length}>
       {games.map((game) => (
         <ViewTransition key={game.id}>
           <GameCard
@@ -269,6 +262,10 @@ export function ScoreboardClient() {
     updateDateParam(null);
   };
 
+  if (!displayData && !error) {
+    return <ScoreboardSkeleton />;
+  }
+
   if (error && games.length === 0) {
     return (
       <div className="mx-auto w-full max-w-2xl px-3 sm:px-5">
@@ -303,7 +300,7 @@ export function ScoreboardClient() {
     effectiveFilter === "all" && sections.length > 1;
 
   return (
-    <div className="mx-auto w-full max-w-360 px-3 sm:px-5 lg:px-6">
+    <div className="mx-auto w-full max-w-400 px-4 sm:px-6">
       <ScoreboardToolbar
         currentDate={displayData?.currentDate}
         prevDate={displayData?.prevDate}
@@ -330,102 +327,134 @@ export function ScoreboardClient() {
       />
 
       {!selectedDate && (
-        <div className="mb-4">
+        <div className="mb-6">
           <WatchlistTonightStrip />
         </div>
       )}
 
-      {visibleGames.length === 0 ? (
-        <Empty className="border border-border bg-card">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <CalendarOff />
-            </EmptyMedia>
-            <EmptyTitle>No games scheduled</EmptyTitle>
-            <EmptyDescription>
-              {onlyFavorite && favoriteTeam
-                ? `No ${favoriteTeam} games scheduled on ${
-                    displayData?.currentDate ?? selectedDate ?? "this date"
-                  }.`
-                : `No NHL games scheduled on ${
-                    displayData?.currentDate ?? selectedDate ?? "this date"
-                  }.`}
-            </EmptyDescription>
-            {(onlyFavorite || effectiveFilter !== "all" || selectedDate) && (
-              <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-                {onlyFavorite && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => startTransition(() => setOnlyFavorite(false))}
-                  >
-                    Show all teams
-                  </Button>
+      <div className="ot-layout">
+        <div className="ot-main">
+          {visibleGames.length > 0 && (
+            <FeaturedGames
+              key={`${displayData?.currentDate ?? selectedDate ?? "today"}-${effectiveFilter}-${onlyFavorite}`}
+              games={visibleGames}
+              favoriteTeam={favoriteTeam}
+              onToggleFavorite={handleToggleFavorite}
+              onOpenGame={handleOpenGame}
+              onPreloadModal={handlePreloadModal}
+              quickViewOpen={isModalOpen}
+            />
+          )}
+
+          {visibleGames.length === 0 ? (
+            <Empty className="border border-border bg-card">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <CalendarOff />
+                </EmptyMedia>
+                <EmptyTitle>No games scheduled</EmptyTitle>
+                <EmptyDescription>
+                  {onlyFavorite && favoriteTeam
+                    ? `No ${favoriteTeam} games scheduled on ${
+                        displayData?.currentDate ?? selectedDate ?? "this date"
+                      }.`
+                    : `No NHL games scheduled on ${
+                        displayData?.currentDate ?? selectedDate ?? "this date"
+                      }.`}
+                </EmptyDescription>
+                {(onlyFavorite || effectiveFilter !== "all" || selectedDate) && (
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                    {onlyFavorite && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          startTransition(() => setOnlyFavorite(false))
+                        }
+                      >
+                        Show all teams
+                      </Button>
+                    )}
+                    {effectiveFilter !== "all" && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          startTransition(() => setStatusFilter("all"))
+                        }
+                      >
+                        Show all games
+                      </Button>
+                    )}
+                    {selectedDate && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={handleResetToToday}
+                      >
+                        Jump to today
+                      </Button>
+                    )}
+                  </div>
                 )}
-                {effectiveFilter !== "all" && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => startTransition(() => setStatusFilter("all"))}
-                  >
-                    Show all games
-                  </Button>
-                )}
-                {selectedDate && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={handleResetToToday}
-                  >
-                    Jump to today
-                  </Button>
-                )}
-              </div>
-            )}
-          </EmptyHeader>
-        </Empty>
-      ) : showGroupedSections ? (
-        <div className="space-y-7">
-          {sections.map((section) => (
-            <section key={section.id} className="space-y-3">
-              <div className="flex items-center gap-2">
-                {section.isLive && (
-                  <span
-                    aria-hidden="true"
-                    className="size-2 rounded-full bg-live animate-pulse motion-reduce:animate-none"
+              </EmptyHeader>
+            </Empty>
+          ) : showGroupedSections ? (
+            <div className="space-y-6">
+              {sections.map((section) => (
+                <section key={section.id} className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    {section.isLive && (
+                      <span
+                        aria-hidden="true"
+                        className="size-2 rounded-full bg-live animate-pulse motion-reduce:animate-none"
+                      />
+                    )}
+                    <h2 className="text-sm font-semibold tracking-tight text-foreground">
+                      {section.label}
+                    </h2>
+                    <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                      ({section.items.length})
+                    </span>
+                  </div>
+                  <GameGrid
+                    games={section.items}
+                    favoriteTeam={favoriteTeam}
+                    onToggleFavorite={handleToggleFavorite}
+                    onOpenGame={handleOpenGame}
+                    onPreloadModal={handlePreloadModal}
                   />
-                )}
-                <h2 className="text-sm font-semibold tracking-tight text-foreground">
-                  {section.label}
+                </section>
+              ))}
+            </div>
+          ) : (
+            <section className="space-y-3">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-bold tracking-tight text-foreground">
+                  All Games
                 </h2>
                 <span className="text-xs font-medium tabular-nums text-muted-foreground">
-                  ({section.items.length})
+                  {visibleGames.length}
                 </span>
               </div>
               <GameGrid
-                games={section.items}
+                games={visibleGames}
                 favoriteTeam={favoriteTeam}
                 onToggleFavorite={handleToggleFavorite}
                 onOpenGame={handleOpenGame}
                 onPreloadModal={handlePreloadModal}
               />
             </section>
-          ))}
+          )}
         </div>
-      ) : (
-        <GameGrid
-          games={visibleGames}
-          favoriteTeam={favoriteTeam}
-          onToggleFavorite={handleToggleFavorite}
-          onOpenGame={handleOpenGame}
-          onPreloadModal={handlePreloadModal}
-        />
-      )}
 
-      <PreGameWirePanel />
+        <div className="ot-rail">
+          <PreGameWirePanel variant="rail" />
+        </div>
+      </div>
 
       {activeGame && (
         <GameDetailDialog

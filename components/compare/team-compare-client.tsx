@@ -1,21 +1,15 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import useSWR from "swr";
-import {
-  ArrowLeftRight,
-  ExternalLink,
-  Gauge,
-  TrendingUp,
-  Trophy,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowLeftRight, Gauge, TrendingUp, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import { jsonFetcher } from "@/lib/fetcher";
 import { formatPct } from "@/lib/formatters";
+import { jersey } from "@/lib/jersey";
 import type { EdgeTeamDetail, NhlStandingsTeam } from "@/lib/nhl";
 import {
   calculatePointsPace,
@@ -24,7 +18,6 @@ import {
 import {
   getAllTeams,
   getDistinctTeamBarColors,
-  getTeamBarColor,
   getTeamLogoUrl,
   type NhlTeam,
 } from "@/lib/teams";
@@ -178,77 +171,60 @@ function TeamSlotCard({
   onSelect: (nextAbbrev: string) => void;
   isDark: boolean;
 }) {
-  const logo = getTeamLogoUrl(abbrev, isDark ? "dark" : "light");
-  const color = getTeamBarColor(abbrev, isDark, "#334155");
+  const logo = getTeamLogoUrl(abbrev, "dark");
   const standing = payload?.standing;
 
   return (
-    <Card
-      className="overflow-hidden"
-      style={
-        isDark
-          ? {
-              backgroundImage: `linear-gradient(115deg, ${color}24 0%, transparent 65%)`,
-            }
-          : undefined
-      }
+    <article
+      className="ot-opponent"
+      style={jersey(abbrev)}
+      data-theme={isDark ? "dark" : "light"}
     >
-      <div className="h-1 w-full" style={{ backgroundColor: color }} />
-      <div className="space-y-3 p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3.5">
-            <TeamLogoBadge abbrev={abbrev} logoUrl={logo} size="2xl" />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Badge variant="secondary" className="text-[0.625rem]">
-                  {payload?.team.division ?? "NHL"}
-                </Badge>
-                {standing && (
-                  <Badge variant="outline" className="text-[0.625rem] tabular-nums">
-                    #{standing.leagueSequence} NHL
-                  </Badge>
-                )}
-              </div>
-              <h2 className="mt-0.5 truncate text-lg font-bold text-foreground">
-                {payload?.team.fullName ?? abbrev}
-              </h2>
-              {standing && (
-                <div className="text-xs text-muted-foreground tabular-nums">
-                  {standing.wins}-{standing.losses}-{standing.otLosses} •{" "}
-                  {standing.points} pts
-                </div>
-              )}
-            </div>
-          </div>
-
-          <select
-            aria-label="Select NHL team"
-            value={abbrev}
-            onChange={(e) => onSelect(e.target.value)}
-            className="h-8 rounded-md border border-input bg-background px-2 text-xs font-medium text-foreground shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {ALL_TEAMS.map((t) => (
-              <option key={t.abbrev} value={t.abbrev}>
-                {t.abbrev} — {t.commonName}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex items-center justify-between border-t border-border/60 pt-2 text-xs">
-          <span className="text-muted-foreground">
-            {payload?.team.conference ?? ""} Conference
-          </span>
-          <Link
-            href={`/teams/${abbrev}`}
-            className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-          >
-            Team hub
-            <ExternalLink className="size-3" />
+      <Image
+        unoptimized
+        src={logo}
+        width={90}
+        height={90}
+        alt={payload?.team.fullName ?? abbrev}
+      />
+      <div className="min-w-0">
+        <small>
+          {payload?.team.division ?? "NHL"}
+          {standing ? ` · #${standing.leagueSequence} NHL` : ""}
+        </small>
+        <h2 className="truncate">
+          <Link href={`/teams/${abbrev}`} className="hover:underline">
+            {payload?.team.fullName ?? abbrev} ↗
           </Link>
-        </div>
+        </h2>
+        {standing && (
+          <p className="tabular-nums">
+            {standing.wins}-{standing.losses}-{standing.otLosses} •{" "}
+            {standing.points} pts
+          </p>
+        )}
       </div>
-    </Card>
+
+      <select
+        aria-label="Select NHL team"
+        value={abbrev}
+        onChange={(e) => onSelect(e.target.value)}
+        className="h-9 px-2.5 text-xs font-medium shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {ALL_TEAMS.map((t) => (
+          <option key={t.abbrev} value={t.abbrev}>
+            {t.abbrev} — {t.commonName}
+          </option>
+        ))}
+      </select>
+
+      <footer>
+        <span>{payload?.team.conference ?? ""} Conference</span>
+        <Link href={`/teams/${abbrev}`} className="hover:underline">
+          Team hub →
+        </Link>
+      </footer>
+    </article>
   );
 }
 

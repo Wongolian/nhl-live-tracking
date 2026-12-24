@@ -16,7 +16,6 @@ import {
 import useSWR from "swr";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -33,7 +32,6 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { LocalDateTime } from "@/components/ui/local-date-time";
-import { Progress } from "@/components/ui/progress";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   Select,
@@ -57,6 +55,7 @@ import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import { teamArchiveKey } from "@/lib/cacheKeys";
 import { setStoredFavoriteTeam, useFavoriteTeam } from "@/lib/favorites";
 import { jsonFetcher } from "@/lib/fetcher";
+import { jersey } from "@/lib/jersey";
 import {
   calculateAge,
   formatGaa,
@@ -404,7 +403,6 @@ export function TeamHubClient({
     ? activeSeasonEntry.gameTypes.includes(3)
     : true;
 
-  const logo = getTeamLogoUrl(team.abbrev, isDark ? "dark" : "light");
   const teamBarColor = getTeamBarColor(team.abbrev, isDark);
 
   const sortedSkaters = useMemo(() => {
@@ -520,161 +518,101 @@ export function TeamHubClient({
       </div>
 
       {/* Hero Team Banner */}
-      <Card
-        style={
-          isDark
-            ? {
-                backgroundImage: `linear-gradient(115deg, ${teamBarColor}2e 0%, ${teamBarColor}0c 48%, transparent 78%)`,
-              }
-            : undefined
-        }
-        className="relative overflow-hidden"
-      >
-        {!isDark && (
-          <span
-            aria-hidden="true"
-            className="absolute inset-y-0 left-0 w-1.5"
-            style={{ backgroundColor: teamBarColor }}
-          />
-        )}
-        {logo && (
+      <section className="ot-profile" style={jersey(team.abbrev)}>
+        <ViewTransition name={`team-crest-${team.abbrev}`} share="morph">
           <Image
-            src={logo}
-            alt=""
-            width={220}
-            height={220}
+            src={getTeamLogoUrl(team.abbrev, "dark")}
+            width={164}
+            height={164}
             unoptimized
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-4 top-1/2 hidden size-48 -translate-y-1/2 object-contain opacity-[0.06] sm:block"
+            loading="eager"
+            alt={team.fullName}
           />
-        )}
-        <div className="relative flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="flex items-center gap-4 sm:gap-5">
-            <ViewTransition name={`team-crest-${team.abbrev}`} share="morph">
-              <TeamLogoBadge
-                abbrev={team.abbrev}
-                size="2xl"
-                shape="circle"
-                alt={team.fullName}
-              />
-            </ViewTransition>
+        </ViewTransition>
 
-            <div className="min-w-0 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="secondary">{team.division} Division</Badge>
-                {standing && (
-                  <Badge variant="outline" className="tabular-nums">
-                    #{standing.divisionSequence} Div • #{standing.leagueSequence} NHL
-                  </Badge>
-                )}
-                {nextGame && nextGameOpponent && (
-                  <Link
-                    href={`/game/${nextGame.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-[0.6875rem] font-semibold text-foreground transition-colors hover:border-primary/50 hover:text-primary"
-                  >
-                    <span>Next: {nextGameOpponent}</span>
-                    <span className="text-muted-foreground tabular-nums">
-                      <LocalDateTime
-                        iso={nextGame.startTimeUTC}
-                        options={GAME_TIME_OPTIONS}
-                        fallback="TBD"
-                      />
-                    </span>
-                  </Link>
-                )}
-              </div>
-              <h1 className="text-balance truncate text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-                {team.fullName}
-              </h1>
-              <p className="text-xs text-muted-foreground">
-                {team.conference} Conference
-                {teamPointsPace != null && (
-                  <span className="ml-2 font-semibold text-primary tabular-nums">
-                    • On pace for {teamPointsPace} PTS ({NHL_REGULAR_SEASON_GAMES} GP)
-                  </span>
-                )}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
-            <Button asChild variant="outline" size="sm" className="gap-1.5">
-              <Link href={`/compare?mode=teams&ta=${team.abbrev}`}>
-                <Scale className="size-3.5" />
-                Compare Team
-              </Link>
-            </Button>
-            <Button
-              type="button"
-              variant={isFav ? "default" : "outline"}
-              size="sm"
-              onClick={() => setStoredFavoriteTeam(isFav ? null : team.abbrev)}
-              className="gap-1.5"
+        <div className="min-w-0">
+          <small>
+            {team.conference} / {team.division}
+            {standing ? ` · #${standing.leagueSequence} NHL` : ""}
+          </small>
+          <h1>{team.fullName}</h1>
+          <p>
+            {teamGp} of {NHL_REGULAR_SEASON_GAMES} games
+            {teamPointsPace != null
+              ? ` · ${teamPointsPace} projected points`
+              : ""}
+          </p>
+          {nextGame && nextGameOpponent && (
+            <Link
+              href={`/game/${nextGame.id}`}
+              className="inline-flex items-center gap-1 font-semibold text-white hover:underline"
             >
-              <Star className={cn("size-4", isFav && "fill-current")} />
-              {isFav ? "Favorite team" : "Set as favorite"}
-            </Button>
-          </div>
+              Next {nextGameOpponent} ·{" "}
+              <LocalDateTime
+                iso={nextGame.startTimeUTC}
+                options={{
+                  month: "short",
+                  day: "numeric",
+                  ...GAME_TIME_OPTIONS,
+                }}
+                fallback="TBD"
+              />{" "}
+              →
+            </Link>
+          )}
         </div>
 
-        {kpis.length > 0 && (
-          <>
-            <Separator />
-            {teamGp > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 bg-muted/20 px-5 py-2 text-[0.6875rem] font-medium text-muted-foreground">
-                <span className="tabular-nums">
-                  Season progress: {teamGp} / {NHL_REGULAR_SEASON_GAMES} GP (
-                  {Math.min(100, Math.round((teamGp / NHL_REGULAR_SEASON_GAMES) * 100))}%)
-                </span>
-                <Progress
-                  value={teamGp}
-                  max={NHL_REGULAR_SEASON_GAMES}
-                  size="xs"
-                  indicatorColor={teamBarColor}
-                  ariaLabel="Team season games played progress"
-                  className="max-w-44"
-                />
+        <div className="ot-profile-actions">
+          <Link href={`/compare?mode=teams&ta=${team.abbrev}`}>
+            <Scale className="size-4" />
+            Compare team
+          </Link>
+          <button
+            type="button"
+            aria-pressed={isFav}
+            onClick={() => setStoredFavoriteTeam(isFav ? null : team.abbrev)}
+          >
+            <Star className={cn("size-4", isFav && "fill-current")} />
+            {isFav ? "Favorite" : "Favorite team"}
+          </button>
+        </div>
+      </section>
+
+      {kpis.length > 0 && (
+        <dl className="ot-numbers">
+          {kpis.map((item) => {
+            const isPosDiff =
+              item.label === "Goal Diff" && item.value.startsWith("+");
+            const isNegDiff =
+              item.label === "Goal Diff" && item.value.startsWith("-");
+            const isWinStreak =
+              item.label === "Streak" && item.value.startsWith("W");
+            const isLossStreak =
+              item.label === "Streak" && item.value.startsWith("L");
+            return (
+              <div key={item.label}>
+                <dt>{item.label}</dt>
+                <dd
+                  className={cn(
+                    isPosDiff || isWinStreak
+                      ? "text-success"
+                      : isNegDiff || isLossStreak
+                        ? "text-destructive"
+                        : undefined
+                  )}
+                  style={
+                    item.label === "Points"
+                      ? { color: teamBarColor }
+                      : undefined
+                  }
+                >
+                  {item.value}
+                </dd>
               </div>
-            )}
-            <div className="grid grid-cols-3 divide-x divide-y divide-border bg-muted/35 dark:bg-muted/25 sm:grid-cols-6 sm:divide-y-0">
-              {kpis.map((item) => {
-                const isPosDiff =
-                  item.label === "Goal Diff" && item.value.startsWith("+");
-                const isNegDiff =
-                  item.label === "Goal Diff" && item.value.startsWith("-");
-                const isWinStreak =
-                  item.label === "Streak" && item.value.startsWith("W");
-                const isLossStreak =
-                  item.label === "Streak" && item.value.startsWith("L");
-                return (
-                  <div key={item.label} className="px-4 py-3 text-center">
-                    <div className="text-[0.6875rem] font-medium text-muted-foreground">
-                      {item.label}
-                    </div>
-                    <div
-                      className={cn(
-                        "mt-0.5 text-base font-bold tabular-nums",
-                        isPosDiff || isWinStreak
-                          ? "text-success"
-                          : isNegDiff || isLossStreak
-                            ? "text-destructive"
-                            : "text-foreground"
-                      )}
-                      style={
-                        item.label === "Points"
-                          ? { color: teamBarColor }
-                          : undefined
-                      }
-                    >
-                      {item.value}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </>
-        )}
-      </Card>
+            );
+          })}
+        </dl>
+      )}
 
       {/* Hub tabs */}
       <Tabs defaultValue="stats" className="space-y-5">

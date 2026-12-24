@@ -14,6 +14,7 @@ import {
 } from "@/components/layout/score-ticker-bar";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import "./globals.css";
+import "./club-branding.css";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -51,7 +52,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={inter.variable}
+      suppressHydrationWarning
+    >
       <body className="min-h-screen bg-background font-sans text-foreground antialiased overflow-x-clip">
         <ThemeProvider>
           <AutoHideScrollbars />

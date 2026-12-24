@@ -24,7 +24,7 @@ function MultiViewFallback() {
 
 export default function MultiViewPage() {
   return (
-    <main className="pt-5">
+    <main className="pt-6">
       <Suspense fallback={<MultiViewFallback />}>
         <MultiViewClient />
       </Suspense>

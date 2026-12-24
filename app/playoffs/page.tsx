@@ -39,7 +39,7 @@ async function PlayoffsLoader() {
 
 export default function PlayoffsPage() {
   return (
-    <main className="pt-5">
+    <main className="pt-6">
       <Suspense fallback={<PlayoffsFallback />}>
         <PlayoffsLoader />
       </Suspense>

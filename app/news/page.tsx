@@ -35,7 +35,7 @@ async function NewsWireServer() {
 
 export default function NewsPage() {
   return (
-    <main className="pt-5">
+    <main className="pt-6">
       <Suspense fallback={<NewsFallback />}>
         <NewsWireServer />
       </Suspense>
