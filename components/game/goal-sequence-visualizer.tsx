@@ -62,18 +62,31 @@ export function GoalSequenceVisualizer({
   gameId,
   goal,
   playByPlay,
+  controlledExpanded,
 }: {
   gameId?: string | number;
   goal: NhlGoal;
   playByPlay?: NhlPlayByPlayResponse | null;
   shifts?: NhlShiftEntry[];
+  controlledExpanded?: boolean;
 }) {
   const isDark = useIsDarkTheme();
   const clipUid = useId().replaceAll(":", "");
-  const [expanded, setExpanded] = useState(false);
+  const [internalExpanded, setInternalExpanded] = useState(false);
+  const isControlled = controlledExpanded !== undefined;
+  const expanded = isControlled ? controlledExpanded : internalExpanded;
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState<(typeof SPEED_OPTIONS)[number]>(1);
   const [progress, setProgress] = useState(0);
+
+  const [prevControlled, setPrevControlled] = useState(controlledExpanded);
+  if (isControlled && controlledExpanded !== prevControlled) {
+    setPrevControlled(controlledExpanded);
+    if (controlledExpanded) {
+      setProgress(0);
+      setPlaying(true);
+    }
+  }
   const [hoveredPlayerId, setHoveredPlayerId] = useState<number | null>(null);
   const [spriteReplay, setSpriteReplay] = useState<ParsedSpriteReplay | null>(
     null
@@ -176,7 +189,7 @@ export function GoalSequenceVisualizer({
 
     const homeCenterLogo =
       homeAbbrev !== "HOME"
-        ? getTeamLogoUrl(homeAbbrev, isDark ? "dark" : "light")
+        ? getTeamLogoUrl(homeAbbrev, "light")
         : null;
 
     const rawStrength = goal.strength?.trim().toLowerCase();
@@ -349,28 +362,30 @@ export function GoalSequenceVisualizer({
   );
 
   return (
-    <div className="mt-2 border-t border-border/60 pt-2">
-      <button
-        type="button"
-        onClick={() => {
-          setExpanded((prev) => !prev);
-          setProgress(0);
-          setPlaying(true);
-        }}
-        className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md py-1 text-[0.6875rem] font-semibold text-primary transition-colors hover:bg-primary/8"
-      >
-        <span>2D Goal Replay</span>
-        {meta.strengthLabel && (
-          <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[0.625rem] font-bold text-primary">
-            {meta.strengthLabel}
-          </span>
-        )}
-        {expanded ? (
-          <ChevronUp className="size-3.5" />
-        ) : (
-          <ChevronDown className="size-3.5" />
-        )}
-      </button>
+    <div className={isControlled ? "" : "mt-2 border-t border-border/60 pt-2"}>
+      {!isControlled && (
+        <button
+          type="button"
+          onClick={() => {
+            setInternalExpanded((prev) => !prev);
+            setProgress(0);
+            setPlaying(true);
+          }}
+          className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md py-1 text-[0.6875rem] font-semibold text-primary transition-colors hover:bg-primary/8"
+        >
+          <span>2D Goal Replay</span>
+          {meta.strengthLabel && (
+            <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[0.625rem] font-bold text-primary">
+              {meta.strengthLabel}
+            </span>
+          )}
+          {expanded ? (
+            <ChevronUp className="size-3.5" />
+          ) : (
+            <ChevronDown className="size-3.5" />
+          )}
+        </button>
+      )}
 
       <CollapsibleContent open={expanded}>
         <div className="mt-2.5 space-y-2.5 rounded-xl border border-border bg-muted/25 p-3">
@@ -565,11 +580,10 @@ export function GoalSequenceVisualizer({
               </div>
 
               {/* Authentic 200x85 NHL Rulebook Rink (Optical Sprite Playback) */}
-              <div className="relative overflow-hidden rounded-xl border border-border bg-card">
+              <div className="relative overflow-hidden rounded-xl border border-border bg-muted/25 p-1.5">
                 <NhlRinkSvg
                   ariaLabel={`2D optical-tracking goal replay for ${meta.scoringAbbrev} vs ${meta.defendingAbbrev}`}
                   centerLogo={meta.homeCenterLogo}
-                  centerLogoOpacity={0.22}
                   leftBoardLabel={meta.scoringAbbrev}
                   rightBoardLabel={meta.defendingAbbrev}
                   rightGoalHighlight={isGoalScored}

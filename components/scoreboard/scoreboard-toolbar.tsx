@@ -91,160 +91,60 @@ export function ScoreboardToolbar({
   };
 
   return (
-    <section aria-label="Scoreboard controls" className="mb-6 space-y-4">
-      {/* Row 1: Slate title + status + team & date controls */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-              {formatSlateHeading(activeDate)}
-            </h1>
+    <section aria-label="Scoreboard controls" className="mb-6 space-y-3">
+      {/* Row 1: Date heading + unified date strip */}
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            {formatSlateHeading(activeDate)}
+          </h1>
 
-            {liveCount > 0 && (
-              <Badge variant="live" className="gap-1.5 tabular-nums">
-                <span
-                  aria-hidden="true"
-                  className="size-1.5 rounded-full bg-current animate-pulse motion-reduce:animate-none"
-                />
-                {liveCount} live
-              </Badge>
-            )}
+          {allFinished && gameCount > 0 && (
+            <Badge variant="secondary">All final</Badge>
+          )}
 
-            {allFinished && gameCount > 0 && (
-              <Badge variant="secondary">All final</Badge>
-            )}
-
-            {isValidating && (
-              <Badge variant="muted" className="gap-1 font-medium">
-                <Loader2 className="size-3 animate-spin motion-reduce:animate-none" />
-                Syncing
-              </Badge>
-            )}
-          </div>
-
-          <p className="text-xs tabular-nums text-muted-foreground">
-            {gameCount} {gameCount === 1 ? "game" : "games"} on slate
-            {onlyFavorite && favoriteTeam
-              ? ` • Filtered to ${favoriteTeam}`
-              : ""}
-          </p>
+          {isValidating && (
+            <Badge variant="muted" className="gap-1 font-medium">
+              <Loader2 className="size-3 animate-spin motion-reduce:animate-none" />
+              Syncing
+            </Badge>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 md:justify-end">
-          {favoriteTeam && (
+        <div className="flex items-center gap-1.5">
+          {selectedDate && (
             <Button
               type="button"
+              variant="secondary"
               size="sm"
-              variant={onlyFavorite ? "default" : "outline"}
-              onClick={onToggleOnlyFavorite}
-              aria-pressed={onlyFavorite}
-              title={
-                onlyFavorite
-                  ? `Showing ${favoriteTeam} only — click to show all games`
-                  : `Filter to ${favoriteTeam} only`
-              }
-              className="h-8 gap-1.5 px-2.5 text-xs font-bold"
+              onMouseEnter={preloadToday}
+              onFocus={preloadToday}
+              onClick={onResetToToday}
+              className="h-9 shrink-0 px-3 text-xs font-semibold"
             >
-              <Star
-                className={cn(
-                  "size-3.5",
-                  onlyFavorite
-                    ? "fill-current"
-                    : "fill-amber-400 text-amber-500"
-                )}
-              />
-              <Image
-                src={getTeamLogoUrl(favoriteTeam, isDark ? "dark" : "light")}
-                alt={favoriteTeam}
-                width={16}
-                height={16}
-                className="size-4 object-contain"
-              />
-              <span>{favoriteTeam}</span>
+              Today
             </Button>
           )}
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            {selectedDate && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onMouseEnter={preloadToday}
-                onFocus={preloadToday}
-                onClick={onResetToToday}
-              >
-                Today
-              </Button>
-            )}
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            disabled={!prevDate}
+            aria-label="Previous day"
+            onMouseEnter={() => preloadDate(prevDate)}
+            onFocus={() => preloadDate(prevDate)}
+            onClick={() => prevDate && onSelectDate(prevDate)}
+            className="size-9 shrink-0"
+          >
+            <ChevronLeft className="size-4" />
+          </Button>
 
-            <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label="Pick a date"
-                  className={cn(selectedDate && "border-primary/50 text-primary")}
-                >
-                  <CalendarDays className="size-4" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-auto p-3">
-                <CompactCalendar
-                  selectedIsoDate={activeDate}
-                  todayIsoDate={selectedDate ? null : currentDate}
-                  onSelectDate={(iso) => {
-                    setCalendarOpen(false);
-                    onSelectDate(iso);
-                  }}
-                  onJumpToday={() => {
-                    setCalendarOpen(false);
-                    onResetToToday();
-                  }}
-                />
-              </PopoverContent>
-            </Popover>
-
-            <div className="inline-flex items-center overflow-hidden rounded-lg border border-border bg-card shadow-2xs">
-              <button
-                type="button"
-                disabled={!prevDate}
-                aria-label="Previous day"
-                onMouseEnter={() => preloadDate(prevDate)}
-                onFocus={() => preloadDate(prevDate)}
-                onClick={() => prevDate && onSelectDate(prevDate)}
-                className="inline-flex h-8 cursor-pointer items-center gap-1 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-40 sm:px-3"
-              >
-                <ChevronLeft className="size-3.5" />
-                <span className="hidden sm:inline">Prev</span>
-              </button>
-              <span aria-hidden="true" className="h-4 w-px bg-border" />
-              <button
-                type="button"
-                disabled={!nextDate}
-                aria-label="Next day"
-                onMouseEnter={() => preloadDate(nextDate)}
-                onFocus={() => preloadDate(nextDate)}
-                onClick={() => nextDate && onSelectDate(nextDate)}
-                className="inline-flex h-8 cursor-pointer items-center gap-1 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-40 sm:px-3"
-              >
-                <span className="hidden sm:inline">Next</span>
-                <ChevronRight className="size-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Row 2: 7-day slate selector + status filter tabs */}
-      {(gameWeek.length > 0 || showStatusTabs) && (
-        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           {gameWeek.length > 0 && (
             <div
               role="group"
               aria-label="7-day schedule"
-              className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5"
+              className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5 xl:flex-initial"
             >
               {gameWeek.map((day) => {
                 const isSelected = day.date === activeDate;
@@ -257,31 +157,25 @@ export function ScoreboardToolbar({
                     onFocus={() => preloadDate(day.date)}
                     onClick={() => onSelectDate(day.date)}
                     className={cn(
-                      "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs tabular-nums transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "flex h-10 min-w-15 shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg border px-2.5 text-center tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       isSelected
-                        ? "border-primary bg-primary font-semibold text-primary-foreground shadow-2xs"
+                        ? "border-primary bg-primary text-primary-foreground shadow-2xs"
                         : "border-border bg-card text-foreground hover:bg-accent"
                     )}
                   >
-                    <span className="font-semibold">{day.dayAbbrev}</span>
-                    <span
-                      className={
-                        isSelected
-                          ? "text-primary-foreground/85"
-                          : "text-muted-foreground"
-                      }
-                    >
-                      {formatShortDay(day.date)}
+                    <span className="text-[0.6875rem] font-semibold leading-tight tracking-tight">
+                      {day.dayAbbrev} {formatShortDay(day.date)}
                     </span>
                     <span
                       className={cn(
-                        "rounded px-1.5 py-0.5 text-[0.625rem] font-semibold leading-none",
+                        "text-[0.625rem] leading-tight",
                         isSelected
-                          ? "bg-primary-foreground/20 text-primary-foreground"
-                          : "bg-secondary text-muted-foreground"
+                          ? "text-primary-foreground/85"
+                          : "text-muted-foreground"
                       )}
                     >
-                      {day.numberOfGames}
+                      {day.numberOfGames}{" "}
+                      {day.numberOfGames === 1 ? "game" : "games"}
                     </span>
                   </button>
                 );
@@ -289,12 +183,62 @@ export function ScoreboardToolbar({
             </div>
           )}
 
-          {showStatusTabs && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            disabled={!nextDate}
+            aria-label="Next day"
+            onMouseEnter={() => preloadDate(nextDate)}
+            onFocus={() => preloadDate(nextDate)}
+            onClick={() => nextDate && onSelectDate(nextDate)}
+            className="size-9 shrink-0"
+          >
+            <ChevronRight className="size-4" />
+          </Button>
+
+          <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Pick a date"
+                className={cn(
+                  "size-9 shrink-0",
+                  selectedDate && "border-primary/50 text-primary"
+                )}
+              >
+                <CalendarDays className="size-4" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-auto p-3">
+              <CompactCalendar
+                selectedIsoDate={activeDate}
+                todayIsoDate={selectedDate ? null : currentDate}
+                onSelectDate={(iso) => {
+                  setCalendarOpen(false);
+                  onSelectDate(iso);
+                }}
+                onJumpToday={() => {
+                  setCalendarOpen(false);
+                  onResetToToday();
+                }}
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
+      </div>
+
+      {/* Row 2: Status filter + favorite team toggle */}
+      {(showStatusTabs || favoriteTeam) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {showStatusTabs ? (
             <SegmentedControl
               ariaLabel="Filter games by status"
               value={statusFilter}
               onValueChange={onStatusFilterChange}
-              className="w-full justify-between lg:w-auto lg:shrink-0"
+              className="w-full justify-between sm:w-auto"
               options={[
                 { value: "all", label: "All", count: gameCount },
                 ...(liveCount > 0
@@ -314,6 +258,41 @@ export function ScoreboardToolbar({
                   : []),
               ]}
             />
+          ) : (
+            <span />
+          )}
+
+          {favoriteTeam && (
+            <Button
+              type="button"
+              size="sm"
+              variant={onlyFavorite ? "default" : "outline"}
+              onClick={onToggleOnlyFavorite}
+              aria-pressed={onlyFavorite}
+              title={
+                onlyFavorite
+                  ? `Showing ${favoriteTeam} only — click to show all games`
+                  : `Filter to ${favoriteTeam} only`
+              }
+              className="h-8 gap-1.5 rounded-full px-3 text-xs font-bold"
+            >
+              <Star
+                className={cn(
+                  "size-3.5",
+                  onlyFavorite
+                    ? "fill-current"
+                    : "fill-amber-400 text-amber-500"
+                )}
+              />
+              <Image
+                src={getTeamLogoUrl(favoriteTeam, isDark ? "dark" : "light")}
+                alt={favoriteTeam}
+                width={16}
+                height={16}
+                className="size-4 object-contain"
+              />
+              <span>{favoriteTeam}</span>
+            </Button>
           )}
         </div>
       )}

@@ -1,22 +1,17 @@
 "use client";
 
+import Image from "next/image";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import { formatPeriodLabel } from "@/lib/gameStatus";
 import type {
   NhlPenaltyItem,
   NhlPenaltyPeriodBlock,
   NhlPenaltyPlayerRef,
 } from "@/lib/nhl";
+import { getTeamBarColor, getTeamLogoUrl } from "@/lib/teams";
+import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 
 function formatPeriodHeading(
   block: NhlPenaltyPeriodBlock,
@@ -50,78 +45,106 @@ export function PenaltiesSummary({
 }: {
   penalties?: NhlPenaltyPeriodBlock[];
 }) {
+  const isDark = useIsDarkTheme();
   const nonEmpty = penalties.filter((p) => (p.penalties?.length ?? 0) > 0);
   if (nonEmpty.length === 0) return null;
 
   return (
-    <Card>
+    <Card className="overflow-hidden">
       <CardHeader className="pb-3">
         <CardTitle className="text-base font-bold">Penalties</CardTitle>
       </CardHeader>
       <Separator />
-      <CardContent className="space-y-5 pt-4">
+      <CardContent className="p-0">
         {nonEmpty.map((block, idx) => {
           const heading = formatPeriodHeading(block, idx);
           const list = block.penalties ?? [];
 
           return (
-            <div key={`${heading}-${idx}`} className="space-y-2">
-              <h4 className="text-xs font-bold tracking-tight text-foreground">
-                {heading}
-              </h4>
+            <div key={`${heading}-${idx}`}>
+              <div className="flex items-center justify-between border-y border-border/60 bg-muted/25 px-4 py-2 first:border-t-0">
+                <h4 className="text-[0.6875rem] font-bold uppercase tracking-wider text-muted-foreground">
+                  {heading}
+                </h4>
+                <span className="text-[0.6875rem] font-medium tabular-nums text-muted-foreground">
+                  {list.length} {list.length === 1 ? "penalty" : "penalties"}
+                </span>
+              </div>
 
-              <div className="overflow-hidden rounded-xl border border-border">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-muted/35 hover:bg-muted/35">
-                      <TableHead className="w-12 pl-3">Team</TableHead>
-                      <TableHead className="w-16">Time</TableHead>
-                      <TableHead className="pr-3">Penalty</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {list.map((p, pIdx) => {
-                      const abbrev = getPenaltyTeamAbbrev(p);
-                      const committer =
-                        formatPlayerRef(p.committedByPlayer) ||
-                        p.servedBy?.default ||
-                        abbrev;
-                      const drawn = formatPlayerRef(p.drawnBy);
-                      const mins = p.duration ? `${p.duration} minutes` : "";
-                      const infraction = formatInfraction(p.descKey);
+              <div className="divide-y divide-border/50">
+                {list.map((p, pIdx) => {
+                  const abbrev = getPenaltyTeamAbbrev(p);
+                  const brandColor = getTeamBarColor(
+                    abbrev,
+                    isDark,
+                    "#525252"
+                  );
+                  const logo = abbrev
+                    ? getTeamLogoUrl(abbrev, isDark ? "dark" : "light")
+                    : undefined;
+                  const committer =
+                    formatPlayerRef(p.committedByPlayer) ||
+                    p.servedBy?.default ||
+                    abbrev;
+                  const drawn = formatPlayerRef(p.drawnBy);
+                  const mins = p.duration ? `${p.duration}m` : null;
+                  const infraction = formatInfraction(p.descKey);
 
-                      return (
-                        <TableRow key={`${p.timeInPeriod}-${pIdx}`}>
-                          <TableCell className="pl-3">
-                            {abbrev ? (
-                              <TeamLogoBadge
-                                abbrev={abbrev}
-                                size="xs"
-                                alt={abbrev}
-                              />
-                            ) : (
-                              <span className="font-bold">—</span>
-                            )}
-                          </TableCell>
-                          <TableCell className="font-medium text-muted-foreground">
-                            {p.timeInPeriod ?? "—"}
-                          </TableCell>
-                          <TableCell className="whitespace-normal pr-3 text-xs leading-snug text-foreground">
-                            <span className="font-semibold">{committer}</span>
-                            {mins ? ` ${mins}` : ""} for{" "}
-                            <span className="font-medium">{infraction}</span>
-                            {drawn ? (
-                              <span className="text-muted-foreground">
-                                {" "}
-                                against {drawn}
-                              </span>
-                            ) : null}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
+                  return (
+                    <div
+                      key={`${p.timeInPeriod}-${pIdx}`}
+                      style={{
+                        backgroundImage: `linear-gradient(90deg, ${brandColor}1c 0%, transparent 50%)`,
+                      }}
+                      className="flex items-center gap-3 px-4 py-2.5 text-xs"
+                    >
+                      <div className="w-12 shrink-0 tabular-nums">
+                        <div className="font-bold text-foreground">
+                          {p.timeInPeriod ?? "—"}
+                        </div>
+                        <div className="text-[0.625rem] font-bold uppercase tracking-wider text-muted-foreground">
+                          {abbrev || "NHL"}
+                        </div>
+                      </div>
+
+                      {abbrev && logo && (
+                        <Image
+                          unoptimized
+                          src={logo}
+                          alt={abbrev}
+                          width={20}
+                          height={20}
+                          className="size-5 shrink-0 object-contain"
+                        />
+                      )}
+
+                      <div className="min-w-0 flex-1 leading-snug text-foreground">
+                        <span className="font-bold">{committer}</span>{" "}
+                        <span className="text-muted-foreground">for</span>{" "}
+                        <span className="font-semibold">{infraction}</span>
+                        {drawn && (
+                          <span className="text-muted-foreground">
+                            {" "}
+                            vs. {drawn}
+                          </span>
+                        )}
+                      </div>
+
+                      {mins && (
+                        <Badge
+                          variant="outline"
+                          className="shrink-0 font-bold tabular-nums"
+                          style={{
+                            borderColor: `${brandColor}55`,
+                            backgroundColor: `${brandColor}1a`,
+                          }}
+                        >
+                          {mins}
+                        </Badge>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           );

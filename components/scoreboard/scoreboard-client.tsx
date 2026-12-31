@@ -326,12 +326,6 @@ export function ScoreboardClient() {
         isValidating={isValidating}
       />
 
-      {!selectedDate && (
-        <div className="mb-6">
-          <WatchlistTonightStrip />
-        </div>
-      )}
-
       <div className="ot-layout">
         <div className="ot-main">
           {visibleGames.length > 0 && (
@@ -448,6 +442,12 @@ export function ScoreboardClient() {
                 onPreloadModal={handlePreloadModal}
               />
             </section>
+          )}
+
+          {!selectedDate && (
+            <div className="mt-6">
+              <WatchlistTonightStrip />
+            </div>
           )}
         </div>
 

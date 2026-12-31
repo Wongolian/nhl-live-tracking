@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import useSWR from "swr";
@@ -14,10 +15,13 @@ import {
   TEST_GOAL_ALERT_EVENT,
   useGoalAlertsConfig,
 } from "@/lib/goal-alerts";
-import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import { getGoalTeamAbbrev, getTeamSituationTag } from "@/lib/game-helpers";
 import type { NhlGoal, NhlScoreboardGame, NhlScoreboardResponse } from "@/lib/nhl";
-import { getContrastTextColor, getTeamBarColor } from "@/lib/teams";
+import {
+  getContrastTextColor,
+  getTeamBarColor,
+  getTeamLogoUrl,
+} from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 
 const GOAL_TOAST_DURATION_MS = 12_000;
@@ -462,31 +466,121 @@ export function GoalAlertWatcher() {
       style={{ viewTransitionName: "goal-toasts" }}
       className={
         isWidget
-          ? "pointer-events-none fixed inset-x-0 bottom-4 z-50 mx-auto flex w-[min(94vw,36rem)] flex-col gap-3"
-          : "pointer-events-none fixed right-3 bottom-3 z-50 flex w-[calc(100vw-1.5rem)] max-w-sm flex-col gap-2.5 sm:right-5 sm:bottom-5"
+          ? "pointer-events-none fixed inset-x-0 bottom-4 z-(--z-tooltip) mx-auto flex w-[min(94vw,36rem)] flex-col gap-3"
+          : "pointer-events-none fixed right-3 bottom-3 z-(--z-tooltip) flex w-[calc(100vw-1.5rem)] max-w-sm flex-col gap-2.5 sm:right-5 sm:bottom-5"
       }
     >
-      {toasts.map((toast) => {
-        const accent = getTeamBarColor(
-          toast.scoringTeamAbbrev,
-          isDark,
-          "#2563eb"
-        );
+        {toasts.map((toast) => {
+          const accent = getTeamBarColor(
+            toast.scoringTeamAbbrev,
+            isDark,
+            "#2563eb"
+          );
+          const logoUrl = getTeamLogoUrl(
+            toast.scoringTeamAbbrev,
+            isDark ? "dark" : "light"
+          );
 
-        if (isWidget) {
+          if (isWidget) {
+            return (
+              <div
+                key={toast.uid}
+                className="pointer-events-auto overflow-hidden rounded-2xl border bg-card shadow-[0_24px_60px_rgba(0,0,0,0.65)] animate-in fade-in slide-in-from-bottom-4 duration-200 dark:bg-[#0c1018]"
+                style={{
+                  borderColor: `${accent}66`,
+                  backgroundImage: `linear-gradient(110deg, ${accent}38 0%, transparent 60%)`,
+                }}
+              >
+                <div className="h-1.5 w-full overflow-hidden bg-muted/60">
+                  <div
+                    className="h-full w-full origin-center"
+                    style={{
+                      backgroundColor: accent,
+                      animation: `toast-timer-shrink ${GOAL_TOAST_DURATION_MS}ms linear forwards`,
+                    }}
+                  />
+                </div>
+                <div className="flex items-center gap-3.5 p-4">
+                  <Image
+                    unoptimized
+                    src={logoUrl}
+                    alt={toast.scoringTeamAbbrev}
+                    width={56}
+                    height={56}
+                    className="size-14 shrink-0 object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.45)]"
+                  />
+
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge
+                        className="h-6 px-2.5 text-xs font-extrabold uppercase tracking-wide"
+                        style={{
+                          backgroundColor: accent,
+                          color: getContrastTextColor(accent),
+                        }}
+                      >
+                        {toast.badgeLabel ?? `GOAL • ${toast.scoringTeamAbbrev}`}
+                      </Badge>
+                      {toast.strength && (
+                        <Badge variant="secondary" className="h-6 px-2 text-xs">
+                          {toast.strength}
+                        </Badge>
+                      )}
+                      {toast.periodClock && (
+                        <span className="text-xs font-semibold text-muted-foreground tabular-nums">
+                          {toast.periodClock}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="truncate text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+                      {toast.scorerName}
+                    </div>
+                    {toast.assistsText && (
+                      <div className="truncate text-sm text-muted-foreground">
+                        {toast.assistsText}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    <div
+                      className="rounded-xl border px-3 py-1.5 text-right"
+                      style={{
+                        borderColor: `${accent}55`,
+                        backgroundColor: `${accent}1a`,
+                      }}
+                    >
+                      <div className="text-xl font-black tracking-tight tabular-nums text-foreground sm:text-2xl">
+                        {toast.awayAbbrev} {toast.awayScore} – {toast.homeScore}{" "}
+                        {toast.homeAbbrev}
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      aria-label="Dismiss goal alert"
+                      className="size-11 shrink-0 touch-manipulation p-0"
+                      onClick={() => dismissToast(toast.uid)}
+                    >
+                      <X className="size-5" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
           return (
             <div
               key={toast.uid}
-              className="pointer-events-auto overflow-hidden rounded-2xl border border-border bg-card/95 shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-4 duration-200"
-              style={
-                isDark
-                  ? {
-                      backgroundImage: `linear-gradient(115deg, ${accent}22 0%, transparent 65%)`,
-                    }
-                  : undefined
-              }
+              className="pointer-events-auto overflow-hidden rounded-xl border bg-card shadow-2xl animate-in fade-in slide-in-from-bottom-3 duration-200"
+              style={{
+                borderColor: `${accent}45`,
+                backgroundImage: `linear-gradient(110deg, ${accent}22 0%, transparent 55%)`,
+              }}
             >
-              <div className="h-1.5 w-full overflow-hidden bg-muted/60">
+              <div className="h-1 w-full overflow-hidden bg-muted/60">
                 <div
                   className="h-full w-full origin-center"
                   style={{
@@ -495,161 +589,88 @@ export function GoalAlertWatcher() {
                   }}
                 />
               </div>
-              <div className="flex items-center gap-3.5 p-4">
-                <TeamLogoBadge
-                  abbrev={toast.scoringTeamAbbrev}
-                  size="lg"
-                  alt={toast.scoringTeamAbbrev}
-                />
-
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge
-                      className="h-6 px-2.5 text-xs font-extrabold uppercase tracking-wide"
-                      style={{
-                        backgroundColor: accent,
-                        color: getContrastTextColor(accent),
-                      }}
-                    >
-                      {toast.badgeLabel ?? `GOAL • ${toast.scoringTeamAbbrev}`}
-                    </Badge>
-                    {toast.strength && (
-                      <Badge variant="secondary" className="h-6 px-2 text-xs">
-                        {toast.strength}
+              <div className="p-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <Image
+                      unoptimized
+                      src={logoUrl}
+                      alt={toast.scoringTeamAbbrev}
+                      width={28}
+                      height={28}
+                      className="size-7 shrink-0 object-contain"
+                    />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge
+                        className="h-5 px-1.5 text-[0.625rem] font-bold uppercase tracking-wide"
+                        style={{
+                          backgroundColor: accent,
+                          color: getContrastTextColor(accent),
+                        }}
+                      >
+                        {toast.badgeLabel ?? `GOAL • ${toast.scoringTeamAbbrev}`}
                       </Badge>
-                    )}
-                    {toast.periodClock && (
-                      <span className="text-xs font-semibold text-muted-foreground tabular-nums">
-                        {toast.periodClock}
-                      </span>
-                    )}
+                      {toast.strength && (
+                        <Badge variant="secondary" className="h-5 px-1.5 text-[0.625rem]">
+                          {toast.strength}
+                        </Badge>
+                      )}
+                      {toast.periodClock && (
+                        <span className="text-[0.6875rem] font-medium text-muted-foreground tabular-nums">
+                          {toast.periodClock}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="truncate text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Dismiss goal alert"
+                    className="-mr-1 -mt-1 size-6 text-muted-foreground hover:text-foreground"
+                    onClick={() => dismissToast(toast.uid)}
+                  >
+                    <X className="size-3.5" />
+                  </Button>
+                </div>
+
+                <div className="mt-2 space-y-0.5">
+                  <div className="truncate text-sm font-bold text-foreground">
                     {toast.scorerName}
                   </div>
                   {toast.assistsText && (
-                    <div className="truncate text-sm text-muted-foreground">
+                    <div className="truncate text-xs text-muted-foreground">
                       {toast.assistsText}
                     </div>
                   )}
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2.5">
-                  <div className="rounded-xl border border-border bg-muted/40 px-3 py-1.5 text-right">
-                    <div className="text-xl font-black tracking-tight tabular-nums text-foreground sm:text-2xl">
-                      {toast.awayAbbrev} {toast.awayScore} – {toast.homeScore}{" "}
-                      {toast.homeAbbrev}
-                    </div>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    aria-label="Dismiss goal alert"
-                    className="size-11 shrink-0 touch-manipulation p-0"
-                    onClick={() => dismissToast(toast.uid)}
-                  >
-                    <X className="size-5" />
-                  </Button>
+                <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2 text-xs">
+                  <span className="font-bold text-foreground tabular-nums">
+                    {toast.awayAbbrev} {toast.awayScore} – {toast.homeScore}{" "}
+                    {toast.homeAbbrev}
+                  </span>
+
+                  {toast.gameId ? (
+                    <Link
+                      href={`/game/${toast.gameId}`}
+                      onClick={() => dismissToast(toast.uid)}
+                      className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                    >
+                      Open Game
+                      <ArrowRight className="size-3" />
+                    </Link>
+                  ) : (
+                    <span className="text-[0.6875rem] text-muted-foreground">
+                      Preview
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
           );
-        }
-
-        return (
-          <div
-            key={toast.uid}
-            className="pointer-events-auto overflow-hidden rounded-xl border border-border bg-card/95 shadow-lg backdrop-blur-md animate-in fade-in slide-in-from-bottom-3 duration-200"
-          >
-            <div className="h-1 w-full overflow-hidden bg-muted/60">
-              <div
-                className="h-full w-full origin-center"
-                style={{
-                  backgroundColor: accent,
-                  animation: `toast-timer-shrink ${GOAL_TOAST_DURATION_MS}ms linear forwards`,
-                }}
-              />
-            </div>
-            <div className="p-3.5">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <TeamLogoBadge
-                    abbrev={toast.scoringTeamAbbrev}
-                    size="xs"
-                    alt={toast.scoringTeamAbbrev}
-                  />
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge
-                      className="h-5 px-1.5 text-[0.625rem] font-bold uppercase tracking-wide"
-                      style={{
-                        backgroundColor: accent,
-                        color: getContrastTextColor(accent),
-                      }}
-                    >
-                      {toast.badgeLabel ?? `GOAL • ${toast.scoringTeamAbbrev}`}
-                    </Badge>
-                    {toast.strength && (
-                      <Badge variant="secondary" className="h-5 px-1.5 text-[0.625rem]">
-                        {toast.strength}
-                      </Badge>
-                    )}
-                    {toast.periodClock && (
-                      <span className="text-[0.6875rem] font-medium text-muted-foreground tabular-nums">
-                        {toast.periodClock}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Dismiss goal alert"
-                  className="-mr-1 -mt-1 size-6 text-muted-foreground hover:text-foreground"
-                  onClick={() => dismissToast(toast.uid)}
-                >
-                  <X className="size-3.5" />
-                </Button>
-              </div>
-
-              <div className="mt-2 space-y-0.5">
-                <div className="truncate text-sm font-bold text-foreground">
-                  {toast.scorerName}
-                </div>
-                {toast.assistsText && (
-                  <div className="truncate text-xs text-muted-foreground">
-                    {toast.assistsText}
-                  </div>
-                )}
-              </div>
-
-              <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2 text-xs">
-                <span className="font-bold text-foreground tabular-nums">
-                  {toast.awayAbbrev} {toast.awayScore} – {toast.homeScore}{" "}
-                  {toast.homeAbbrev}
-                </span>
-
-                {toast.gameId ? (
-                  <Link
-                    href={`/game/${toast.gameId}`}
-                    onClick={() => dismissToast(toast.uid)}
-                    className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
-                  >
-                    Open Game
-                    <ArrowRight className="size-3" />
-                  </Link>
-                ) : (
-                  <span className="text-[0.6875rem] text-muted-foreground">
-                    Preview
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-        );
-      })}
+        })}
     </div>
   );
 }

@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import { ChevronLeft, ChevronRight, Pause, Play, Star } from "lucide-react";
 import useSWR from "swr";
 import { Button } from "@/components/ui/button";
 import { LocalDateTime } from "@/components/ui/local-date-time";
-import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import { gameDetailsKey } from "@/lib/cacheKeys";
 import { jsonFetcher } from "@/lib/fetcher";
 import { formatSavePct } from "@/lib/formatters";
@@ -14,6 +14,7 @@ import {
   getLatestGoalSummary,
 } from "@/lib/game-helpers";
 import {
+  formatPeriodLabel,
   getGameStatusLabel,
   isGameLive,
   isGameUpcoming,
@@ -24,7 +25,11 @@ import type {
   NhlGameDetailsPayload,
   NhlScoreboardGame,
 } from "@/lib/nhl";
-import { getDistinctTeamBarColors, getTeamByAbbrev } from "@/lib/teams";
+import {
+  getDistinctTeamBarColors,
+  getTeamByAbbrev,
+  getTeamLogoUrl,
+} from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
 
@@ -199,31 +204,33 @@ export function SpotlightBroadcastTicker({
 
   if (!tickerGame) return null;
 
+  const awayAbbrev = tickerGame.awayTeam.abbrev;
+  const homeAbbrev = tickerGame.homeTeam.abbrev;
   const awayCommon =
     tickerGame.awayTeam.commonName?.default ??
-    getTeamByAbbrev(tickerGame.awayTeam.abbrev)?.commonName ??
-    tickerGame.awayTeam.abbrev;
+    getTeamByAbbrev(awayAbbrev)?.commonName ??
+    awayAbbrev;
   const homeCommon =
     tickerGame.homeTeam.commonName?.default ??
-    getTeamByAbbrev(tickerGame.homeTeam.abbrev)?.commonName ??
-    tickerGame.homeTeam.abbrev;
+    getTeamByAbbrev(homeAbbrev)?.commonName ??
+    homeAbbrev;
   const awayScore = tickerGame.awayTeam.score ?? 0;
   const homeScore = tickerGame.homeTeam.score ?? 0;
   const finished = !live && !upcoming;
   const awayWon = finished && awayScore > homeScore;
   const homeWon = finished && homeScore > awayScore;
   const statusLabel = getGameStatusLabel(tickerGame) ?? "FINAL";
-  const isFav =
-    Boolean(favoriteTeam) &&
-    (tickerGame.awayTeam.abbrev === favoriteTeam ||
-      tickerGame.homeTeam.abbrev === favoriteTeam);
   const isViewing = tickerGame.id === activeGameId;
 
   const [awayColor, homeColor] = getDistinctTeamBarColors(
-    tickerGame.awayTeam.abbrev,
-    tickerGame.homeTeam.abbrev,
+    awayAbbrev,
+    homeAbbrev,
     isDark
   );
+
+  const logoMode = isDark ? "dark" : "light";
+  const awayLogo = getTeamLogoUrl(awayAbbrev, logoMode);
+  const homeLogo = getTeamLogoUrl(homeAbbrev, logoMode);
 
   const stepGame = (delta: number) => {
     setSlideIdx(0);
@@ -233,6 +240,12 @@ export function SpotlightBroadcastTicker({
   const nextUpcoming = nextGame ? isGameUpcoming(nextGame) : false;
   const nextLive = nextGame ? isGameLive(nextGame) : false;
   const nextStatus = nextGame ? (getGameStatusLabel(nextGame) ?? "FINAL") : "";
+
+  const isIntermission = Boolean(tickerGame.clock?.inIntermission);
+  const periodShort = tickerGame.periodDescriptor
+    ? formatPeriodLabel(tickerGame.periodDescriptor, 1, "short")
+    : "";
+  const timeRemaining = tickerGame.clock?.timeRemaining;
 
   return (
     <div
@@ -257,152 +270,181 @@ export function SpotlightBroadcastTicker({
         style={{ backgroundColor: homeColor }}
       />
 
-      {/* Left Broadcast Brand Anchor */}
-      <div className="flex h-full shrink-0 flex-col items-center justify-center gap-0.5 border-r border-border bg-muted/45 px-3.5 pl-4">
-        <span className="text-sm font-black tracking-wider text-foreground">
-          NHL
-        </span>
-        {isFav ? (
-          <Star className="size-3.5 fill-amber-400 text-amber-500" />
-        ) : (
-          <span className="text-[0.625rem] font-bold uppercase tracking-widest text-muted-foreground">
-            LIVE
-          </span>
-        )}
-      </div>
-
-      {/* Main SportsCentre-Style 2-Line Animated Ticker */}
+      {/* Main 3-Zone Ticker: Stacked Teams | Period/Clock | Animated Info */}
       <button
         type="button"
         onClick={() => onSelectGame(tickerGame.id)}
         title="Jump Spotlight to this game"
-        className="flex h-full min-w-0 flex-1 cursor-pointer flex-col justify-center gap-1 px-4 py-1.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="flex h-full min-w-0 flex-1 cursor-pointer items-center pl-1 text-left transition-colors hover:bg-muted/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
-        {/* Line 1: Matchup, Scores, Status, Slide Dots */}
+        {/* Zone 1: Stacked Away (Top) & Home (Bottom) with larger raw logos */}
         <div
-          key={`hdr-${tickerGame.id}`}
-          className="flex min-w-0 items-center justify-between gap-3 tabular-nums animate-in fade-in duration-200 motion-reduce:animate-none"
+          key={`teams-${tickerGame.id}`}
+          className="flex h-full w-52 shrink-0 flex-col justify-center gap-1.5 border-r border-border/70 px-3.5 py-1.5 tabular-nums sm:w-64 animate-in fade-in duration-200 motion-reduce:animate-none"
         >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="inline-flex min-w-0 items-center gap-2">
-              <TeamLogoBadge abbrev={tickerGame.awayTeam.abbrev} size="sm" />
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="h-5 w-1 shrink-0 rounded-full"
+              style={{ backgroundColor: awayColor }}
+            />
+            <Image
+              unoptimized
+              src={awayLogo}
+              alt={awayAbbrev}
+              width={36}
+              height={36}
+              className="size-8 shrink-0 object-contain sm:size-9"
+            />
+            <span
+              className={cn(
+                "flex min-w-0 flex-1 items-center gap-1 text-base sm:text-lg",
+                homeWon
+                  ? "font-semibold text-muted-foreground"
+                  : "font-black tracking-tight text-foreground"
+              )}
+            >
+              <span className="truncate">{awayCommon}</span>
+              {favoriteTeam === awayAbbrev && (
+                <Star className="size-3.5 shrink-0 fill-amber-400 text-amber-500" />
+              )}
+            </span>
+            {!upcoming && (
               <span
                 className={cn(
-                  "truncate text-base",
+                  "text-xl sm:text-2xl",
                   homeWon
                     ? "font-semibold text-muted-foreground"
-                    : "font-extrabold text-foreground"
+                    : "font-black text-foreground"
                 )}
               >
-                {awayCommon}
+                {awayScore}
               </span>
-              {!upcoming && (
-                <span
-                  className={cn(
-                    "text-xl",
-                    homeWon
-                      ? "font-semibold text-muted-foreground"
-                      : "font-black text-foreground"
-                  )}
-                >
-                  {awayScore}
-                </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="h-5 w-1 shrink-0 rounded-full"
+              style={{ backgroundColor: homeColor }}
+            />
+            <Image
+              unoptimized
+              src={homeLogo}
+              alt={homeAbbrev}
+              width={36}
+              height={36}
+              className="size-8 shrink-0 object-contain sm:size-9"
+            />
+            <span
+              className={cn(
+                "flex min-w-0 flex-1 items-center gap-1 text-base sm:text-lg",
+                awayWon
+                  ? "font-semibold text-muted-foreground"
+                  : "font-black tracking-tight text-foreground"
+              )}
+            >
+              <span className="truncate">{homeCommon}</span>
+              {favoriteTeam === homeAbbrev && (
+                <Star className="size-3.5 shrink-0 fill-amber-400 text-amber-500" />
               )}
             </span>
-
-            <span className="text-sm text-border">|</span>
-
-            <span className="inline-flex min-w-0 items-center gap-2">
-              <TeamLogoBadge abbrev={tickerGame.homeTeam.abbrev} size="sm" />
+            {!upcoming && (
               <span
                 className={cn(
-                  "truncate text-base",
+                  "text-xl sm:text-2xl",
                   awayWon
                     ? "font-semibold text-muted-foreground"
-                    : "font-extrabold text-foreground"
+                    : "font-black text-foreground"
                 )}
               >
-                {homeCommon}
+                {homeScore}
               </span>
-              {!upcoming && (
-                <span
-                  className={cn(
-                    "text-xl",
-                    awayWon
-                      ? "font-semibold text-muted-foreground"
-                      : "font-black text-foreground"
-                  )}
-                >
-                  {homeScore}
+            )}
+          </div>
+        </div>
+
+        {/* Zone 2: Clean 2-Line Broadcast Period & Clock */}
+        <div className="flex h-full w-28 shrink-0 flex-col items-center justify-center gap-0.5 border-r border-border/70 px-2.5 text-center tabular-nums sm:w-32">
+          {live ? (
+            <>
+              <span className="inline-flex items-center gap-1.5 text-[0.6875rem] font-extrabold uppercase tracking-wider text-live">
+                <span className="size-1.5 rounded-full bg-live animate-pulse motion-reduce:animate-none" />
+                {isIntermission ? "LIVE" : periodShort || "LIVE"}
+              </span>
+              <span className="text-lg font-black leading-tight tracking-tight text-foreground">
+                {isIntermission ? "INT" : (timeRemaining ?? statusLabel)}
+              </span>
+              {isIntermission && periodShort && (
+                <span className="text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
+                  End {periodShort}
                 </span>
               )}
-            </span>
-
-            <span className="text-sm text-border">|</span>
-
-            {live ? (
-              <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-extrabold uppercase text-live">
-                <span className="size-1.5 rounded-full bg-live animate-pulse" />
-                {statusLabel}
+            </>
+          ) : upcoming && tickerGame.startTimeUTC ? (
+            <>
+              <span className="text-[0.625rem] font-bold uppercase tracking-widest text-muted-foreground">
+                Puck drop
               </span>
-            ) : upcoming && tickerGame.startTimeUTC ? (
-              <span className="shrink-0 text-xs font-bold text-muted-foreground">
+              <span className="text-base font-extrabold leading-tight text-foreground">
                 <LocalDateTime
                   iso={tickerGame.startTimeUTC}
                   options={SLATE_TIME_OPTIONS}
                   fallback={statusLabel}
                 />
               </span>
-            ) : (
-              <span className="shrink-0 text-xs font-extrabold uppercase text-foreground/85">
-                {statusLabel}
-              </span>
-            )}
+            </>
+          ) : (
+            <span className="text-base font-black tracking-tight uppercase text-foreground">
+              {statusLabel}
+            </span>
+          )}
 
-            {isViewing && (
-              <span className="hidden rounded bg-primary/15 px-1.5 py-0.5 text-[0.625rem] font-bold uppercase text-primary sm:inline">
-                Viewing
-              </span>
-            )}
-          </div>
-
-          {slides.length > 1 && (
-            <div
-              aria-hidden="true"
-              className="hidden shrink-0 items-center gap-1 sm:flex"
-            >
-              {slides.map((_, idx) => (
-                <span
-                  key={idx}
-                  className={cn(
-                    "h-1.5 rounded-full transition-all",
-                    idx === safeSlideIdx
-                      ? "w-4 bg-primary"
-                      : "w-1.5 bg-muted-foreground/35"
-                  )}
-                />
-              ))}
-            </div>
+          {isViewing && (
+            <span className="mt-0.5 text-[0.625rem] font-bold uppercase tracking-wider text-primary">
+              Viewing
+            </span>
           )}
         </div>
 
-        {/* Line 2: Larger Animated Stat / Goalie Carousel */}
-        {activeSlide && (
-          <div
-            key={`slide-${tickerGame.id}-${safeSlideIdx}`}
-            className="flex min-w-0 items-center gap-2 overflow-hidden text-sm tabular-nums animate-in fade-in slide-in-from-bottom-1.5 duration-300 motion-reduce:animate-none"
-          >
-            <span className="shrink-0 rounded bg-primary/15 px-2 py-0.5 text-xs font-extrabold uppercase tracking-wide text-primary">
-              {activeSlide.badge} ▸
-            </span>
-            <span className="truncate font-semibold text-foreground/95">
-              {activeSlide.items.join("   •   ")}
-            </span>
-          </div>
-        )}
+        {/* Zone 3: Animated Info / Stats Section (with slide dots here) */}
+        <div className="flex h-full min-w-0 flex-1 flex-col justify-center gap-1.5 px-4 py-1.5">
+          {activeSlide && (
+            <div
+              key={`slide-${tickerGame.id}-${safeSlideIdx}`}
+              className="flex min-w-0 flex-col gap-1 tabular-nums animate-in fade-in slide-in-from-bottom-1.5 duration-300 motion-reduce:animate-none"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex shrink-0 rounded bg-primary/15 px-2 py-0.5 text-[0.6875rem] font-extrabold uppercase tracking-wider text-primary">
+                  {activeSlide.badge}
+                </span>
+
+                {slides.length > 1 && (
+                  <div aria-hidden="true" className="flex items-center gap-1">
+                    {slides.map((_, idx) => (
+                      <span
+                        key={idx}
+                        className={cn(
+                          "h-1.5 rounded-full transition-all",
+                          idx === safeSlideIdx
+                            ? "w-4 bg-primary"
+                            : "w-1.5 bg-muted-foreground/35"
+                        )}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+              <p className="line-clamp-2 text-sm font-semibold leading-snug text-foreground sm:text-base">
+                {activeSlide.items.join("   •   ")}
+              </p>
+            </div>
+          )}
+        </div>
       </button>
 
-      {/* Up Next Preview Block (fills right-hand space meaningfully) */}
+      {/* Up Next Preview Block */}
       {nextGame && (
         <button
           type="button"
@@ -430,7 +472,14 @@ export function SpotlightBroadcastTicker({
             )}
           </div>
           <div className="flex items-center gap-2 text-xs font-extrabold tabular-nums text-foreground">
-            <TeamLogoBadge abbrev={nextGame.awayTeam.abbrev} size="xs" />
+            <Image
+              unoptimized
+              src={getTeamLogoUrl(nextGame.awayTeam.abbrev, logoMode)}
+              alt={nextGame.awayTeam.abbrev}
+              width={20}
+              height={20}
+              className="size-5 shrink-0 object-contain"
+            />
             <span>
               {nextGame.awayTeam.abbrev}
               {!nextUpcoming ? ` ${nextGame.awayTeam.score ?? 0}` : ""}
@@ -440,7 +489,14 @@ export function SpotlightBroadcastTicker({
               {!nextUpcoming ? `${nextGame.homeTeam.score ?? 0} ` : ""}
               {nextGame.homeTeam.abbrev}
             </span>
-            <TeamLogoBadge abbrev={nextGame.homeTeam.abbrev} size="xs" />
+            <Image
+              unoptimized
+              src={getTeamLogoUrl(nextGame.homeTeam.abbrev, logoMode)}
+              alt={nextGame.homeTeam.abbrev}
+              width={20}
+              height={20}
+              className="size-5 shrink-0 object-contain"
+            />
           </div>
         </button>
       )}

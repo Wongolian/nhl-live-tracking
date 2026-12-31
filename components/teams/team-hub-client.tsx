@@ -615,20 +615,24 @@ export function TeamHubClient({
       )}
 
       {/* Hub tabs */}
-      <Tabs defaultValue="stats" className="space-y-5">
-        <TabsList className="w-full sm:w-auto">
-          <TabsTrigger value="stats">Season stats</TabsTrigger>
-          <TabsTrigger value="edge">EDGE &amp; Analytics</TabsTrigger>
-          <TabsTrigger value="schedule">Schedule</TabsTrigger>
-          <TabsTrigger value="roster" className="gap-1.5">
-            Roster
-            {injuries.length > 0 && (
+      <Tabs defaultValue="stats" className="ot-tabs-rail space-y-6 lg:space-y-0">
+        <div className="ot-tabs-nav no-scrollbar overflow-x-auto pb-0.5 lg:overflow-visible lg:pb-0">
+          <TabsList className="w-max sm:w-auto">
+            <TabsTrigger value="stats">Season stats</TabsTrigger>
+            <TabsTrigger value="edge">EDGE &amp; Analytics</TabsTrigger>
+            <TabsTrigger value="schedule">Schedule</TabsTrigger>
+            <TabsTrigger value="roster" className="gap-1.5">
+              Roster
+              {injuries.length > 0 && (
               <span className="rounded-full bg-destructive/15 px-1.5 py-0.5 text-[0.625rem] font-bold text-destructive tabular-nums">
                 {injuries.length} IR
               </span>
             )}
           </TabsTrigger>
         </TabsList>
+        </div>
+
+        <div className="min-w-0 space-y-6">
 
         <TabsContent value="edge">
           <TeamEdgePanel
@@ -1332,6 +1336,7 @@ export function TeamHubClient({
             </Card>
           )}
         </TabsContent>
+        </div>
       </Tabs>
     </div>
   );

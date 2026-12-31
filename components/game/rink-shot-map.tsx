@@ -84,7 +84,7 @@ export function RinkShotMap({
     "#ef4444"
   );
   const homeCenterLogo =
-    getTeamLogoUrl(homeTeam.abbrev, isDark ? "dark" : "light") || homeTeam.logo;
+    getTeamLogoUrl(homeTeam.abbrev, "light") || homeTeam.logo;
 
   const rosterMap = useMemo(() => {
     const map = new Map<number, NhlRosterSpot>();
@@ -386,7 +386,6 @@ export function RinkShotMap({
           <NhlRinkSvg
             ariaLabel={`Shot map for ${awayTeam.abbrev} at ${homeTeam.abbrev}`}
             centerLogo={homeCenterLogo}
-            centerLogoOpacity={0.32}
             leftBoardLabel={awayTeam.abbrev}
             rightBoardLabel={homeTeam.abbrev}
           >
@@ -426,6 +425,15 @@ export function RinkShotMap({
                         <circle
                           cx={shot.svgX}
                           cy={shot.svgY}
+                          r={isSelected ? 3.5 : 3.0}
+                          fill="none"
+                          stroke="#0f172a"
+                          strokeOpacity="0.32"
+                          strokeWidth="0.6"
+                        />
+                        <circle
+                          cx={shot.svgX}
+                          cy={shot.svgY}
                           r={isSelected ? 3.2 : 2.7}
                           fill={color}
                           stroke="#ffffff"
@@ -443,9 +451,10 @@ export function RinkShotMap({
                         cy={shot.svgY}
                         r={isSelected ? 2.6 : 1.85}
                         fill={color}
-                        fillOpacity={isSelected ? 1 : 0.85}
-                        stroke={isSelected ? "#ffffff" : "none"}
-                        strokeWidth={isSelected ? 0.7 : 0}
+                        fillOpacity={isSelected ? 1 : 0.88}
+                        stroke={isSelected ? "#ffffff" : "#0f172a"}
+                        strokeOpacity={isSelected ? 1 : 0.3}
+                        strokeWidth={isSelected ? 0.7 : 0.35}
                         onClick={() => setSelectedEventId(shot.eventId)}
                         onMouseEnter={() => setSelectedEventId(shot.eventId)}
                         className="cursor-pointer"

@@ -2,11 +2,14 @@
 
 import { startTransition, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import {
   ChevronLeft,
   ChevronRight,
   LayoutGrid,
+  Pause,
+  Play,
   RefreshCw,
   Settings,
   Star,
@@ -29,11 +32,11 @@ import {
 } from "@/components/ui/dialog";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TeamLogoBadge } from "@/components/ui/team-logo-badge";
 import {
   gameDetailsKey,
+  playByPlayKey,
   scoresKey,
   TEAM_ABBREV_REGEX,
 } from "@/lib/cacheKeys";
@@ -53,14 +56,16 @@ import {
   isGameUpcoming,
 } from "@/lib/gameStatus";
 import { useGoalAlertsConfig } from "@/lib/goal-alerts";
+import { jersey } from "@/lib/jersey";
 import type {
   NhlGameDetailsPayload,
+  NhlPlayByPlayResponse,
   NhlScoreboardGame,
   NhlScoreboardResponse,
 } from "@/lib/nhl";
 import {
-  getDistinctTeamBarColors,
   getTeamByAbbrev,
+  getTeamLogoUrl,
 } from "@/lib/teams";
 import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { cn } from "@/lib/utils";
@@ -98,22 +103,22 @@ const BoxscoreSheet = dynamic(
   { ssr: false, loading: () => <Skeleton className="h-64 w-full rounded-xl" /> }
 );
 
-const PeriodLinescoreCard = dynamic(
+const GameArenaHero = dynamic(
   () =>
-    import("@/components/game/game-extras").then((m) => m.PeriodLinescoreCard),
-  { ssr: false }
-);
-
-const GameHeroBanner = dynamic(
-  () =>
-    import("@/components/game/game-hero-banner").then((m) => m.GameHeroBanner),
+    import("@/components/game/game-arena-hero").then((m) => m.GameArenaHero),
   { ssr: false, loading: () => <Skeleton className="h-28 w-full rounded-xl" /> }
 );
 
-const GameStatsBarCard = dynamic(
+const RinkShotMap = dynamic(
+  () =>
+    import("@/components/game/rink-shot-map").then((m) => m.RinkShotMap),
+  { ssr: false, loading: () => <Skeleton className="h-72 w-full rounded-xl" /> }
+);
+
+const MatchStatsCard = dynamic(
   () =>
     import("@/components/game/game-right-rail").then(
-      (m) => m.GameStatsBarCard
+      (m) => m.MatchStatsCard
     ),
   { ssr: false }
 );
@@ -197,6 +202,7 @@ export function IcueWidgetClient() {
   const storedSyncKey = useWidgetSyncKey();
   const alertsConfig = useGoalAlertsConfig();
   const [isOffline, setIsOffline] = useState(false);
+  const [spotlightAutoCycle, setSpotlightAutoCycle] = useState(true);
 
   const [filter, setFilter] = useState<WidgetFilter>(() =>
     parseFilterParam(searchParams.get("filter"))
@@ -229,7 +235,7 @@ export function IcueWidgetClient() {
   const [selectedGame, setSelectedGame] = useState<NhlScoreboardGame | null>(
     null
   );
-  const [modalTab, setModalTab] = useState<"summary" | "stats" | "boxscore">(
+  const [modalTab, setModalTab] = useState<"summary" | "shotmap" | "boxscore">(
     "summary"
   );
   const [modalScrolled, setModalScrolled] = useState(false);
@@ -333,6 +339,18 @@ export function IcueWidgetClient() {
     : selectedGame
       ? isGameUpcoming(selectedGame)
       : false;
+  const { data: modalPlayByPlay, isLoading: pbpLoading } =
+    useSWR<NhlPlayByPlayResponse>(
+      selectedGame && !modalIsUpcoming && modalTab === "shotmap"
+        ? playByPlayKey(selectedGame.id)
+        : null,
+      jsonFetcher,
+      {
+        revalidateOnFocus: false,
+        refreshInterval: selectedGame && isGameLive(selectedGame) ? 15000 : 0,
+      }
+    );
+
   const modalSituation =
     selectedDetails?.landing?.situation ??
     selectedDetails?.boxscore?.situation ??
@@ -347,11 +365,6 @@ export function IcueWidgetClient() {
       ? getTeamSituationTag(modalSituation, "home")
       : null;
 
-  const [detailAwayColor, detailHomeColor] = getDistinctTeamBarColors(
-    detailAway?.abbrev,
-    detailHome?.abbrev,
-    isDark
-  );
   const detailVenue = detailSource?.venue?.default ?? "";
   const detailStatus = selectedGame ? getGameStatusLabel(selectedGame) : "";
 
@@ -387,18 +400,31 @@ export function IcueWidgetClient() {
       )}
     >
       {viewMode === "spotlight" && (
-        <button
-          type="button"
-          aria-label="Show navigation bar"
-          title="Swipe down or tap to show navigation"
-          onClick={() => setSpotlightHeaderOpen(true)}
-          className="mx-auto flex h-3 w-24 shrink-0 cursor-pointer items-center justify-center rounded-full touch-manipulation transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span
-            aria-hidden="true"
-            className="h-1 w-10 rounded-full bg-muted-foreground/45"
-          />
-        </button>
+        <div className="relative flex h-3.5 shrink-0 items-center justify-center">
+          <button
+            type="button"
+            aria-label="Show navigation bar"
+            title="Swipe down or tap to show navigation"
+            onClick={() => setSpotlightHeaderOpen(true)}
+            className="flex h-3.5 w-24 cursor-pointer items-center justify-center rounded-full touch-manipulation transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span
+              aria-hidden="true"
+              className="h-1 w-10 rounded-full bg-muted-foreground/45"
+            />
+          </button>
+
+          {!spotlightAutoCycle && liveCount > 1 && (
+            <button
+              type="button"
+              onClick={() => setSpotlightAutoCycle(true)}
+              className="absolute right-1 inline-flex cursor-pointer items-center gap-1 rounded-full border border-primary/40 bg-primary/15 px-2 py-0.5 text-[0.625rem] font-bold text-primary touch-manipulation transition-colors hover:bg-primary/25"
+            >
+              <Play className="size-2.5 fill-current" />
+              <span>Pinned · Resume</span>
+            </button>
+          )}
+        </div>
       )}
 
       {viewMode === "spotlight" && spotlightHeaderOpen && (
@@ -413,7 +439,7 @@ export function IcueWidgetClient() {
       {(viewMode !== "spotlight" || spotlightHeaderOpen) && (
         <header
           className={cn(
-            "flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3 py-2",
+            "flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-2.5 py-2",
             viewMode === "spotlight"
               ? "fixed inset-x-2 top-2 z-40 shadow-2xl animate-in fade-in slide-in-from-top-3 duration-200"
               : "sticky top-2 z-30 shadow-sm"
@@ -429,7 +455,10 @@ export function IcueWidgetClient() {
               variant="live-solid"
               className="gap-1.5 px-2.5 py-0.5 text-xs font-bold"
             >
-              <span className="size-1.5 rounded-full bg-white animate-pulse" />
+              <span
+                aria-hidden="true"
+                className="size-1.5 rounded-full bg-white animate-pulse"
+              />
               {liveCount} Live
             </Badge>
           )}
@@ -444,7 +473,7 @@ export function IcueWidgetClient() {
                 onClick={() =>
                   setSelectedDate(shiftIsoDate(activeDateStr, -1))
                 }
-                className="size-8 touch-manipulation p-0"
+                className="size-9 touch-manipulation p-0"
               >
                 <ChevronLeft className="size-4" />
               </Button>
@@ -453,7 +482,7 @@ export function IcueWidgetClient() {
                 onClick={() => setSelectedDate(null)}
                 title="Jump to Today"
                 className={cn(
-                  "h-8 touch-manipulation rounded-md px-2 text-sm font-semibold tabular-nums transition-colors hover:bg-accent",
+                  "h-9 touch-manipulation rounded-md px-2.5 text-sm font-semibold tabular-nums transition-colors hover:bg-accent",
                   selectedDate ? "text-primary" : "text-foreground"
                 )}
               >
@@ -464,7 +493,7 @@ export function IcueWidgetClient() {
                 variant="ghost"
                 aria-label="Next day"
                 onClick={() => setSelectedDate(shiftIsoDate(activeDateStr, 1))}
-                className="size-8 touch-manipulation p-0"
+                className="size-9 touch-manipulation p-0"
               >
                 <ChevronRight className="size-4" />
               </Button>
@@ -530,6 +559,28 @@ export function IcueWidgetClient() {
               },
             ]}
           />
+
+          {viewMode === "spotlight" && (
+            <Button
+              type="button"
+              variant={spotlightAutoCycle ? "secondary" : "outline"}
+              aria-pressed={spotlightAutoCycle}
+              onClick={() => setSpotlightAutoCycle((c) => !c)}
+              className="h-11 gap-1.5 touch-manipulation px-3 text-xs font-bold"
+            >
+              {spotlightAutoCycle ? (
+                <>
+                  <Pause className="size-3.5" />
+                  <span>Auto</span>
+                </>
+              ) : (
+                <>
+                  <Play className="size-3.5" />
+                  <span>Paused</span>
+                </>
+              )}
+            </Button>
+          )}
 
           <Button
             type="button"
@@ -619,11 +670,39 @@ export function IcueWidgetClient() {
               <WidgetSpotlightView
                 games={sortedGames}
                 favoriteTeam={effectiveFavoriteTeam}
+                autoCycle={spotlightAutoCycle}
+                onAutoCycleChange={setSpotlightAutoCycle}
                 onOpenFullModal={openModalForGame}
               />
             ) : sortedGames.length === 0 ? (
-              <Card className="flex flex-1 items-center justify-center p-10 text-center text-sm text-muted-foreground">
-                No games match this filter right now.
+              <Card className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-center">
+                <p className="text-sm text-muted-foreground">
+                  No games match this filter right now.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {filter !== "all" && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setFilter("all")}
+                      className="h-10 touch-manipulation px-4 font-bold"
+                    >
+                      Show all games
+                    </Button>
+                  )}
+                  {selectedDate && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setSelectedDate(null)}
+                      className="h-10 touch-manipulation px-4 font-bold"
+                    >
+                      Jump to today
+                    </Button>
+                  )}
+                </div>
               </Card>
             ) : (
               <div
@@ -644,11 +723,6 @@ export function IcueWidgetClient() {
                     (awayTeam.abbrev === effectiveFavoriteTeam ||
                       homeTeam.abbrev === effectiveFavoriteTeam);
 
-                  const [awayColor, homeColor] = getDistinctTeamBarColors(
-                    awayTeam.abbrev,
-                    homeTeam.abbrev,
-                    isDark
-                  );
                   const statusLabel = getGameStatusLabel(game);
                   const awayTag = live
                     ? getTeamSituationTag(game.situation, "away")
@@ -661,148 +735,70 @@ export function IcueWidgetClient() {
                   const homeLeading =
                     (homeTeam.score ?? 0) > (awayTeam.score ?? 0);
 
+                  const broadcastLabel = getBroadcastSummary(game.tvBroadcasts);
                   const footerText = upcoming
-                    ? getBroadcastSummary(game.tvBroadcasts) || "Broadcast TBD"
+                    ? broadcastLabel || "Broadcast TBD"
                     : live
                       ? getLatestGoalSummary(game.goals) ||
-                        getBroadcastSummary(game.tvBroadcasts) ||
+                        broadcastLabel ||
                         "Live action"
                       : getFinalGameFooter(game) || "Final";
 
                   const isCompact = density === "compact";
-                  const awayTint = finished && homeLeading ? "0d" : "24";
-                  const homeTint = finished && awayLeading ? "0d" : "24";
 
-                  return (
-                    <ViewTransition key={game.id}>
-                      <button
-                        type="button"
-                        onClick={() => openModalForGame(game)}
-                style={
-                  isDark
-                    ? {
-                        backgroundImage: `linear-gradient(180deg, ${awayColor}${awayTint} 0%, transparent 45%, transparent 55%, ${homeColor}${homeTint} 100%)`,
-                      }
-                    : undefined
-                }
-                className={cn(
-                  "group flex w-full touch-manipulation flex-col overflow-hidden rounded-xl border bg-card text-left shadow-xs transition-transform active:scale-[0.985] hover:border-primary/50",
-                  isCompact ? "min-h-24" : "min-h-40",
-                  isFavGame
-                    ? "border-amber-400/70 ring-1 ring-amber-400/40"
-                    : "border-border"
-                )}
-              >
-                {/* Status Row */}
-                <div
-                  className={cn(
-                    "flex items-center justify-between gap-2",
-                    isCompact ? "px-2.5 pt-2 pb-1" : "px-3.5 pt-3 pb-1.5"
-                  )}
-                >
-                  <div className="flex items-center gap-1.5">
-                    {isFavGame && (
-                      <Star className="size-4 shrink-0 fill-amber-400 text-amber-500" />
-                    )}
-                    {live ? (
-                      <Badge
-                        variant="live-solid"
-                        className={cn(
-                          "gap-1.5 px-2 py-0.5 font-bold",
-                          isCompact ? "text-[0.6875rem]" : "text-xs"
-                        )}
-                      >
-                        <span className="size-1.5 rounded-full bg-white animate-pulse" />
-                        {statusLabel}
-                      </Badge>
-                    ) : upcoming && game.startTimeUTC ? (
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "px-2 py-0.5 font-semibold tabular-nums",
-                          isCompact ? "text-[0.6875rem]" : "text-xs"
-                        )}
-                      >
-                        <LocalDateTime
-                          iso={game.startTimeUTC}
-                          options={START_TIME_OPTIONS}
-                          fallback={statusLabel ?? undefined}
-                        />
-                      </Badge>
-                    ) : (
-                      <Badge
-                        variant="secondary"
-                        className={cn(
-                          "px-2 py-0.5 font-semibold",
-                          isCompact ? "text-[0.6875rem]" : "text-xs"
-                        )}
-                      >
-                        {statusLabel}
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-
-                {/* Away + Home Rows */}
-                <div
-                  className={cn(
-                    "flex flex-1 flex-col justify-center",
-                    isCompact ? "gap-1.5 px-2.5 pb-2" : "gap-2.5 px-3.5 py-2"
-                  )}
-                >
-                  {[
-                    {
-                      team: awayTeam,
-                      losing: finished && homeLeading,
-                      tag: awayTag,
-                      color: awayColor,
-                    },
-                    {
-                      team: homeTeam,
-                      losing: finished && awayLeading,
-                      tag: homeTag,
-                      color: homeColor,
-                    },
-                  ].map(({ team, losing, tag, color }, idx) => {
+                  const renderTeamContent = (
+                    team: typeof awayTeam,
+                    losing: boolean,
+                    leading: boolean,
+                    tag: string | null
+                  ) => {
                     const commonName =
                       team.commonName?.default ??
                       getTeamByAbbrev(team.abbrev)?.commonName ??
-                      "";
+                      team.abbrev;
+                    const logoUrl =
+                      getTeamLogoUrl(
+                        team.abbrev,
+                        isDark ? "dark" : "light"
+                      ) || team.logo;
+
                     return (
                       <div
-                        key={`${team.abbrev}-${idx}`}
                         className={cn(
-                          "flex items-center justify-between gap-2",
-                          losing && (isDark ? "opacity-55" : "opacity-80")
+                          "relative z-10 flex items-center justify-between gap-2.5",
+                          losing && (isDark ? "opacity-55" : "opacity-75")
                         )}
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
-                          <span
-                            className={cn(
-                              "shrink-0 rounded-full",
-                              isCompact ? "h-5 w-0.5" : "h-7 w-1"
-                            )}
-                            style={{ backgroundColor: color }}
-                          />
-                          <TeamLogoBadge
-                            abbrev={team.abbrev}
-                            size={isCompact ? "sm" : "lg"}
-                          />
+                          {logoUrl ? (
+                            <Image
+                              unoptimized
+                              src={logoUrl}
+                              alt=""
+                              width={isCompact ? 28 : 40}
+                              height={isCompact ? 28 : 40}
+                              className={cn(
+                                "shrink-0 object-contain drop-shadow-[0_3px_6px_rgba(0,0,0,0.3)]",
+                                isCompact ? "size-7" : "size-10"
+                              )}
+                            />
+                          ) : (
+                            <TeamLogoBadge
+                              abbrev={team.abbrev}
+                              size={isCompact ? "sm" : "md"}
+                            />
+                          )}
+
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
                               <span
                                 className={cn(
-                                  "font-extrabold tracking-tight text-foreground",
-                                  isCompact ? "text-xs" : "text-base"
+                                  "truncate font-extrabold tracking-tight text-foreground",
+                                  isCompact ? "text-sm" : "text-base"
                                 )}
                               >
-                                {team.abbrev}
+                                {isCompact ? team.abbrev : commonName}
                               </span>
-                              {!isCompact && commonName && (
-                                <span className="truncate text-sm font-medium text-muted-foreground">
-                                  {commonName}
-                                </span>
-                              )}
                               {tag && (
                                 <Badge
                                   variant="warning"
@@ -812,9 +808,12 @@ export function IcueWidgetClient() {
                                 </Badge>
                               )}
                             </div>
-                            {!isCompact && !upcoming && team.sog != null && (
-                              <div className="text-xs font-medium text-muted-foreground tabular-nums">
-                                SOG {team.sog}
+                            {!isCompact && (
+                              <div className="text-xs font-semibold text-foreground/75 tabular-nums">
+                                {team.abbrev}
+                                {!upcoming && team.sog != null
+                                  ? ` • SOG ${team.sog}`
+                                  : ""}
                               </div>
                             )}
                           </div>
@@ -822,18 +821,21 @@ export function IcueWidgetClient() {
 
                         {upcoming ? (
                           !isCompact && team.record ? (
-                            <span className="shrink-0 text-sm font-bold tabular-nums text-muted-foreground">
+                            <span className="shrink-0 text-sm font-bold tabular-nums text-foreground/75">
                               {team.record}
                             </span>
                           ) : (
-                            <span className="shrink-0 text-base font-bold tabular-nums text-muted-foreground/60">
+                            <span className="shrink-0 text-base font-bold tabular-nums text-foreground/50">
                               –
                             </span>
                           )
                         ) : (
                           <span
                             className={cn(
-                              "shrink-0 font-black tracking-tight tabular-nums text-foreground",
+                              "shrink-0 font-black tracking-tight tabular-nums",
+                              leading
+                                ? "text-foreground"
+                                : "text-foreground/80",
                               isCompact ? "text-xl" : "text-3xl"
                             )}
                           >
@@ -842,17 +844,112 @@ export function IcueWidgetClient() {
                         )}
                       </div>
                     );
-                  })}
-                </div>
+                  };
 
-                {!isCompact && (
-                  <>
-                    <Separator />
-                    <div className="truncate bg-muted/50 px-3.5 py-2 text-xs font-medium text-muted-foreground dark:bg-muted/20">
-                      {footerText}
-                    </div>
-                  </>
-                )}
+                  return (
+                    <ViewTransition key={game.id}>
+                      <button
+                        type="button"
+                        onClick={() => openModalForGame(game)}
+                        className={cn(
+                          "group flex w-full touch-manipulation flex-col overflow-hidden rounded-2xl border bg-card text-left shadow-xs transition-all active:scale-[0.985] hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                          isCompact ? "min-h-24" : "min-h-40",
+                          isFavGame
+                            ? "border-amber-400/70 ring-1 ring-amber-400/40"
+                            : "border-border"
+                        )}
+                      >
+                        {/* Top Half: Away Club Wash + Integrated Status Row */}
+                        <div
+                          style={jersey(awayTeam.abbrev)}
+                          className={cn(
+                            "wg-half flex flex-1 flex-col justify-between",
+                            isCompact
+                              ? "gap-1.5 px-2.5 pt-2 pb-2"
+                              : "gap-2 px-3.5 pt-2.5 pb-2.5"
+                          )}
+                        >
+                          <div className="relative z-10 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              {isFavGame && (
+                                <Star
+                                  aria-hidden="true"
+                                  className="size-3.5 shrink-0 fill-amber-400 text-amber-500"
+                                />
+                              )}
+                              {live ? (
+                                <Badge
+                                  variant="live-solid"
+                                  className={cn(
+                                    "gap-1.5 px-2 py-0.5 font-bold",
+                                    isCompact ? "text-[0.6875rem]" : "text-xs"
+                                  )}
+                                >
+                                  <span
+                                    aria-hidden="true"
+                                    className="size-1.5 rounded-full bg-white animate-pulse"
+                                  />
+                                  {statusLabel}
+                                </Badge>
+                              ) : upcoming && game.startTimeUTC ? (
+                                <Badge
+                                  variant="outline"
+                                  className={cn(
+                                    "px-2 py-0.5 font-semibold tabular-nums",
+                                    isCompact ? "text-[0.6875rem]" : "text-xs"
+                                  )}
+                                >
+                                  <LocalDateTime
+                                    iso={game.startTimeUTC}
+                                    options={START_TIME_OPTIONS}
+                                    fallback={statusLabel ?? undefined}
+                                  />
+                                </Badge>
+                              ) : (
+                                <Badge
+                                  variant="secondary"
+                                  className={cn(
+                                    "px-2 py-0.5 font-semibold",
+                                    isCompact ? "text-[0.6875rem]" : "text-xs"
+                                  )}
+                                >
+                                  {statusLabel}
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+
+                          {renderTeamContent(
+                            awayTeam,
+                            finished && homeLeading,
+                            !upcoming && awayLeading,
+                            awayTag
+                          )}
+                        </div>
+
+                        {/* Bottom Half: Home Club Wash + Integrated Footer Line */}
+                        <div
+                          style={jersey(homeTeam.abbrev)}
+                          className={cn(
+                            "wg-half flex flex-1 flex-col border-t border-border/45 dark:border-white/10",
+                            isCompact
+                              ? "justify-center px-2.5 py-2"
+                              : "justify-between px-3.5 pt-2.5 pb-2"
+                          )}
+                        >
+                          {renderTeamContent(
+                            homeTeam,
+                            finished && awayLeading,
+                            !upcoming && homeLeading,
+                            homeTag
+                          )}
+
+                          {!isCompact && (
+                            <div className="relative z-10 mt-2 truncate border-t border-border/35 pt-1.5 text-xs font-medium text-foreground/70 dark:border-white/8">
+                              {footerText}
+                            </div>
+                          )}
+                        </div>
                       </button>
                     </ViewTransition>
                   );
@@ -899,21 +996,20 @@ export function IcueWidgetClient() {
 
           {/* Sticky Compact Top Bar (switches to Mini Score Bug on scroll) */}
           <div className="shrink-0 border-b border-border bg-card">
-            <div className="flex h-1 w-full">
-              <div
-                className="w-1/2"
-                style={{ backgroundColor: detailAwayColor }}
-              />
-              <div
-                className="w-1/2"
-                style={{ backgroundColor: detailHomeColor }}
-              />
-            </div>
-
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
               {modalScrolled && detailAway && detailHome ? (
                 <div className="flex min-w-0 items-center gap-2 text-xs">
-                  <TeamLogoBadge abbrev={detailAway.abbrev} size="xs" />
+                  <Image
+                    unoptimized
+                    src={getTeamLogoUrl(
+                      detailAway.abbrev,
+                      isDark ? "dark" : "light"
+                    )}
+                    alt=""
+                    width={20}
+                    height={20}
+                    className="size-5 shrink-0 object-contain"
+                  />
                   <span className="font-extrabold text-foreground">
                     {detailAway.abbrev}
                   </span>
@@ -952,7 +1048,17 @@ export function IcueWidgetClient() {
                       {modalHomeTag}
                     </Badge>
                   )}
-                  <TeamLogoBadge abbrev={detailHome.abbrev} size="xs" />
+                  <Image
+                    unoptimized
+                    src={getTeamLogoUrl(
+                      detailHome.abbrev,
+                      isDark ? "dark" : "light"
+                    )}
+                    alt=""
+                    width={20}
+                    height={20}
+                    className="size-5 shrink-0 object-contain"
+                  />
                 </div>
               ) : (
                 <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
@@ -974,11 +1080,15 @@ export function IcueWidgetClient() {
                     Game Preview
                   </Badge>
                 ) : (
-                  <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
+                  <div
+                    role="tablist"
+                    aria-label="Game details"
+                    className="inline-flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-1"
+                  >
                     {(
                       [
                         { id: "summary", label: "Summary", disabled: false },
-                        { id: "stats", label: "Stats", disabled: false },
+                        { id: "shotmap", label: "Shot Map", disabled: false },
                         {
                           id: "boxscore",
                           label: "Box",
@@ -989,10 +1099,12 @@ export function IcueWidgetClient() {
                       <Button
                         key={tab.id}
                         type="button"
+                        role="tab"
+                        aria-selected={modalTab === tab.id}
                         disabled={tab.disabled}
                         variant={modalTab === tab.id ? "secondary" : "ghost"}
                         onClick={() => setModalTab(tab.id)}
-                        className="h-8 touch-manipulation px-3 text-xs font-bold"
+                        className="h-9 touch-manipulation px-3 text-xs font-bold"
                       >
                         {tab.label}
                       </Button>
@@ -1019,18 +1131,11 @@ export function IcueWidgetClient() {
             className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5"
           >
             {detailSource && (
-              <GameHeroBanner
+              <GameArenaHero
                 source={detailSource}
                 awayTeam={detailAway}
                 homeTeam={detailHome}
-                isUpcoming={modalIsUpcoming}
                 compact
-                situation={modalSituation}
-                linescorePeriods={
-                  selectedDetails?.rightRail?.linescore?.byPeriod ??
-                  selectedDetails?.landing?.summary?.linescore?.byPeriod ??
-                  []
-                }
               />
             )}
 
@@ -1070,34 +1175,28 @@ export function IcueWidgetClient() {
                       </div>
 
                       <div className="space-y-4">
-                        <PeriodLinescoreCard
+                        <MatchStatsCard
                           landing={selectedDetails?.landing ?? null}
+                          rightRail={selectedDetails?.rightRail ?? null}
                           awayTeam={detailAway}
                           homeTeam={detailHome}
-                        />
-                        <GameStatsBarCard
-                          teamGameStats={selectedDetails?.rightRail?.teamGameStats}
-                          awayTeam={detailAway}
-                          homeTeam={detailHome}
+                          awayStats={awayBoxStats}
+                          homeStats={homeBoxStats}
                         />
                       </div>
                     </div>
                   )}
 
-                  {modalTab === "stats" && (
-                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                      <PeriodLinescoreCard
-                        landing={selectedDetails?.landing ?? null}
-                        awayTeam={detailAway}
-                        homeTeam={detailHome}
-                      />
-                      <GameStatsBarCard
-                        teamGameStats={selectedDetails?.rightRail?.teamGameStats}
-                        awayTeam={detailAway}
-                        homeTeam={detailHome}
-                      />
-                    </div>
-                  )}
+                  {modalTab === "shotmap" &&
+                    (pbpLoading ? (
+                      <Skeleton className="h-72 w-full rounded-xl" />
+                    ) : modalPlayByPlay ? (
+                      <RinkShotMap playByPlay={modalPlayByPlay} />
+                    ) : (
+                      <Card className="p-8 text-center text-sm text-muted-foreground">
+                        Shot map data isn&apos;t available yet for this game.
+                      </Card>
+                    ))}
 
                   {modalTab === "boxscore" && hasBoxscorePlayers && (
                     <BoxscoreSheet

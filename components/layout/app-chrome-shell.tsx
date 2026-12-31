@@ -9,6 +9,12 @@ function ChromeGate({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+function TickerGate({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  if (pathname === "/" || pathname?.startsWith("/widget")) return null;
+  return <>{children}</>;
+}
+
 export function AppChromeShell({
   header,
   ticker,
@@ -25,10 +31,8 @@ export function AppChromeShell({
   return (
     <div className="flex min-h-screen flex-col">
       <Suspense fallback={null}>
-        <ChromeGate>
-          {header}
-          {ticker}
-        </ChromeGate>
+        <ChromeGate>{header}</ChromeGate>
+        <TickerGate>{ticker}</TickerGate>
       </Suspense>
       <div className="flex-1">{children}</div>
       <Suspense fallback={null}>

@@ -3,7 +3,8 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import { Award, Scale, Star } from "lucide-react";
+import { Scale, Star } from "lucide-react";
+import { PlayerHistory, RecentForm } from "./player-highlights";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -37,6 +38,7 @@ import {
 } from "@/lib/schedule-strength";
 import { getTeamLogoUrl } from "@/lib/teams";
 import { useUnitSystem } from "@/lib/units";
+import { useIsDarkTheme } from "@/lib/use-resolved-dark";
 import { toggleWatchedPlayer, useWatchlist } from "@/lib/watchlist";
 
 const PlayerAdvancedStats = dynamic(
@@ -71,6 +73,7 @@ export function PlayerProfileClient({
   player: NhlPlayerLandingResponse;
   gameLog: NhlPlayerGameLogEntry[];
 }) {
+  const isDark = useIsDarkTheme();
   const unit = useUnitSystem();
   const watchlist = useWatchlist();
   const isWatched = watchlist.some((p) => p.id === String(player.playerId));
@@ -103,6 +106,14 @@ export function PlayerProfileClient({
     ? `${draft.year} • Rd ${draft.round} (#${draft.overallPick} overall, ${draft.teamAbbrev})`
     : "Undrafted";
 
+  const draftedFrom = [
+    draft?.draftedFromTeam?.default,
+    draft?.draftedFromLeagueAbbrev?.default,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const hasHistory = Boolean(player.biography || player.awards?.length);
+
   const gp = currentStats?.gamesPlayed ?? 0;
   const showPace = shouldShowPlayerPace(
     player.isActive,
@@ -127,60 +138,79 @@ export function PlayerProfileClient({
     ? projectSeasonPace(currentStats?.shutouts, gp)
     : null;
 
-  const headlineCards: { label: string; value: string; pace?: string | null }[] =
-    isGoalie
-      ? [
-          { label: "GP", value: String(gp) },
-          {
-            label: "W-L-OT",
-            value: `${currentStats?.wins ?? 0}-${currentStats?.losses ?? 0}-${currentStats?.otLosses ?? 0}`,
-            pace: paceWins != null ? `${paceWins} W pace` : null,
-          },
-          { label: "GAA", value: formatGaa(currentStats?.goalsAgainstAvg) },
-          { label: "SV%", value: formatSavePct(currentStats?.savePctg) },
-          {
-            label: "Shutouts",
-            value: String(currentStats?.shutouts ?? 0),
-            pace: paceShutouts != null ? `${paceShutouts} pace` : null,
-          },
-          {
-            label: "Career W",
-            value: String(careerStats?.wins ?? "—"),
-          },
-        ]
-      : [
-          { label: "GP", value: String(gp) },
-          {
-            label: "Goals",
-            value: String(currentStats?.goals ?? 0),
-            pace: paceGoals != null ? `${paceGoals} pace` : null,
-          },
-          {
-            label: "Assists",
-            value: String(currentStats?.assists ?? 0),
-            pace: paceAssists != null ? `${paceAssists} pace` : null,
-          },
-          {
-            label: "Points",
-            value: String(currentStats?.points ?? 0),
-            pace: pacePoints != null ? `${pacePoints} pace` : null,
-          },
-          {
-            label: "+/-",
-            value: formatPlusMinus(currentStats?.plusMinus),
-            pace:
-              pacePlusMinus != null
-                ? `${formatPlusMinus(pacePlusMinus)} pace`
-                : null,
-          },
-          {
-            label: "Career PTS",
-            value: String(careerStats?.points ?? "—"),
-          },
-        ];
+  const headlineCards: {
+    label: string;
+    value: string;
+    rank?: string;
+    pace?: string | null;
+  }[] = isGoalie
+    ? [
+        { label: "GP", value: String(gp) },
+        {
+          label: "W-L-OT",
+          rank: player.ranks?.wins ? `${player.ranks.wins} (wins)` : undefined,
+          value: `${currentStats?.wins ?? 0}-${currentStats?.losses ?? 0}-${currentStats?.otLosses ?? 0}`,
+          pace: paceWins != null ? `${paceWins} W pace` : null,
+        },
+        {
+          label: "GAA",
+          rank: player.ranks?.goalsAgainstAvg,
+          value: formatGaa(currentStats?.goalsAgainstAvg),
+        },
+        {
+          label: "SV%",
+          rank: player.ranks?.savePctg,
+          value: formatSavePct(currentStats?.savePctg),
+        },
+        {
+          label: "Shutouts",
+          rank: player.ranks?.shutouts,
+          value: String(currentStats?.shutouts ?? 0),
+          pace: paceShutouts != null ? `${paceShutouts} pace` : null,
+        },
+        {
+          label: "Career W",
+          rank: player.careerRanks?.wins,
+          value: String(careerStats?.wins ?? "—"),
+        },
+      ]
+    : [
+        { label: "GP", value: String(gp) },
+        {
+          label: "Goals",
+          rank: player.ranks?.goals,
+          value: String(currentStats?.goals ?? 0),
+          pace: paceGoals != null ? `${paceGoals} pace` : null,
+        },
+        {
+          label: "Assists",
+          rank: player.ranks?.assists,
+          value: String(currentStats?.assists ?? 0),
+          pace: paceAssists != null ? `${paceAssists} pace` : null,
+        },
+        {
+          label: "Points",
+          rank: player.ranks?.points,
+          value: String(currentStats?.points ?? 0),
+          pace: pacePoints != null ? `${pacePoints} pace` : null,
+        },
+        {
+          label: "+/-",
+          value: formatPlusMinus(currentStats?.plusMinus),
+          pace:
+            pacePlusMinus != null
+              ? `${formatPlusMinus(pacePlusMinus)} pace`
+              : null,
+        },
+        {
+          label: "Career PTS",
+          rank: player.careerRanks?.points,
+          value: String(careerStats?.points ?? "—"),
+        },
+      ];
 
   return (
-    <div className="mx-auto w-full max-w-360 space-y-6 px-3 sm:px-5 lg:px-6">
+    <div className="mx-auto w-full max-w-360 space-y-6 px-4 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Breadcrumb>
           <BreadcrumbList>
@@ -261,6 +291,7 @@ export function PlayerProfileClient({
 
         <div className="min-w-0">
           <small>
+            {player.isCaptain && "Captain · "}
             {player.position}
             {player.sweaterNumber != null && ` / #${player.sweaterNumber}`}
             {teamAbbrev && (
@@ -285,7 +316,10 @@ export function PlayerProfileClient({
             {age != null ? ` • Age ${age}` : ""}
             {birthplace ? ` • ${birthplace}` : ""}
           </p>
-          <p>Draft: {draftLabel}</p>
+          <p>
+            Draft: {draftLabel}
+            {draftedFrom ? ` · ${draftedFrom}` : ""}
+          </p>
         </div>
 
         {teamLogo && (
@@ -322,6 +356,7 @@ export function PlayerProfileClient({
               <div key={stat.label}>
                 <dt>{stat.label}</dt>
                 <dd>{stat.value}</dd>
+                {stat.rank && <span className="ot-rank">{stat.rank}</span>}
                 {stat.pace && <small>{stat.pace}</small>}
               </div>
             ))}
@@ -329,30 +364,9 @@ export function PlayerProfileClient({
         </>
       )}
 
-      {/* Awards strip if present */}
-      {player.awards && player.awards.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          {player.awards.map((award, idx) => (
-            <Badge
-              key={idx}
-              variant="outline"
-              className="gap-1.5 bg-card px-2.5 py-1 text-xs"
-            >
-              <Award className="size-3.5 text-amber-500" />
-              <span>{award.trophy?.default}</span>
-              {award.seasons && award.seasons.length > 1 && (
-                <span className="text-muted-foreground">
-                  ×{award.seasons.length}
-                </span>
-              )}
-            </Badge>
-          ))}
-        </div>
-      )}
-
       {/* Deep-Dive Profile Tabs */}
-      <Tabs defaultValue="gamelog" className="space-y-5">
-        <div className="no-scrollbar overflow-x-auto pb-0.5">
+      <Tabs defaultValue="gamelog" className="ot-tabs-rail space-y-6 lg:space-y-0">
+        <div className="ot-tabs-nav no-scrollbar overflow-x-auto pb-0.5 lg:overflow-visible lg:pb-0">
           <TabsList className="w-max sm:w-auto">
             <TabsTrigger value="gamelog">
               Game log ({effectiveLog.length})
@@ -364,35 +378,47 @@ export function PlayerProfileClient({
               {isGoalie ? "Saves by Strength" : "Possession & Rates"}
             </TabsTrigger>
             <TabsTrigger value="edge">NHL EDGE</TabsTrigger>
+            {hasHistory && (
+              <TabsTrigger value="history">Bio &amp; Awards</TabsTrigger>
+            )}
           </TabsList>
         </div>
 
-        <TabsContent value="gamelog">
-          <PlayerGameLog games={effectiveLog} isGoalie={isGoalie} />
-        </TabsContent>
+        <div className="min-w-0">
+          <TabsContent value="gamelog">
+            <RecentForm player={player} />
+            <PlayerGameLog games={effectiveLog} isGoalie={isGoalie} />
+          </TabsContent>
 
-        <TabsContent value="standard">
-          <PlayerAdvancedStats
-            playerId={player.playerId}
-            isGoalie={isGoalie}
-            section="standard"
-          />
-        </TabsContent>
+          <TabsContent value="standard">
+            <PlayerAdvancedStats
+              playerId={player.playerId}
+              isGoalie={isGoalie}
+              section="standard"
+            />
+          </TabsContent>
 
-        <TabsContent value="analytics">
-          <PlayerAdvancedStats
-            playerId={player.playerId}
-            isGoalie={isGoalie}
-            section="analytics"
-          />
-        </TabsContent>
+          <TabsContent value="analytics">
+            <PlayerAdvancedStats
+              playerId={player.playerId}
+              isGoalie={isGoalie}
+              section="analytics"
+            />
+          </TabsContent>
 
-        <TabsContent value="edge">
-          <PlayerEdgePanel
-            playerId={player.hasEdgeStats === false ? undefined : player.playerId}
-            isGoalie={isGoalie}
-          />
-        </TabsContent>
+          <TabsContent value="edge">
+            <PlayerEdgePanel
+              playerId={player.hasEdgeStats === false ? undefined : player.playerId}
+              isGoalie={isGoalie}
+            />
+          </TabsContent>
+
+          {hasHistory && (
+            <TabsContent value="history">
+              <PlayerHistory player={player} isDark={isDark} />
+            </TabsContent>
+          )}
+        </div>
       </Tabs>
     </div>
   );

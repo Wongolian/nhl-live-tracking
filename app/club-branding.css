@@ -1241,7 +1241,7 @@
 
 .ot-portrait > img {
   margin-left: auto;
-  width: clamp(92px, 10vw, 132px);
+  width: clamp(116px, 12vw, 168px);
 }
 
 .ot-profile-actions {
@@ -1297,20 +1297,19 @@
 .ot-numbers {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  background: var(--card);
-  border-radius: 16px;
-  overflow: hidden;
-  border: 1px solid var(--border);
+  gap: 12px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
 }
 
 .ot-numbers > div {
-  padding: 16px 12px;
-  text-align: center;
-  border-right: 1px solid var(--border);
-}
-
-.ot-numbers > div:last-child {
-  border-right: 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px 20px;
+  text-align: left;
 }
 
 .ot-numbers dt {
@@ -1322,18 +1321,28 @@
 }
 
 .ot-numbers dd {
-  font: 700 clamp(22px, 2.2vw, 34px)/1.15 var(--font-display), sans-serif;
+  font: 700 clamp(24px, 2.4vw, 38px)/1.12 var(--font-display), sans-serif;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-  margin-top: 2px;
+  margin-top: 6px;
   color: var(--foreground);
+}
+
+.ot-numbers .ot-rank {
+  display: block;
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .ot-numbers small {
   display: block;
   margin-top: 2px;
   font-size: 11px;
-  font-weight: 650;
-  color: var(--primary);
+  font-weight: 600;
+  color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1480,13 +1489,661 @@
 
   .ot-numbers {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
   }
 
-  .ot-numbers > div:nth-child(3n) {
-    border-right: 0;
+  .ot-numbers > div {
+    padding: 12px;
+  }
+}
+
+/* Sticky Left Sidebar Tabs (Player Profile & Team Hub) */
+@media (min-width: 1024px) {
+  .ot-tabs-rail {
+    display: grid;
+    grid-template-columns: 184px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
   }
 
-  .ot-numbers > div:nth-child(n + 4) {
-    border-top: 1px solid var(--border);
+  .ot-tabs-rail > .ot-tabs-nav {
+    position: sticky;
+    top: 80px;
   }
+
+  .ot-tabs-rail [data-slot="tabs-list"] {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: auto;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    gap: 4px;
+  }
+
+  .ot-tabs-rail [data-slot="tabs-trigger"] {
+    width: 100%;
+    justify-content: flex-start;
+    min-height: 44px;
+    padding: 10px 16px;
+    border-radius: 9999px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted-foreground);
+  }
+
+  .ot-tabs-rail [data-slot="tabs-trigger"]:hover:not([data-state="active"]) {
+    background: var(--muted);
+    color: var(--foreground);
+  }
+
+  .ot-tabs-rail [data-slot="tabs-trigger"][data-state="active"] {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    box-shadow: none;
+  }
+}
+
+/* Players to Watch Spotlight (.mc-duo / .mc-pair) */
+.mc-duo header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.mc-duo h2 {
+  font: 700 20px/1.2 var(--font-display), sans-serif;
+  letter-spacing: -0.02em;
+  color: var(--foreground);
+}
+
+.mc-duo header small {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  text-transform: lowercase;
+}
+
+.mc-duo [role="group"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  margin: 12px 0;
+  background: var(--muted);
+  border-radius: 12px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.mc-duo [role="group"] button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 650;
+  text-transform: capitalize;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.mc-duo [role="group"] button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.mc-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mc-pair > * {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  padding: 16px 20px;
+  color: #fff;
+  border-radius: 16px;
+  border-bottom: 5px solid var(--trim);
+  background: linear-gradient(120deg, var(--club), #151522 95%);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.mc-pair > a:hover {
+  box-shadow: 0 0 0 2px var(--primary);
+}
+
+.mc-pair [data-slot="avatar"] {
+  width: 76px;
+  height: 76px;
+  border-radius: 20px;
+  background: #ffffff24;
+}
+
+.mc-pair > * > div {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.mc-pair small {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d8e6ff;
+}
+
+.mc-pair strong {
+  display: block;
+  font: 700 18px/1.2 var(--font-display), sans-serif;
+  letter-spacing: -0.02em;
+  color: #fff;
+  margin-top: 2px;
+}
+
+.mc-pair b {
+  grid-area: 1 / 2;
+  font: 700 36px/1 var(--font-display), sans-serif;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+@media (max-width: 540px) {
+  .mc-pair {
+    gap: 8px;
+  }
+
+  .mc-pair > * {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .mc-pair [data-slot="avatar"] {
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+  }
+
+  .mc-pair b {
+    font-size: 26px;
+  }
+
+  .mc-pair strong {
+    font-size: 15px;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Game Center Page (.mc-page, .mc-wide, .mc-page-sections, .mc-columns)      */
+/* -------------------------------------------------------------------------- */
+
+.mc-page {
+  font-variant-numeric: tabular-nums;
+  padding-bottom: 40px;
+}
+
+.mc-wide .mc-meta {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 14px 24px;
+}
+
+.mc-wide .mc-meta time {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.mc-wide .mc-jerseys {
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 16%) minmax(0, 1fr);
+  grid-template-rows: auto;
+}
+
+.mc-wide .mc-club {
+  padding: 20px 28px;
+  gap: 16px;
+}
+
+.mc-wide .mc-club img {
+  width: clamp(76px, 8.5vw, 136px);
+  min-width: 72px;
+  max-width: 136px;
+}
+
+.mc-wide .mc-club strong {
+  font-size: clamp(22px, 2.2vw, 38px);
+}
+
+.mc-wide .mc-club b {
+  font-size: clamp(42px, 4.4vw, 68px);
+}
+
+.mc-wide .home {
+  flex-direction: row-reverse;
+  text-align: right;
+  background: linear-gradient(
+    -100deg,
+    color-mix(in srgb, var(--club) 92%, black),
+    #11111b 99%
+  );
+}
+
+.mc-wide .home::before {
+  transform: scaleX(-1);
+}
+
+.mc-wide .home::after {
+  inset: -5% -7% -5% 65%;
+  transform: skew(20deg);
+}
+
+.mc-wide .home b {
+  margin: 0 auto 0 0;
+}
+
+.mc-wide .mc-clock {
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 8px;
+}
+
+.mc-wide .mc-matrix {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 24px 16px;
+}
+
+.mc-wide .mc-scroll {
+  width: min(480px, 65%);
+}
+
+.mc-page-sections {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.mc-page-sections button {
+  position: relative;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 10px 2px;
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+
+.mc-page-sections button:enabled:hover {
+  color: var(--foreground);
+}
+
+.mc-page-sections button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.mc-page-sections button[aria-pressed="true"] {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
+.mc-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 1080px) {
+  .mc-wide .mc-club {
+    flex-wrap: wrap;
+    justify-content: center;
+    text-align: center;
+    gap: 8px;
+    padding: 16px 12px;
+  }
+
+  .mc-wide .mc-club div {
+    order: 3;
+    width: 100%;
+  }
+
+  .mc-wide .mc-club b,
+  .mc-wide .home b {
+    margin: 0;
+  }
+
+  .mc-wide .mc-club strong {
+    font-size: 20px;
+  }
+
+  .mc-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .mc-page-sections {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 6px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: visible;
+  }
+
+  .mc-page-sections button {
+    min-height: 40px;
+    padding: 6px 8px;
+    border-bottom: 0;
+    border-radius: 10px;
+    font-size: 12px;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .mc-page-sections button[aria-pressed="true"] {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+}
+
+@media (max-width: 680px) {
+  .mc-wide .mc-meta {
+    gap: 6px 12px;
+    padding: 12px 16px;
+    font-size: 11px;
+  }
+
+  .mc-wide .mc-jerseys {
+    grid-template-columns: minmax(0, 1fr) 26% minmax(0, 1fr);
+  }
+
+  .mc-wide .mc-club img {
+    width: 52px;
+    min-width: 48px;
+  }
+
+  .mc-wide .mc-club strong {
+    font-size: 16px;
+  }
+
+  .mc-wide .mc-club b {
+    font-size: 36px;
+  }
+
+  .mc-wide .mc-clock strong,
+  .mc-wide .mc-clock time {
+    font-size: 14px;
+  }
+
+  .mc-wide .mc-matrix {
+    gap: 10px;
+    padding: 10px 14px 12px;
+  }
+
+  .mc-wide .mc-matrix [role="group"] {
+    flex-direction: column;
+  }
+
+  .mc-wide .mc-scroll {
+    flex: 1;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Arena Split-Ice Game Hero (.arena-hero)                                    */
+/* -------------------------------------------------------------------------- */
+
+.arena-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 20px;
+  color: #fff;
+  background: #0c1018;
+  border: 1px solid var(--border);
+}
+
+.arena-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(168px, auto) minmax(0, 1fr);
+  align-items: stretch;
+  min-height: 210px;
+}
+
+.arena-stage .arena-side,
+.arena-stage .arena-side.home {
+  padding: 24px 28px;
+}
+
+.arena-stage .arena-side.away {
+  background:
+    linear-gradient(180deg, rgba(9, 13, 22, 0.18) 0%, rgba(9, 13, 22, 0.32) 100%),
+    linear-gradient(
+      90deg,
+      var(--club) 0%,
+      color-mix(in srgb, var(--club) 82%, #090d16) 46%,
+      color-mix(in srgb, var(--club) 38%, #090d16) 78%,
+      #090d16 100%
+    );
+}
+
+.arena-stage .arena-side.home {
+  background:
+    linear-gradient(180deg, rgba(9, 13, 22, 0.18) 0%, rgba(9, 13, 22, 0.32) 100%),
+    linear-gradient(
+      -90deg,
+      var(--club) 0%,
+      color-mix(in srgb, var(--club) 82%, #090d16) 46%,
+      color-mix(in srgb, var(--club) 38%, #090d16) 78%,
+      #090d16 100%
+    );
+}
+
+.arena-side {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 28px 136px 28px 32px;
+  min-width: 0;
+  transition: filter 150ms ease;
+}
+
+.arena-side > div {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.72), 0 2px 10px rgba(0, 0, 0, 0.38);
+}
+
+.arena-side:hover {
+  filter: brightness(1.08);
+}
+
+.arena-side.away {
+  background:
+    linear-gradient(180deg, rgba(9, 13, 22, 0.2) 0%, rgba(9, 13, 22, 0.36) 100%),
+    linear-gradient(
+      105deg,
+      var(--club) 0%,
+      color-mix(in srgb, var(--club) 84%, #090d16) 75%,
+      color-mix(in srgb, var(--club) 60%, #090d16) 100%
+    );
+}
+
+.arena-side.home {
+  flex-direction: row-reverse;
+  text-align: right;
+  padding: 28px 32px 28px 136px;
+  background:
+    linear-gradient(180deg, rgba(9, 13, 22, 0.2) 0%, rgba(9, 13, 22, 0.36) 100%),
+    linear-gradient(
+      -105deg,
+      var(--club) 0%,
+      color-mix(in srgb, var(--club) 84%, #090d16) 75%,
+      color-mix(in srgb, var(--club) 60%, #090d16) 100%
+    );
+}
+
+.arena-side::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: repeating-linear-gradient(
+    130deg,
+    #ffffff12 0 1px,
+    transparent 1px 6px
+  );
+  mask-image: linear-gradient(90deg, #000, transparent 90%);
+}
+
+.arena-side.home::before {
+  transform: scaleX(-1);
+}
+
+.arena-side::after {
+  content: "";
+  position: absolute;
+  top: -15%;
+  bottom: -15%;
+  left: -3%;
+  width: 24%;
+  z-index: -1;
+  transform: skew(-22deg);
+  border-inline: 6px solid var(--trim);
+  background: linear-gradient(
+    90deg,
+    transparent 14%,
+    var(--trim) 14% 86%,
+    transparent 86%
+  );
+  opacity: 0.34;
+}
+
+.arena-side.home::after {
+  left: auto;
+  right: -3%;
+  transform: skew(22deg);
+}
+
+.arena-watermark {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  transform: translateY(-50%);
+  font: 800 clamp(88px, 10vw, 156px)/0.85 var(--font-display), sans-serif;
+  letter-spacing: -0.04em;
+  color: transparent;
+  -webkit-text-stroke: 1.5px #ffffff24;
+  text-shadow: none;
+  user-select: none;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.arena-side.home .arena-watermark {
+  left: auto;
+  right: 16px;
+}
+
+.arena-medallion {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px 24px;
+  background: #090d16;
+  text-align: center;
+}
+
+@media (max-width: 820px) {
+  .arena-stage {
+    grid-template-columns: 1fr 1fr;
+    min-height: 0;
+  }
+
+  .arena-stage .arena-side,
+  .arena-stage .arena-side.home {
+    flex-direction: column;
+    text-align: center;
+    gap: 8px;
+    padding: 18px 14px;
+  }
+
+  .arena-medallion {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    border-inline: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 12px 16px;
+  }
+
+  .arena-watermark {
+    font-size: 72px;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Widget Grid Club-Washed Halves (Seamless, No Left Stripe)                  */
+/* -------------------------------------------------------------------------- */
+
+.wg-half {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--club) 14%, transparent) 0%,
+    color-mix(in srgb, var(--club) 4%, transparent) 55%,
+    transparent 88%
+  );
+}
+
+.dark .wg-half {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--club) 30%, transparent) 0%,
+    color-mix(in srgb, var(--club) 12%, transparent) 58%,
+    transparent 92%
+  );
+}
+
+.wg-half::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    130deg,
+    rgba(255, 255, 255, 0.03) 0 1px,
+    transparent 1px 6px
+  );
+  mask-image: linear-gradient(90deg, #000, transparent 65%);
 }

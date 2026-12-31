@@ -184,10 +184,10 @@ function PlayEventReplayBody({
           </div>
         ) : parsedReplay && sampled ? (
           <>
-            <div className="overflow-hidden rounded-xl border border-border bg-card">
+            <div className="overflow-hidden rounded-xl border border-border bg-muted/25 p-1.5">
               <NhlRinkSvg
                 ariaLabel="2D optical play tracking rink"
-                centerLogo={homeLogo}
+                centerLogo={getTeamLogoUrl(homeTeam.abbrev, "light") || homeLogo}
                 leftBoardLabel={awayTeam.abbrev}
                 rightBoardLabel={homeTeam.abbrev}
               >
@@ -338,10 +338,10 @@ function PlayEventReplayBody({
         ) : (
           /* Graceful Event Snapshot Rink View when sprite JSON isn't published */
           <div className="space-y-3">
-            <div className="overflow-hidden rounded-xl border border-border bg-card">
+            <div className="overflow-hidden rounded-xl border border-border bg-muted/25 p-1.5">
               <NhlRinkSvg
                 ariaLabel="Event rink location snapshot"
-                centerLogo={homeLogo}
+                centerLogo={getTeamLogoUrl(homeTeam.abbrev, "light") || homeLogo}
                 leftBoardLabel={awayTeam.abbrev}
                 rightBoardLabel={homeTeam.abbrev}
               >
